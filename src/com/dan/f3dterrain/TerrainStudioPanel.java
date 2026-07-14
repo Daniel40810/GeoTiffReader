@@ -1,0 +1,239 @@
+package com.dan.f3dterrain;
+
+import com.dan.fbutton.FButton;
+import com.dan.fcheckbox.FCheckBox;
+import com.dan.fcombobox.FComboBox;
+import com.dan.fdal.color.ColorAdminDAO;
+import com.dan.fdal.color.ConnectionProvider;
+import com.dan.fdal.raster.TerrainDevConfig;
+import com.dan.ffilechooser.FFileChooser;
+import com.dan.flabel.FLabel;
+import com.dan.fslider.FSlider;
+
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JSlider;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
+import javax.swing.event.ChangeEvent;
+import javax.swing.event.ChangeListener;
+import java.awt.Dimension;
+import java.awt.Window;
+import java.io.File;
+import java.io.IOException;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.util.List;
+
+/**
+ * Seitliches Control-Panel der {@link SpatialTerrainStudio}-ShowRoom-App:
+ * Paletten-Switcher, Exaggeration- und Hillshade-Regler, PNG-Export.
+ * <p>
+ * Die Paletten-Liste wird beim Start dynamisch über
+ * {@code ColorAdminDAO.findAllPaletteNames()} aus COLOR_ADMIN geladen
+ * (siehe {@code ColorAdminDAO_ADDITION_findAllPaletteNames.java} -
+ * musst du einmalig in deine ColorAdminDAO.java einfügen, falls noch
+ * nicht geschehen).
+ */
+public final class TerrainStudioPanel extends JPanel {
+
+    private final TerrainStudioModel model;
+    private final TerrainStudioController controller;
+    private final F3DTerrainCanvas canvas;
+
+    private final FComboBox paletteCombo = new FComboBox();
+    private final FSlider exaggerationSlider = new FSlider();
+    private final FSlider azimuthSlider = new FSlider();
+    private final FSlider altitudeSlider = new FSlider();
+    private final FCheckBox hillshadeCheck = new FCheckBox();
+    private final FButton exportButton = new FButton();
+    private final FLabel statusLabel = new FLabel();
+
+    /** Schutz gegen rückkoppelnde Events, während die UI programmatisch synchronisiert wird. */
+    private boolean syncingFromModel = false;
+
+    public TerrainStudioPanel(TerrainStudioModel model, TerrainStudioController controller, F3DTerrainCanvas canvas) {
+        this.model = model;
+        this.controller = controller;
+        this.canvas = canvas;
+
+        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+        setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        setPreferredSize(new Dimension(240, 100));
+        setOpaque(false);
+
+        buildControls();
+        wireListeners();
+
+        model.addPropertyChangeListener(evt -> {
+            if (TerrainStudioModel.PROP_TERRAIN_READY.equals(evt.getPropertyName())) {
+                syncFromModel();
+            } else if (TerrainStudioModel.PROP_LOADING.equals(evt.getPropertyName())) {
+                setControlsEnabled(!model.isLoading());
+                statusLabel.setText(model.isLoading() ? "Lädt..." : "");
+            } else if (TerrainStudioModel.PROP_ERROR.equals(evt.getPropertyName())) {
+                statusLabel.setText("Fehler: " + model.getLastError());
+            }
+        });
+    }
+
+    private void buildControls() {
+        loadPaletteNamesAsync();
+
+        exaggerationSlider.setMinimum(10);   // 1.0x (skaliert /10, JSlider nur int)
+        exaggerationSlider.setMaximum(100);  // 10.0x
+        exaggerationSlider.setValue(10);
+
+        azimuthSlider.setMinimum(0);
+        azimuthSlider.setMaximum(360);
+        azimuthSlider.setValue(315);
+
+        altitudeSlider.setMinimum(0);
+        altitudeSlider.setMaximum(90);
+        altitudeSlider.setValue(45);
+
+        hillshadeCheck.setText("Hillshade aktiv");
+        hillshadeCheck.setSelected(true);
+
+        exportButton.setText("PNG exportieren");
+
+        add(sectionLabel("Palette"));
+        add(paletteCombo);
+        add(Box.createVerticalStrut(16));
+
+        add(sectionLabel("Höhen-Übertreibung"));
+        add(exaggerationSlider);
+        add(Box.createVerticalStrut(16));
+
+        add(hillshadeCheck);
+        add(sectionLabel("Licht-Azimuth"));
+        add(azimuthSlider);
+        add(sectionLabel("Licht-Höhe"));
+        add(altitudeSlider);
+        add(Box.createVerticalStrut(16));
+
+        add(exportButton);
+        add(Box.createVerticalStrut(8));
+        add(statusLabel);
+
+        setControlsEnabled(false); // erst aktiv, sobald ein Terrain geladen ist
+    }
+
+    private FLabel sectionLabel(String text) {
+        FLabel label = new FLabel();
+        label.setText(text);
+        return label;
+    }
+
+    /** Lädt die Paletten-Namen einmalig beim Start aus COLOR_ADMIN (nicht auf dem EDT - DB-Roundtrip). */
+    private void loadPaletteNamesAsync() {
+        new SwingWorker<List<String>, Void>() {
+            @Override
+            protected List<String> doInBackground() throws Exception {
+                ConnectionProvider provider = new ConnectionProvider() {
+                    @Override
+                    public Connection getConnection() throws java.sql.SQLException {
+                        return TerrainDevConfig.openConnection();
+                    }
+                };
+                return new ColorAdminDAO(provider).findAllPaletteNames();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    List<String> names = get();
+                    for (String name : names) {
+                        paletteCombo.addItem(name);
+                    }
+                    if (!names.isEmpty()) {
+                        paletteCombo.setSelectedItem(TerrainDevConfig.DEFAULT_PALETTE_NAME);
+                    }
+                } catch (Exception ex) {
+                    statusLabel.setText("Paletten-Liste konnte nicht geladen werden: " + ex.getMessage());
+                }
+            }
+        }.execute();
+    }
+
+    private void wireListeners() {
+        paletteCombo.addActionListener(e -> {
+            if (syncingFromModel) return;
+            Object selected = paletteCombo.getSelectedItem();
+            if (selected != null) {
+                controller.changePalette(selected.toString());
+            }
+        });
+
+        exaggerationSlider.addChangeListener(new ChangeListener() {
+            @Override
+            public void stateChanged(ChangeEvent e) {
+                if (syncingFromModel || ((JSlider) e.getSource()).getValueIsAdjusting()) return;
+                float exaggeration = exaggerationSlider.getValue() / 10f;
+                controller.changeExaggeration(exaggeration);
+            }
+        });
+
+        azimuthSlider.addChangeListener(new ChangeListener() {
+            @Override
+            public void stateChanged(ChangeEvent e) {
+                canvas.getRenderer().setHillshadeAzimuth(azimuthSlider.getValue());
+                canvas.markDirty();
+            }
+        });
+
+        altitudeSlider.addChangeListener(new ChangeListener() {
+            @Override
+            public void stateChanged(ChangeEvent e) {
+                canvas.getRenderer().setHillshadeAltitude(altitudeSlider.getValue());
+                canvas.markDirty();
+            }
+        });
+
+        hillshadeCheck.addActionListener(e -> {
+            canvas.getRenderer().setHillshadeEnabled(hillshadeCheck.isSelected());
+            canvas.markDirty();
+        });
+
+        exportButton.addActionListener(e -> onExport());
+    }
+
+    private void onExport() {
+        Window window = SwingUtilities.getWindowAncestor(this);
+        File target = FFileChooser.showSaveDialog(window, "Terrain als PNG exportieren", "terrain_render.png");
+        if (target == null) {
+            return;
+        }
+        statusLabel.setText("Exportiere...");
+        controller.exportPng(target,
+                errorMessage -> {
+                    statusLabel.setText("Export fehlgeschlagen");
+                    JOptionPane.showMessageDialog(this, "Export fehlgeschlagen: " + errorMessage,
+                            "Fehler", JOptionPane.ERROR_MESSAGE);
+                },
+                () -> statusLabel.setText("Exportiert: " + target.getName()));
+    }
+
+    /** Übernimmt Paletten-/Exaggeration-Werte aus dem Model in die Regler, ohne erneut Events auszulösen. */
+    private void syncFromModel() {
+        syncingFromModel = true;
+        try {
+            paletteCombo.setSelectedItem(model.getPaletteName());
+            exaggerationSlider.setValue(Math.round(model.getExaggeration() * 10f));
+        } finally {
+            syncingFromModel = false;
+        }
+        setControlsEnabled(true);
+        statusLabel.setText("Bereit - " + model.getSourceFileName());
+    }
+
+    private void setControlsEnabled(boolean enabled) {
+        paletteCombo.setEnabled(enabled);
+        exaggerationSlider.setEnabled(enabled);
+        exportButton.setEnabled(enabled);
+        // Hillshade-Regler bleiben unabhängig vom Ladezustand bedienbar (wirken direkt auf den Renderer)
+    }
+}
