@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+  <title id="title">GeoTIFF Terrain Studio – Datenfluss</title>
+  <desc id="desc">Stilisierte Berglandschaft mit dem Ablauf GeoTIFF zu Terrain Mesh zu 3D-Ansicht und Oracle GeoRaster.</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#061a36"/><stop offset=".55" stop-color="#0b4f6c"/><stop offset="1" stop-color="#0c7b7b"/></linearGradient>
+    <linearGradient id="mountain" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#94d2bd"/><stop offset="1" stop-color="#215b60"/></linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe08a"/><stop offset="1" stop-color="#ff8c42"/></linearGradient>
+    <filter id="shadow"><feDropShadow dx="0" dy="12" stdDeviation="10" flood-opacity=".28"/></filter>
+  </defs>
+  <rect width="1200" height="520" rx="32" fill="url(#sky)"/>
+  <circle cx="990" cy="106" r="54" fill="url(#sun)" opacity=".95"/>
+  <path d="M0 332 160 188l85 79 126-133 135 141 135-101 125 126 138-182 196 214v188H0Z" fill="url(#mountain)" opacity=".94"/>
+  <path d="m160 188 43 40 42-39-20 53-22-14-21 13Zm211-54 52 55 83 86-135-141Zm443 40 53 54 72-110-125 182Z" fill="#e7f7ec" opacity=".82"/>
+  <path d="M0 390c145-38 256 34 404-5 142-38 224 39 367 2 145-37 283 30 429-8v141H0Z" fill="#043c4a" opacity=".65"/>
+  <g filter="url(#shadow)">
+    <rect x="80" y="62" width="438" height="150" rx="22" fill="#071d38" fill-opacity=".88" stroke="#86efac" stroke-opacity=".4"/>
+    <text x="116" y="118" fill="#d1fae5" font-family="Arial, sans-serif" font-size="27" font-weight="700" letter-spacing="2">GEOTIFF TERRAIN STUDIO</text>
+    <text x="116" y="158" fill="#a7f3d0" font-family="Arial, sans-serif" font-size="19">Von Höhenraster zu interaktivem 3D-Terrain</text>
+    <rect x="116" y="178" width="108" height="7" rx="3.5" fill="#fbbf24"/>
+  </g>
+  <g font-family="Arial, sans-serif" text-anchor="middle" filter="url(#shadow)">
+    <rect x="104" y="406" width="216" height="62" rx="15" fill="#0b2744" stroke="#7dd3fc" stroke-opacity=".7"/>
+    <text x="212" y="444" fill="#e0f2fe" font-size="20" font-weight="700">GeoTIFF / DEM</text>
+    <path d="M334 437h67" stroke="#fde68a" stroke-width="5" stroke-linecap="round"/><path d="m392 426 15 11-15 11" fill="none" stroke="#fde68a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="417" y="406" width="216" height="62" rx="15" fill="#0b2744" stroke="#7dd3fc" stroke-opacity=".7"/>
+    <text x="525" y="444" fill="#e0f2fe" font-size="20" font-weight="700">3D Mesh + Shade</text>
+    <path d="M647 437h67" stroke="#fde68a" stroke-width="5" stroke-linecap="round"/><path d="m705 426 15 11-15 11" fill="none" stroke="#fde68a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="730" y="406" width="216" height="62" rx="15" fill="#0b2744" stroke="#7dd3fc" stroke-opacity=".7"/>
+    <text x="838" y="444" fill="#e0f2fe" font-size="20" font-weight="700">Swing Studio</text>
+  </g>
+  <g transform="translate(1010 402)" filter="url(#shadow)"><ellipse cx="54" cy="12" rx="54" ry="12" fill="#fbbf24"/><path d="M0 12v34c0 16 108 16 108 0V12" fill="#c68b13"/><ellipse cx="54" cy="12" rx="54" ry="12" fill="#fde68a"/><text x="54" y="17" text-anchor="middle" fill="#614700" font-family="Arial, sans-serif" font-size="15" font-weight="700">ORACLE</text></g>
+</svg>
