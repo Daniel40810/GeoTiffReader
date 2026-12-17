@@ -8,6 +8,7 @@ import javax.imageio.ImageIO;
 import com.dan.fdal.color.ColorAdminDAO;
 import com.dan.fdal.color.PaletteDTO;
 import com.dan.layer.ElevationClipRange;
+import com.dan.layer.Exaggeration;
 import com.dan.layer.Palettes;
 import com.dan.raster.BundledRaster;
 import com.dan.raster.FileRasterTerrainDAO;

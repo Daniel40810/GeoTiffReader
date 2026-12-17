@@ -33,6 +33,9 @@ public final class Palettes {
     /** Die eingebaute Höhenpalette: Wasser, Niederung, Grün, Sand, Ocker, Weinrot, Gipfel. */
     public static final String BUILT_IN_NAME = "Elevation" + SUFFIX;
 
+    /** Für Graustufenbilder. */
+    public static final String GREY_NAME = "Graustufen" + SUFFIX;
+
     private static final Map<String, PaletteDTO> BUILT_IN = new LinkedHashMap<>();
 
     static {
@@ -41,7 +44,7 @@ public final class Palettes {
         add("Meerestiefe", "Vom Tiefblau bis zur hellen Küste", 0x081D3A, 0x0E3A66, 0x1B5E93, 0x2F86B5, 0x5FB0CB, 0x9FD4DA, 0xDDF1E9);
         add("Viridis", "Gleichmäßig heller, auch bei Farbenblindheit lesbar", 0x440154, 0x472D7B, 0x3B528B, 0x2C728E, 0x21918C, 0x28AE80, 0x5EC962, 0xADDC30, 0xFDE725);
         add("Glut", "Von Schwarz über Rot bis Hellgelb", 0x05040F, 0x3B0F55, 0x7A1C6D, 0xB5325C, 0xE4573C, 0xF98E25, 0xFBC83B, 0xFCFDBF);
-        add("Graustufen", "Von Schwarz bis Weiß", 0x0A0A0A, 0xFAFAFA);
+        add("Graustufen", "Von Schwarz bis Weiß", 0x000000, 0xFFFFFF);
         add("Abweichung", "Blau unter, rot über der Mitte", 0x2B5C9E, 0x7FA9D1, 0xD6E3EE, 0xF7F4EE, 0xF1CDBB, 0xD87B63, 0xA4262C);
     }
 

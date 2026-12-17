@@ -1,15 +1,15 @@
 package com.dan.studio;
 
+import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
+import java.awt.Composite;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.GradientPaint;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusAdapter;
@@ -18,7 +18,7 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.util.List;
+import java.awt.image.BufferedImage;
 import java.util.function.Supplier;
 
 import javax.swing.BorderFactory;
@@ -35,7 +35,6 @@ import javax.swing.SwingUtilities;
 import javax.swing.TransferHandler;
 
 import com.dan.crs.Crs;
-import com.dan.fdal.color.ColorDTO;
 import com.dan.layer.Layer;
 import com.dan.layer.LayerStack;
 import com.dan.raster.RasterMetadataDTO;
@@ -52,6 +51,7 @@ final class LayerPanel extends JPanel {
     private static final long serialVersionUID = 1L;
     private static final int ROW = 52;
     private static final int BOX = 34;
+    private static final int THUMB = 36;
 
     private final transient Studio studio;
     private final transient Supplier<Befehle> register;
@@ -67,7 +67,7 @@ final class LayerPanel extends JPanel {
         setOpaque(false);
 
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        list.setCellRenderer(new Row());
+        list.setCellRenderer(new Row(new Thumbnails(studio.stage, THUMB, list::repaint)));
         list.setFixedCellHeight(ROW);
         list.setOpaque(true);
         list.setTransferHandler(drop);
@@ -299,14 +299,20 @@ final class LayerPanel extends JPanel {
         RasterMetadataDTO m = l.getRaster().getMetadata();
         Crs crs = m.getLocation().getCrs();
         String size = String.format("%,d × %,d", l.getRaster().getWidth(), l.getRaster().getHeight());
-        return size + (m.getBandCount() > 1 ? " · Band " + (l.getBand() + 1) + " von " + m.getBandCount() : "")
+        String bands = m.getBandCount() < 2 ? "" : l.getPicture() != null ? " · " + m.getBandCount() + " Bänder" : " · Band " + (l.getBand() + 1) + " von " + m.getBandCount();
+        return size + bands
                 + (crs == null ? " · ohne Koordinatensystem" : crs.getCode() > 0 ? " · EPSG:" + crs.getCode() : " · " + crs.getName());
     }
 
     private static final class Row extends JComponent implements ListCellRenderer<Layer> {
         private static final long serialVersionUID = 1L;
+        private final transient Thumbnails thumbnails;
         private transient Layer layer;
         private boolean selected;
+
+        Row(Thumbnails thumbnails) {
+            this.thumbnails = thumbnails;
+        }
 
         @Override
         public Component getListCellRendererComponent(JList<? extends Layer> l, Layer value, int i, boolean sel, boolean focus) {
@@ -337,9 +343,8 @@ final class LayerPanel extends JPanel {
                 g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 g.drawPolyline(new int[] {14, 17, 23}, new int[] {y + 8, y + 12, y + 4}, 3);
             }
-            // Farben der Palette, oben die höchsten Werte
-            swatch(g, layer, BOX, 10, 22, h - 20, on && !failed);
-            int x = BOX + 34;
+            preview(g, failed ? null : thumbnails.get(layer), BOX, (h - THUMB) / 2, on);
+            int x = BOX + THUMB + 12;
             g.setFont(selected ? Look.bold(13f) : Look.font(13f));
             FontMetrics fm = g.getFontMetrics();
             g.setColor(failed ? Look.ERROR : on ? Look.text() : Look.quiet());
@@ -358,17 +363,18 @@ final class LayerPanel extends JPanel {
         }
     }
 
-    static void swatch(Graphics2D g, Layer layer, int x, int y, int w, int h, boolean bright) {
-        List<ColorDTO> c = layer.getPalette().getColors();
-        for (int i = 0; i < h; i++) {
-            Color k = c.get(Math.min(c.size() - 1, (h - 1 - i) * c.size() / Math.max(1, h - 1))).toColor();
-            g.setColor(bright ? k : new Color(k.getRed(), k.getGreen(), k.getBlue(), 90));
-            g.fillRect(x, y + i, w, 1);
+    /** Das Vorschaubild, bis dahin ein leeres Feld. */
+    private static void preview(Graphics2D g, BufferedImage image, int x, int y, boolean bright) {
+        g.setColor(Look.deep());
+        g.fillRect(x, y, THUMB, THUMB);
+        if (image != null) {
+            Composite all = g.getComposite();
+            g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, bright ? 1 : 0.35f));
+            g.drawImage(image, x + (THUMB - image.getWidth()) / 2, y + (THUMB - image.getHeight()) / 2, null);
+            g.setComposite(all);
         }
-        g.setPaint(new GradientPaint(x, y, new Color(255, 255, 255, 70), x + w, y, new Color(255, 255, 255, 0)));
-        g.fillRect(x, y, w, h);
         g.setColor(Look.line());
         g.setStroke(new BasicStroke(1f));
-        g.drawRect(x, y, w - 1, h - 1);
+        g.drawRect(x - 1, y - 1, THUMB + 1, THUMB + 1);
     }
 }

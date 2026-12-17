@@ -34,6 +34,7 @@ final class TiffImage {
     private static final int T_SAMPLE_FORMAT = 339;
     private static final int T_JPEG_TABLES = 347;
 
+    static final int PHOTO_WHITE_ZERO = 0;
     static final int PHOTO_RGB = 2;
     static final int PHOTO_PALETTE = 3;
     static final int PHOTO_YCBCR = 6;
@@ -152,9 +153,12 @@ final class TiffImage {
 
     /** Farbtabelle als 0xRRGGBB je Wert oder {@code null}. */
     int[] colorTable() throws IOException {
+        if (photometric != PHOTO_PALETTE) {
+            return null;
+        }
         long[] map = ifd.longs(T_COLORMAP);
         int n = map.length / 3;
-        if (photometric != PHOTO_PALETTE || n == 0) {
+        if (n == 0) {
             return null;
         }
         int[] out = new int[n];
@@ -197,11 +201,12 @@ final class TiffImage {
         int r1 = (y + h - 1) / blockHeight;
         int nc = c1 - c0 + 1;
         int total = Math.multiplyExact(nc, r1 - r0 + 1);
+        boolean keep = perPixel > 1 && (long) total * blockHeight * rowBytes <= BlockCache.LIMIT / 2;
         try {
             IntStream range = IntStream.range(0, total);
             (total > 1 ? range.parallel() : range).forEach(i -> {
                 try {
-                    block(band, c0 + i % nc, r0 + i / nc, x, y, w, h, fill, sink);
+                    block(band, c0 + i % nc, r0 + i / nc, x, y, w, h, fill, keep, sink);
                 } catch (IOException ex) {
                     throw new Wrapped(ex);
                 }
@@ -274,7 +279,7 @@ final class TiffImage {
         double[] line = new double[span];
         double[] out = new double[c1 - c0];
         boolean missing = counts[index] == 0 || offsets[index] == 0;
-        ByteBuffer b = missing || plain() ? null : decode(index);
+        ByteBuffer b = missing || plain() ? null : decode(index, false);
         for (int r = r0; r < r1; r++) {
             int inBlock = rows[r] - row * blockHeight;
             if (missing) {
@@ -303,7 +308,8 @@ final class TiffImage {
         }
     }
 
-    private void block(int band, int col, int row, int x, int y, int w, int h, double fill, RowSink sink) throws IOException {
+    /** @param keep der Block wird gleich noch einmal für ein anderes Band gebraucht */
+    private void block(int band, int col, int row, int x, int y, int w, int h, double fill, boolean keep, RowSink sink) throws IOException {
         int index = row * across + col + (separate ? band * across * down : 0);
         int bx = col * blockWidth;
         int by = row * blockHeight;
@@ -333,7 +339,7 @@ final class TiffImage {
             }
             return;
         }
-        ByteBuffer b = decode(index);
+        ByteBuffer b = decode(index, keep);
         for (int yy = ya; yy < ye; yy++) {
             row(b, yy - by, xa - bx, n, bandAt, values);
             sink.put(xa - x, yy - y, values, n);
@@ -344,9 +350,17 @@ final class TiffImage {
      * Entpackt einen Block vollständig. Manche Programme schreiben das ganze Bild in einen einzigen Streifen; ein so
      * großer Block bleibt stehen, solange Speicher da ist, damit nicht jeder Ausschnitt ihn neu entpackt.
      */
-    private ByteBuffer decode(int index) throws IOException {
+    private ByteBuffer decode(int index, boolean keep) throws IOException {
         if ((long) rowBytes * rowsIn(index) < LARGE_BLOCK) {
-            return unpack(index);
+            if (!keep) {
+                return unpack(index);
+            }
+            ByteBuffer b = BlockCache.get(this, index);
+            if (b == null) {
+                b = unpack(index);
+                BlockCache.put(this, index, b);
+            }
+            return b;
         }
         Large l = large.get();
         if (l == null || l.index != index) {

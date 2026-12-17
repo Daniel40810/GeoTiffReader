@@ -7,21 +7,26 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.DoubleConsumer;
 
 import javax.swing.SwingUtilities;
 
 import com.dan.fdal.color.ColorAdminDAO;
 import com.dan.fdal.color.PaletteDTO;
 import com.dan.geotiff.GeoTiffException;
+import com.dan.geotiff.GeoTiffFile;
+import com.dan.raster.Appearance;
 import com.dan.raster.BundledRaster;
-import com.dan.raster.FileRasterTerrainDAO;
 import com.dan.raster.OracleRasterTerrainDAO;
+import com.dan.raster.Picture;
 import com.dan.raster.Raster;
+import com.dan.raster.RasterLoader;
 import com.dan.raster.RasterTerrainException;
 import com.dan.raster.TerrainDevConfig;
 
@@ -32,7 +37,10 @@ import com.dan.raster.TerrainDevConfig;
  */
 public final class LayerLoader {
 
-    record Opened(Raster raster, ElevationClipRange range, File file) { }
+    record Opened(Raster raster, Picture picture, ElevationClipRange range, File file, Style style, float[] values, String palette) { }
+
+    /** Mehr einzelne Werte hat keine sinnvolle Klasseneinteilung. */
+    private static final int MAX_VALUES = 256;
 
     private static final int AT_ONCE = 4;
 
@@ -43,6 +51,7 @@ public final class LayerLoader {
     private final Map<String, CompletableFuture<PaletteDTO>> palettes = new HashMap<>();
     private BiConsumer<Layer, String> errors = (l, m) -> { };
     private Consumer<Layer> opened = l -> { };
+    private String defaultPalette = Palettes.BUILT_IN_NAME;
 
     public LayerLoader(LayerStack stack) {
         this.stack = stack;
@@ -71,21 +80,33 @@ public final class LayerLoader {
         int number = ++layer.request;
         Layer.Source source = layer.source;
         int band = layer.band;
+        Style style = layer.style;
         boolean first = layer.raster == null;
         if (first) {
             layer.state = Layer.State.LOADING;
             layer.error = "";
         }
         stack.fire(layer, LayerStack.Change.PROGRESS);
-        loadPalette(layer);
+        if (layer.paletteName != null) {
+            loadPalette(layer);
+        }
         openers.execute(() -> {
             try {
-                Opened o = open(source, band);
+                Opened o = open(source, band, style);
                 SwingUtilities.invokeLater(() -> {
                     if (number != layer.request || !stack.contains(layer)) {
                         LayerStack.close(o.raster);
+                        LayerStack.close(o.picture);
                         return;
                     }
+                    if (layer.paletteName == null) {
+                        layer.paletteName = o.palette != null ? o.palette : defaultPalette;
+                        loadPalette(layer);
+                    }
+                    if (layer.style != null && layer.style.needsOtherCells(o.style)) {
+                        layer.style = null; // die Datei hat die gewünschten Bänder nicht
+                    }
+                    layer.answered = number;
                     stack.opened(layer, o, first ? opened : l -> { });
                     if (!o.raster.isComplete()) {
                         complete(layer, number);
@@ -95,6 +116,7 @@ public final class LayerLoader {
                 SwingUtilities.invokeLater(() -> {
                     if (number == layer.request && stack.contains(layer)) {
                         String reason = reason(ex);
+                        layer.answered = number;
                         stack.failed(layer, reason);
                         errors.accept(layer, reason);
                     }
@@ -103,7 +125,7 @@ public final class LayerLoader {
         });
     }
 
-    private static Opened open(Layer.Source source, int band) throws Exception {
+    private static Opened open(Layer.Source source, int band, Style wanted) throws Exception {
         File file = switch (source.kind()) {
             case FILE -> source.file();
             case BUNDLED -> BundledRaster.asFile();
@@ -112,18 +134,69 @@ public final class LayerLoader {
         if (file != null && !file.isFile()) {
             throw new IOException("Die Datei gibt es nicht: " + file);
         }
-        Raster raster = file != null ? new FileRasterTerrainDAO().loadFromFile(file, band)
-                : new OracleRasterTerrainDAO(TerrainDevConfig::openConnection).loadFromOracle(source.id());
-        return new Opened(raster, ElevationClipRange.forDisplay(raster), file);
+        Raster raster = null;
+        Picture picture = null;
+        Style style = wanted;
+        if (file != null) {
+            Appearance look;
+            int bands;
+            try (GeoTiffFile f = GeoTiffFile.open(file.toPath())) {
+                look = Appearance.of(f);
+                bands = f.getBandCount();
+            }
+            if (style == null || style.mode() == Style.Mode.PICTURE && Math.max(style.red(), Math.max(style.green(), style.blue())) >= bands
+                    || style.mode() == Style.Mode.TABLE && look.colourTable() == null) {
+                style = keep(Style.suggest(look), wanted);
+            }
+            if (style.mode() == Style.Mode.PICTURE) {
+                picture = Picture.open(file.toPath(), style.bands());
+                raster = picture.getBand(0);
+            } else {
+                raster = RasterLoader.load(file.toPath(), Math.min(band, bands - 1), style.isCategories());
+            }
+        } else {
+            raster = new OracleRasterTerrainDAO(TerrainDevConfig::openConnection).loadFromOracle(source.id());
+            if (style == null || style.mode() == Style.Mode.PICTURE || style.isCategories()) {
+                style = keep(Style.PLAIN, wanted);
+            }
+        }
+        boolean grey = raster.getMetadata().getAppearance().greyImage();
+        return new Opened(raster, picture, ElevationClipRange.forDisplay(raster), file, style, values(raster, style), grey ? Palettes.GREY_NAME : null);
+    }
+
+    /** Eine andere Art der Darstellung, aber mit der gewählten Deckkraft. */
+    private static Style keep(Style s, Style wanted) {
+        return wanted == null ? s : s.withOpacity(wanted.opacity());
+    }
+
+    /** Die vorkommenden Werte, wenn jeder für sich steht, aus der Übersicht. */
+    private static float[] values(Raster raster, Style style) throws IOException {
+        if (!style.isCategories()) {
+            return new float[0];
+        }
+        TreeSet<Float> found = new TreeSet<>();
+        for (float v : raster.overview(1 << 20).values()) {
+            if (v == v && found.add(v) && found.size() >= MAX_VALUES) {
+                break;
+            }
+        }
+        float[] out = new float[found.size()];
+        int i = 0;
+        for (float v : found) {
+            out[i++] = v;
+        }
+        return out;
     }
 
     private void complete(Layer layer, int number) {
         Raster raster = layer.raster;
+        Picture picture = layer.picture;
+        Style style = layer.getStyle();
         stack.progress(layer, 0);
         readers.execute(() -> {
             double[] shown = {0};
             try {
-                boolean done = raster.complete(p -> {
+                DoubleConsumer progress = p -> {
                     if (p - shown[0] >= 0.01 && p < 1) {
                         shown[0] = p;
                         SwingUtilities.invokeLater(() -> {
@@ -132,13 +205,15 @@ public final class LayerLoader {
                             }
                         });
                     }
-                });
+                };
+                boolean done = picture != null ? picture.complete(progress) : raster.complete(progress);
+                float[] values = values(raster, style);
                 SwingUtilities.invokeLater(() -> {
                     if (number != layer.request || layer.raster != raster) {
                         return;
                     }
                     if (done) {
-                        stack.refined(layer);
+                        stack.refined(layer, values);
                     } else {
                         stack.progress(layer, 1);
                     }
@@ -163,10 +238,28 @@ public final class LayerLoader {
     public void stop() {
         for (Layer l : stack.getLayers()) {
             if (l.progress < 1) {
-                l.raster.stop();
+                if (l.picture != null) {
+                    l.picture.stop();
+                } else {
+                    l.raster.stop();
+                }
                 stack.progress(l, 1);
             }
         }
+    }
+
+    /** Ändert das Aussehen; gelesen wird nur neu, wenn dafür andere Bänder nötig sind. */
+    public void setStyle(Layer layer, Style style) {
+        Style before = layer.getStyle();
+        stack.style(layer, style);
+        if (style.needsOtherCells(before)) {
+            load(layer);
+        }
+    }
+
+    /** Palette für Ebenen, denen weder der Benutzer noch die Datei eine zuweist. */
+    public void setDefaultPalette(String name) {
+        defaultPalette = name;
     }
 
     /** Zeigt ein anderes Band; das bisherige bleibt stehen, bis das neue gelesen ist. */
@@ -185,8 +278,7 @@ public final class LayerLoader {
         if (plainName) {
             layer.name = source.title();
         }
-        LayerStack.close(layer.raster);
-        layer.raster = null;
+        layer.drop();
         load(layer);
         stack.fire(layer, LayerStack.Change.DATA);
     }

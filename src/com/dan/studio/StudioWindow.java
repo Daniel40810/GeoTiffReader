@@ -30,7 +30,6 @@ import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.SwingWorker;
 
-import com.dan.f3dterrain.TerrainSceneBuilder.Probe;
 import com.dan.ffilechooser.FFileFilter;
 import com.dan.fframe.FFrame;
 import com.dan.ficons.FIconComponent;
@@ -39,6 +38,7 @@ import com.dan.foptionpane.FOptionPane;
 import com.dan.layer.Layer;
 import com.dan.layer.LayerLoader;
 import com.dan.layer.LayerStack;
+import com.dan.layer.Prober.Probe;
 import com.dan.steuerhaus.Befehle;
 import com.dan.steuerhaus.Einstellungen;
 import com.dan.steuerhaus.thema.Faerber;
@@ -68,6 +68,7 @@ public final class StudioWindow {
     final DisplayPanel display;
     final OracleActions oracle;
 
+    private final ViewPane views;
     private final StatusBar status = new StatusBar();
     private final MessagePanel log = new MessagePanel();
     private final FileDrop drop;
@@ -90,6 +91,10 @@ public final class StudioWindow {
         frame.setIconImages(AppIcon.images());
         frame.setPreferredFrameSize(new Dimension(Math.max(900, raw.ganz("fenster.breite", 1280)), Math.max(600, raw.ganz("fenster.hoehe", 820))));
 
+        views = new ViewPane(studio.map, studio.canvas);
+        views.setShare(raw.zahl("ansicht.karte", 0.5));
+        studio.setMode(studio.settings.getMode());
+        views.setMode(studio.settings.getMode());
         drop = new FileDrop(studio, this::open);
         layerPanel = new LayerPanel(studio, () -> commands, drop);
         layerSettings = new LayerSettings(studio);
@@ -100,6 +105,7 @@ public final class StudioWindow {
         right.abschnitt(new Abschnitt("ueberhoehung", "Überhöhung", display.heights));
         right.abschnitt(new Abschnitt("licht", "Licht", display.light));
         right.abschnitt(new Abschnitt("farbskala", "Farbskala", display.colours));
+        right.abschnitt(new Abschnitt("einblenden", "Einblenden", display.extras));
         bottom.inhalt(log, BorderLayout.CENTER);
         for (Dock d : docks) {
             d.setzeMass(raw.ganz("dock." + d.kennung + ".mass", d.mass()));
@@ -110,7 +116,7 @@ public final class StudioWindow {
             d.geaendert = () -> frame.getComponentPane().revalidate();
         }
 
-        for (StudioIcon[] group : new StudioIcon[][] {{StudioIcon.OPEN, StudioIcon.PROJECT, StudioIcon.PICTURE}, {StudioIcon.FIT, StudioIcon.TOP, StudioIcon.OBLIQUE},
+        for (StudioIcon[] group : new StudioIcon[][] {{StudioIcon.OPEN, StudioIcon.PROJECT, StudioIcon.PICTURE}, {StudioIcon.MAP, StudioIcon.OBLIQUE, StudioIcon.BOTH}, {StudioIcon.FIT, StudioIcon.TOP},
             {StudioIcon.COORDINATES, StudioIcon.INFO}, {StudioIcon.COMMANDS}}) {
             if (toolbar.getComponentCount() > 0) {
                 toolbar.add(new Divider());
@@ -122,7 +128,9 @@ public final class StudioWindow {
                     case PICTURE -> "image.save";
                     case FIT -> "view.fit";
                     case TOP -> "view.top";
-                    case OBLIQUE -> "view.oblique";
+                    case MAP -> "mode.map";
+                    case OBLIQUE -> "mode.terrain";
+                    case BOTH -> "mode.both";
                     case COORDINATES -> "tool.coordinates";
                     case INFO -> "layer.info";
                     default -> "palette";
@@ -137,7 +145,7 @@ public final class StudioWindow {
         JPanel middle = new JPanel(new BorderLayout());
         Faerber.rolle(middle, "grund");
         middle.add(left, BorderLayout.WEST);
-        middle.add(studio.canvas, BorderLayout.CENTER);
+        middle.add(views, BorderLayout.CENTER);
         middle.add(right, BorderLayout.EAST);
         JPanel south = new JPanel(new BorderLayout());
         Faerber.rolle(south, "grund");
@@ -173,11 +181,11 @@ public final class StudioWindow {
                 title();
             }
         });
-        studio.scene.setSceneListener(() -> {
+        studio.stage.setListener(() -> {
             display.sync();
             layerSettings.sync();
         });
-        studio.scene.setProbeListener(this::probe);
+        studio.prober.setListener(this::probe);
         status.setStyle(studio.settings.getCoordinates());
         status.setClick(this::nextCoordinateStyle);
         frame.setDefaultCloseOperation(FFrame.DO_NOTHING_ON_CLOSE);
@@ -216,6 +224,7 @@ public final class StudioWindow {
         menu.bauen();
         studio.canvas.getRenderer().setBackgroundColor(t == Thema.LABOR ? new Color(0x1A, 0x1D, 0x21) : t.flaeche);
         studio.canvas.setBackground(studio.canvas.getRenderer().getBackgroundColor());
+        studio.map.setBackground(studio.canvas.getBackground());
         Faerber.faerbe(frame.getRootPane());
         studio.canvas.markDirty();
         studio.settings.raw().setze("thema", t.schluessel());
@@ -258,6 +267,10 @@ public final class StudioWindow {
 
     private void probe(Probe p) {
         status.setProbe(p);
+        boolean map = studio.map.getMousePosition() != null;
+        double[] at = p == null || studio.getMode() != ViewPane.Mode.BOTH ? null : new double[] {p.modelX(), p.modelY()};
+        studio.canvas.setTwin(map ? at : null);
+        studio.map.setTwin(map ? null : at);
     }
 
     // ------------------------------------------------------------------ Befehle
@@ -315,7 +328,7 @@ public final class StudioWindow {
     }
 
     void saveImage() {
-        String name = studio.layers.getActive() == null ? "Gelände" : studio.layers.getActive().getName();
+        String name = studio.layers.getActive() == null ? "Karte" : studio.layers.getActive().getName();
         File f = Dialogs.save(frame, "Bild speichern", studio.settings.getLastFolder(), name + ".png", new FFileFilter("PNG-Bild", "png"));
         if (f != null) {
             studio.settings.setLastFolder(f.getAbsoluteFile().getParentFile());
@@ -345,7 +358,7 @@ public final class StudioWindow {
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() throws Exception {
-                sink.accept(studio.canvas.renderSnapshot());
+                sink.accept(snapshot());
                 return null;
             }
 
@@ -359,6 +372,32 @@ public final class StudioWindow {
                 }
             }
         }.execute();
+    }
+
+    /** Was zu sehen ist, mit Legende, Maßstab und Nordpfeil, soweit eingeblendet; nicht im Oberflächen-Thread. */
+    BufferedImage snapshot() throws Exception {
+        ViewPane.Mode m = studio.getMode();
+        BufferedImage map = m.hasMap() ? studio.map.renderSnapshot() : null;
+        BufferedImage terrain = m.hasTerrain() ? studio.canvas.renderSnapshot() : null;
+        if (map == null || terrain == null) {
+            return map == null ? terrain : map;
+        }
+        int gap = 8;
+        BufferedImage both = new BufferedImage(map.getWidth() + gap + terrain.getWidth(), Math.max(map.getHeight(), terrain.getHeight()), BufferedImage.TYPE_INT_ARGB);
+        Graphics g = both.getGraphics();
+        g.drawImage(map, 0, 0, null);
+        g.drawImage(terrain, map.getWidth() + gap, 0, null);
+        g.dispose();
+        return both;
+    }
+
+    /** Zeigt Karte, Gelände oder beides. */
+    void setMode(ViewPane.Mode m) {
+        studio.setMode(m);
+        views.setMode(m);
+        studio.settings.setMode(m);
+        (m.hasMap() ? studio.map : studio.canvas).requestFocusInWindow();
+        toolbar.repaint();
     }
 
     void relink() {
@@ -389,7 +428,7 @@ public final class StudioWindow {
 
     void showCoordinates() {
         Layer l = studio.layers.getActive();
-        CoordinateDialog.show(frame, l.getRaster(), l.getName(), p -> studio.scene.show(l, p[0], p[1]));
+        CoordinateDialog.show(frame, l.getRaster(), l.getName(), p -> studio.show(l, p[0], p[1]));
     }
 
     void copyCoordinate() {
@@ -414,6 +453,7 @@ public final class StudioWindow {
         SettingsDialog.show(frame, studio.settings, layerSettings.getPalettes(), () -> {
             Thema.zu(studio.settings.raw().text("thema", "")).anwenden();
             status.setStyle(studio.settings.getCoordinates());
+            studio.loader.setDefaultPalette(studio.settings.getPalette());
             applyGdalFolder();
         });
     }
@@ -515,6 +555,7 @@ public final class StudioWindow {
             }
         }
         raw.setze("angaben", studio.canvas.isShowOverlay());
+        raw.setze("ansicht.karte", views.getShare());
         raw.setze("thema", Thema.aktuell().schluessel());
         studio.rememberSession();
         studio.settings.save();

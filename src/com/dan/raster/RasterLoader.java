@@ -23,9 +23,14 @@ public final class RasterLoader {
      * @throws GeoTiffException mit dem Grund, wenn sich die Datei nicht lesen lässt
      */
     public static Raster load(Path path, int band) throws IOException {
+        return load(path, band, false);
+    }
+
+    /** @param categories die Werte sind Klassen und dürfen nicht gemittelt werden */
+    public static Raster load(Path path, int band, boolean categories) throws IOException {
         GeoTiffFile file = GeoTiffFile.open(path);
         try {
-            Raster r = load(file, band);
+            Raster r = load(file, band, categories, 1, null);
             if (r.isComplete()) {
                 file.close();
             }
@@ -38,6 +43,15 @@ public final class RasterLoader {
 
     /** Wie {@link #load(Path, int)} mit einer schon geöffneten Datei, die der Aufrufer erst nach dem Raster schließt. */
     public static Raster load(GeoTiffFile file, int band) throws IOException {
+        return load(file, band, false, 1, null);
+    }
+
+    /**
+     * @param categories die Werte sind Klassen und dürfen nicht gemittelt werden
+     * @param share      Zahl der Bänder, die zugleich geöffnet werden
+     * @param like       ein schon geöffnetes Band derselben Datei oder {@code null}
+     */
+    static Raster load(GeoTiffFile file, int band, boolean categories, int share, Raster like) throws IOException {
         Raster.checkBand(file, band);
         GeoReference geo = file.getGeoReference();
         double[] t = geo.getTransform();
@@ -51,9 +65,10 @@ public final class RasterLoader {
             unit = geo.getVerticalUnit();
         }
         RasterMetadataDTO meta = new RasterMetadataDTO(file.getPath().getFileName().toString(), geo.getEpsg(),
-                RasterLocation.of(geo, file.getWidth(), file.getHeight(), flipX, flipY), band, bandNames(file), unit);
-        Raster raster = new Raster(file, band, meta, flipX, flipY);
-        raster.open();
+                RasterLocation.of(geo, file.getWidth(), file.getHeight(), flipX, flipY), band, bandNames(file), unit,
+                like != null ? like.getMetadata().getAppearance() : Appearance.of(file));
+        Raster raster = new Raster(file, band, meta, flipX, flipY, categories, share);
+        raster.open(like);
         return raster;
     }
 

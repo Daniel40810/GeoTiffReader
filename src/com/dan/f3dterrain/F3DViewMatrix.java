@@ -2,6 +2,8 @@ package com.dan.f3dterrain;
 
 import java.util.List;
 
+import com.dan.layer.SceneFrame;
+
 /**
  * Blick auf das Gelände: Drehung, Neigung, Zoom, Blickpunkt und die Abbildung
  * auf das Bild.
@@ -23,6 +25,7 @@ public final class F3DViewMatrix {
     /** 1 = in das Fenster eingepasst, siehe {@link #fitTo}. */
     private float zoom = 1.0f;
     private float maxZoom = 50f;
+    private float minZoom = 0.1f;
 
     /** Bildpunkte je Modelleinheit bei Zoom 1. */
     private float fitScale = 1f;
@@ -44,6 +47,7 @@ public final class F3DViewMatrix {
         v.pitchDegrees = pitchDegrees;
         v.zoom = zoom;
         v.maxZoom = maxZoom;
+        v.minZoom = minZoom;
         v.fitScale = fitScale;
         v.screenCenterX = screenCenterX;
         v.screenCenterY = screenCenterY;
@@ -79,7 +83,7 @@ public final class F3DViewMatrix {
     public float getPitchDegrees() { return pitchDegrees; }
 
     public void setZoom(float zoom) {
-        this.zoom = Math.max(0.1f, Math.min(maxZoom, zoom));
+        this.zoom = Math.max(minZoom, Math.min(maxZoom, zoom));
     }
 
     public void zoomBy(float factor) {
@@ -89,6 +93,10 @@ public final class F3DViewMatrix {
     public float getZoom() { return zoom; }
 
     public float getMaxZoom() { return maxZoom; }
+
+    void setMinZoom(float min) {
+        minZoom = Math.min(0.5f, min);
+    }
 
     void setMaxZoom(float max) {
         maxZoom = Math.max(10f, max);

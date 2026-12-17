@@ -16,12 +16,12 @@ import com.dan.geotiff.GeoTiffFile;
 import com.dan.layer.Layer;
 import com.dan.layer.LayerLoader;
 import com.dan.layer.LayerStack;
-import com.dan.raster.TerrainDevConfig;
+import com.dan.layer.Stage;
 
 /**
  * Schlanker Betrachter ohne Regler. Er zeigt zugleich, wie wenig nötig ist, um
  * die 3D-Ansicht in ein anderes Programm einzubauen: ein Stapel Ebenen, ein
- * Lader und {@link TerrainSceneBuilder}.
+ * Lader, eine {@link Stage} und {@link TerrainSceneBuilder}.
  */
 public final class TerrainViewerTool {
 
@@ -29,9 +29,10 @@ public final class TerrainViewerTool {
     private final F3DTerrainCanvas canvas = new F3DTerrainCanvas();
     private final LayerStack layers = new LayerStack();
     private final LayerLoader loader = new LayerLoader(layers);
-    private final TerrainSceneBuilder scene = new TerrainSceneBuilder(layers, canvas);
+    private final Stage stage = new Stage(layers);
 
     private TerrainViewerTool() {
+        new TerrainSceneBuilder(stage, canvas);
         loader.setErrorListener((layer, reason) -> frame.setTitle(layer + ": " + reason));
         FButton open = button("Datei öffnen");
         open.addActionListener(e -> {
@@ -64,9 +65,9 @@ public final class TerrainViewerTool {
 
     private void show(Layer.Source source) {
         layers.clear();
-        Layer layer = new Layer(source, 0, TerrainDevConfig.DEFAULT_PALETTE_NAME);
+        Layer layer = new Layer(source, 0, null, null);
         layers.add(layer, 0);
-        scene.fitWhenShown();
+        stage.fitWhenShown();
         loader.load(layer);
         frame.setTitle("GeoTIFF-Betrachter - " + layer);
     }

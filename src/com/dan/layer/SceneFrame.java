@@ -1,21 +1,18 @@
-package com.dan.f3dterrain;
+package com.dan.layer;
 
 import com.dan.crs.Crs;
 import com.dan.crs.CrsTransform;
-import com.dan.layer.ElevationClipRange;
-import com.dan.layer.Layer;
-import com.dan.raster.Raster;
 import com.dan.raster.RasterLocation;
 
 /**
- * Das gemeinsame Maß der 3D-Szene. Ein Raster gibt Nullpunkt, Maßstab und
- * Richtung vor; alle anderen liegen darin an ihrem richtigen Ort, auch wenn
- * ihre Dateien ein anderes Koordinatensystem benutzen.
+ * Das gemeinsame Maß von Karte und 3D-Bild. Ein Raster gibt Nullpunkt,
+ * Maßstab und Richtung vor; alle anderen liegen darin an ihrem richtigen Ort,
+ * auch wenn ihre Dateien ein anderes Koordinatensystem benutzen.
  */
 public final class SceneFrame {
 
     /** Länge der längeren Seite des Bezugsrasters im Modell. Der Wert ist frei gewählt und begrenzt nur die Rundungsfehler. */
-    static final float MODEL_SIZE = 256f;
+    public static final float MODEL_SIZE = 256f;
 
     /** Höchstens so viele Längen des größeren Rasters dürfen zwei auseinanderliegen, um noch zusammen zu erscheinen. */
     private static final double NEAR = 5;
@@ -92,6 +89,8 @@ public final class SceneFrame {
 
         public RasterLocation getLocation() { return place; }
 
+        public SceneFrame getFrame() { return SceneFrame.this; }
+
         /** Modell-X und Modell-Y zu Spalte und Zeile; {@code NaN}, wenn der Ort im Bezugssystem keine Koordinate hat. */
         public void model(double col, double row, double[] out) {
             if (!known) {
@@ -145,21 +144,19 @@ public final class SceneFrame {
     }
 
     /**
-     * Warum zwei Ebenen nicht zusammen in eine Szene passen, oder {@code null}, wenn sie es tun. Beide müssen Höhen
-     * enthalten, eine Lage haben und nicht zu weit auseinanderliegen.
+     * Warum zwei Ebenen nicht zusammen in ein Bild passen, oder {@code null}, wenn sie es tun. Beide müssen eine Lage
+     * haben und dürfen nicht zu weit auseinanderliegen. Zwei Fassungen desselben Rasters passen immer.
      */
     public static String conflict(Layer p, Layer q) {
-        return conflict(p.getRaster(), p.getRange(), q.getRaster(), q.getRange());
+        return conflict(p.getRaster().getMetadata().getLocation(), q.getRaster().getMetadata().getLocation());
     }
 
-    static String conflict(Raster p, ElevationClipRange pr, Raster q, ElevationClipRange qr) {
-        RasterLocation pl = p.getMetadata().getLocation();
-        RasterLocation ql = q.getMetadata().getLocation();
+    static String conflict(RasterLocation pl, RasterLocation ql) {
+        if (pl.isSameAs(ql)) {
+            return null;
+        }
         if (!pl.isMetric() || !ql.isMetric()) {
             return "nicht beide eine Lage haben";
-        }
-        if (!pr.hasScale(p) || !qr.hasScale(q)) {
-            return "nicht beide Höhen in Metern enthalten";
         }
         if (!sameSystem(pl, ql) && !comparable(pl, ql)) {
             return "sich ihre Koordinatensysteme nicht ineinander umrechnen lassen";

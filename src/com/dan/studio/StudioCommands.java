@@ -2,10 +2,14 @@ package com.dan.studio;
 
 import java.io.File;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.BooleanSupplier;
+import java.util.function.UnaryOperator;
 
 import com.dan.f3dterrain.F3DTerrainCanvas;
 import com.dan.layer.Layer;
+import com.dan.layer.Stage;
+import com.dan.layer.Style;
 import com.dan.steuerhaus.Befehl;
 import com.dan.steuerhaus.Befehle;
 import com.dan.steuerhaus.thema.Thema;
@@ -25,6 +29,7 @@ final class StudioCommands {
     private final BooleanSupplier any;
     private final BooleanSupplier ready;
     private final BooleanSupplier visible;
+    private final BooleanSupplier terrain;
 
     private StudioCommands(StudioWindow window) {
         this.window = window;
@@ -32,7 +37,8 @@ final class StudioCommands {
         canvas = studio.canvas;
         any = () -> active() != null;
         ready = () -> active() != null && active().isReady();
-        visible = () -> canvas.getScene() != null;
+        visible = () -> studio.stage.getFrame() != null;
+        terrain = () -> visible.getAsBoolean() && studio.getMode().hasTerrain();
     }
 
     static Befehle create(StudioWindow window) {
@@ -91,7 +97,7 @@ final class StudioCommands {
                 .schalter(() -> active() != null && active().isVisible());
         add("layer.only", "Ebene", "Nur diese zeigen", "ctrl shift H", () -> studio.showOnly(active())).wenn(any);
         add("layer.all", "Ebene", "Alle zeigen", "ctrl shift A", studio::showAll).wenn(any).hilfe("Alle Ebenen, die zur ausgewählten passen");
-        add("view.fitLayer", "Ebene", "Auf Ebene zoomen", "shift HOME", () -> studio.scene.zoomTo(active()))
+        add("view.fitLayer", "Ebene", "Auf Ebene zoomen", "shift HOME", () -> studio.zoomTo(active()))
                 .wenn(() -> ready.getAsBoolean() && active().isVisible());
         add("layer.up", "Ebene/Reihenfolge", "Nach oben", "alt UP", () -> move(-1)).wenn(any);
         add("layer.down", "Ebene/Reihenfolge", "Nach unten", "alt DOWN", () -> move(1)).wenn(any);
@@ -107,6 +113,7 @@ final class StudioCommands {
             add("palette." + name, "Palette", name, null, () -> studio.loader.setPalette(active(), name)).wenn(any).nurPalette()
                     .schalter(() -> active() != null && active().getPalette().getPaletteName().equals(name));
         }
+        look();
         add("layer.info", "Ebene", "Dateiauskunft …", "ctrl I", window::showInfo).wenn(() -> ready.getAsBoolean() && active().getFile() != null);
         add("layer.rename", "Ebene", "Umbenennen", "ctrl R", window::renameLayer).wenn(any);
         add("layer.duplicate", "Ebene", "Duplizieren", "ctrl D", () -> studio.duplicate(active())).wenn(any)
@@ -116,6 +123,40 @@ final class StudioCommands {
         add("layer.remove", "Ebene", "Entfernen", "DELETE", () -> studio.layers.remove(active())).wenn(any).hilfe("Die Datei bleibt unverändert");
     }
 
+    private void look() {
+        String menu = "Ebene/Darstellung";
+        for (Style.Mode m : Style.Mode.values()) {
+            add("style." + m.name().toLowerCase(Locale.ROOT), menu, m.toString(), "alt shift " + (m.ordinal() + 1), () -> style(s -> s.withMode(m)))
+                    .wenn(() -> ready.getAsBoolean() && LayerSettings.modes(active()).contains(m)).schalter(() -> ready.getAsBoolean() && active().getStyle().mode() == m);
+        }
+        BooleanSupplier scaled = () -> ready.getAsBoolean() && !active().getStyle().isCategories();
+        add("style.stretch", menu, "Nächster Wertebereich", "ctrl shift R", () -> style(s -> s.withStretch(next(s.stretch())))).wenn(scaled)
+                .hilfe("Automatisch, alle Werte oder ohne die äußersten 2 %");
+        BooleanSupplier classes = () -> scaled.getAsBoolean() && active().getStyle().mode() == Style.Mode.CLASSES;
+        add("style.division", menu, "Nächste Einteilung der Klassen", "ctrl shift E", () -> style(s -> s.withDivision(
+                Style.Division.values()[(s.division().ordinal() + 1) % Style.Division.values().length])))
+                .wenn(() -> ready.getAsBoolean() && active().getStyle().mode() == Style.Mode.CLASSES);
+        add("style.more", menu, "Mehr Klassen", "alt shift PLUS", () -> style(s -> s.withClasses(s.classes() + 1))).wenn(classes);
+        add("style.fewer", menu, "Weniger Klassen", "alt shift MINUS", () -> style(s -> s.withClasses(s.classes() - 1))).wenn(classes);
+        add("style.reversed", menu, "Palette umkehren", "ctrl U", () -> style(s -> s.withReversed(!s.reversed())))
+                .wenn(() -> ready.getAsBoolean() && active().getStyle().mode() != Style.Mode.PICTURE && active().getStyle().mode() != Style.Mode.TABLE)
+                .schalter(() -> ready.getAsBoolean() && active().getStyle().reversed());
+        add("style.opaque", menu, "Deckkraft erhöhen", "alt PAGE_UP", () -> style(s -> s.withOpacity(Math.min(1, s.opacity() + 0.1f)))).wenn(ready);
+        add("style.clear", menu, "Deckkraft verringern", "alt PAGE_DOWN", () -> style(s -> s.withOpacity(Math.max(0, s.opacity() - 0.1f)))).wenn(ready);
+        add("style.relief", menu, "Formt das Gelände", "ctrl shift T", () -> style(s -> s.withRelief(!active().isRelief())))
+                .wenn(() -> scaled.getAsBoolean() && active().getStyle().mode() != Style.Mode.PICTURE)
+                .schalter(() -> ready.getAsBoolean() && active().isRelief()).hilfe("Im 3D-Bild werden die Werte zu Höhen; sonst liegt die Ebene als Bild auf dem Gelände");
+    }
+
+    private void style(UnaryOperator<Style> change) {
+        studio.loader.setStyle(active(), change.apply(active().getStyle()));
+    }
+
+    /** Der Reihe nach, ohne die Eingabe von Hand. */
+    private static Style.Stretch next(Style.Stretch s) {
+        return s == Style.Stretch.AUTO ? Style.Stretch.FULL : s == Style.Stretch.FULL ? Style.Stretch.CUT : Style.Stretch.AUTO;
+    }
+
     private void move(int step) {
         studio.layers.move(active(), studio.layers.getLayers().indexOf(active()) + step);
     }
@@ -123,33 +164,47 @@ final class StudioCommands {
     // ------------------------------------------------------------------ Ansicht
 
     private void view() {
-        add("view.fit", "Ansicht", "Alles zeigen", "HOME", canvas::fitView).wenn(visible);
+        String[] modeKeys = {"F9", "shift F9", "ctrl F9"};
+        for (ViewPane.Mode m : ViewPane.Mode.values()) {
+            add("mode." + m.name().toLowerCase(Locale.ROOT), "Ansicht", m.toString(), modeKeys[m.ordinal()], () -> window.setMode(m)).schalter(() -> studio.getMode() == m);
+        }
+        add("view.fit", "Ansicht", "Alles zeigen", "HOME", studio::fitAll).wenn(visible);
         String dir = "Ansicht/Blickrichtung";
-        add("view.top", dir, "Karte: senkrecht von oben, Norden oben", "F6", () -> canvas.look(0, 0)).wenn(visible);
-        add("view.oblique", dir, "Schräg von Südwesten", "F7", () -> canvas.look(45, 35)).wenn(visible);
+        add("view.top", dir, "Senkrecht von oben, Norden oben", "F6", () -> canvas.look(0, 0)).wenn(terrain);
+        add("view.oblique", dir, "Schräg von Südwesten", "F7", () -> canvas.look(45, 35)).wenn(terrain);
         String[] names = {"Nach Norden", "Nach Osten", "Nach Süden", "Nach Westen"};
         for (int i = 0; i < 4; i++) {
             float yaw = new float[] {0, 90, 180, 270}[i];
-            add("view.yaw" + i, dir, names[i], "alt " + (i + 1), () -> canvas.setYaw(yaw)).wenn(visible);
+            add("view.yaw" + i, dir, names[i], "alt " + (i + 1), () -> canvas.setYaw(yaw)).wenn(terrain);
         }
         String move = "Ansicht/Bewegen";
-        add("view.in", move, "Näher heran", "ctrl PLUS", canvas::zoomIn).wenn(visible);
-        add("view.out", move, "Weiter weg", "ctrl MINUS", canvas::zoomOut).wenn(visible);
+        add("view.in", move, "Näher heran", "ctrl PLUS", studio::zoomIn).wenn(visible);
+        add("view.out", move, "Weiter weg", "ctrl MINUS", studio::zoomOut).wenn(visible);
         String[] keys = {"LEFT", "RIGHT", "UP", "DOWN"};
         String[] turn = {"Nach links drehen", "Nach rechts drehen", "Flacher blicken", "Steiler blicken"};
         String[] pan = {"Nach links rücken", "Nach rechts rücken", "Nach oben rücken", "Nach unten rücken"};
         int[][] step = {{-1, 0}, {1, 0}, {0, 1}, {0, -1}};
         for (int i = 0; i < 4; i++) {
             int[] s = step[i];
-            add("view.turn" + i, move, turn[i], "ctrl " + keys[i], () -> canvas.arrow(false, s[0], s[1])).wenn(visible);
+            add("view.turn" + i, move, turn[i], "ctrl " + keys[i], () -> canvas.arrow(false, s[0], s[1])).wenn(terrain);
         }
         for (int i = 0; i < 4; i++) {
             int[] s = step[i];
-            add("view.pan" + i, move, pan[i], "ctrl shift " + keys[i], () -> canvas.arrow(true, s[0], s[1])).wenn(visible);
+            add("view.pan" + i, move, pan[i], "ctrl shift " + keys[i], () -> studio.arrow(s[0], s[1])).wenn(visible);
         }
         heights();
         light();
-        add("view.overlay", "Ansicht", "Angaben im Bild", "ctrl shift I", () -> canvas.setShowOverlay(!canvas.isShowOverlay())).schalter(canvas::isShowOverlay);
+        String extras = "Ansicht/Einblenden";
+        String[] extraNames = {"Legende", "Maßstab", "Nordpfeil"};
+        String[] extraKeys = {"alt shift L", "alt shift M", "alt shift N"};
+        for (StudioSettings.Extra e : StudioSettings.Extra.values()) {
+            add("extra." + e.name().toLowerCase(Locale.ROOT), extras, extraNames[e.ordinal()], extraKeys[e.ordinal()], () -> {
+                studio.settings.setShown(e, !studio.settings.isShown(e));
+                studio.repaintViews();
+                window.display.sync();
+            }).schalter(() -> studio.settings.isShown(e));
+        }
+        add("view.overlay", extras, "Angaben zum 3D-Bild", "ctrl shift I", () -> canvas.setShowOverlay(!canvas.isShowOverlay())).schalter(canvas::isShowOverlay);
         String areas = "Ansicht/Bereiche";
         add("dock.left", areas, "Ebenen", "F4", window.left::klappe).schalter(window.left::offen);
         add("dock.right", areas, "Darstellung", "F2", window.right::klappe).schalter(window.right::offen);
@@ -163,13 +218,15 @@ final class StudioCommands {
 
     private void heights() {
         String menu = "Ansicht/Überhöhung";
-        BooleanSupplier scaled = () -> visible.getAsBoolean() && studio.scene.isScaled();
-        add("height.true", menu, "Maßstäblich", "ctrl M", () -> studio.scene.setExaggeration(1)).wenn(scaled);
-        add("height.suggest", menu, "Passend zum Gelände", "ctrl shift M", () -> studio.scene.setExaggeration(studio.scene.getSuggestedExaggeration())).wenn(visible);
-        add("height.more", menu, "Stärker", "alt PLUS", () -> studio.scene.setExaggeration(round(studio.scene.getExaggeration() * 1.25f))).wenn(visible);
-        add("height.less", menu, "Schwächer", "alt MINUS", () -> studio.scene.setExaggeration(round(studio.scene.getExaggeration() / 1.25f))).wenn(visible);
-        add("colour.common", "Ansicht", "Gemeinsame Farbskala", "ctrl shift G", () -> studio.scene.setCommonRange(!studio.scene.isCommonRange()))
-                .schalter(studio.scene::isCommonRange).hilfe("Gleiche Höhen haben in allen sichtbaren Ebenen dieselbe Farbe");
+        Stage stage = studio.stage;
+        BooleanSupplier relief = () -> visible.getAsBoolean() && !stage.isFlat();
+        BooleanSupplier scaled = () -> relief.getAsBoolean() && stage.isScaled();
+        add("height.true", menu, "Maßstäblich", "ctrl M", () -> stage.setExaggeration(1)).wenn(scaled);
+        add("height.suggest", menu, "Passend zum Gelände", "ctrl shift M", () -> stage.setExaggeration(stage.getSuggestedExaggeration())).wenn(relief);
+        add("height.more", menu, "Stärker", "alt PLUS", () -> stage.setExaggeration(round(stage.getExaggeration() * 1.25f))).wenn(relief);
+        add("height.less", menu, "Schwächer", "alt MINUS", () -> stage.setExaggeration(round(stage.getExaggeration() / 1.25f))).wenn(relief);
+        add("colour.common", "Ansicht", "Gemeinsame Farbskala", "ctrl shift G", () -> stage.setCommonRange(!stage.isCommonRange()))
+                .schalter(stage::isCommonRange).hilfe("Gleiche Höhen haben in allen sichtbaren Ebenen dieselbe Farbe");
     }
 
     /** Zwei gültige Stellen; nahe 1 rastet der Faktor bei „maßstäblich“ ein. */
@@ -183,21 +240,18 @@ final class StudioCommands {
 
     private void light() {
         String menu = "Ansicht/Licht";
-        var r = canvas.getRenderer();
-        add("light.on", menu, "Schummerung", "ctrl J", () -> light(() -> r.setHillshadeEnabled(!r.isHillshadeEnabled()))).schalter(r::isHillshadeEnabled);
-        add("light.left", menu, "Licht gegen den Uhrzeigersinn drehen", "alt shift LEFT", () -> light(() -> r.setHillshadeAzimuth((r.getHillshadeAzimuth() + 345) % 360)))
-                .wenn(r::isHillshadeEnabled);
-        add("light.right", menu, "Licht im Uhrzeigersinn drehen", "alt shift RIGHT", () -> light(() -> r.setHillshadeAzimuth((r.getHillshadeAzimuth() + 15) % 360)))
-                .wenn(r::isHillshadeEnabled);
-        add("light.up", menu, "Licht höher", "alt shift UP", () -> light(() -> r.setHillshadeAltitude(Math.min(90, r.getHillshadeAltitude() + 5))))
-                .wenn(r::isHillshadeEnabled);
-        add("light.down", menu, "Licht tiefer", "alt shift DOWN", () -> light(() -> r.setHillshadeAltitude(Math.max(0, r.getHillshadeAltitude() - 5))))
-                .wenn(r::isHillshadeEnabled);
+        Stage s = studio.stage;
+        BooleanSupplier on = s::isLight;
+        add("light.on", menu, "Schummerung", "ctrl J", () -> light(!s.isLight(), 0, 0)).schalter(on);
+        add("light.left", menu, "Licht gegen den Uhrzeigersinn drehen", "alt shift LEFT", () -> light(true, -15, 0)).wenn(on);
+        add("light.right", menu, "Licht im Uhrzeigersinn drehen", "alt shift RIGHT", () -> light(true, 15, 0)).wenn(on);
+        add("light.up", menu, "Licht höher", "alt shift UP", () -> light(true, 0, 5)).wenn(on);
+        add("light.down", menu, "Licht tiefer", "alt shift DOWN", () -> light(true, 0, -5)).wenn(on);
     }
 
-    private void light(Runnable change) {
-        change.run();
-        canvas.markDirty();
+    private void light(boolean on, float turn, float lift) {
+        Stage s = studio.stage;
+        s.setLight(on, s.getAzimuth() + turn, s.getAltitude() + lift);
         window.display.sync();
     }
 
@@ -206,10 +260,10 @@ final class StudioCommands {
     private void tools() {
         add("tool.coordinates", "Werkzeuge", "Koordinaten …", "ctrl G", window::showCoordinates)
                 .wenn(() -> ready.getAsBoolean() && active().getRaster().getMetadata().getLocation().isConvertible())
-                .hilfe("Ecken umrechnen, einen Punkt nachschlagen und im Gelände zeigen");
+                .hilfe("Ecken umrechnen, einen Punkt nachschlagen und im Bild zeigen");
         add("tool.copyCoordinate", "Werkzeuge", "Koordinate unter der Maus kopieren", "ctrl C", window::copyCoordinate);
         add("tool.coordinateStyle", "Werkzeuge", "Schreibweise der Koordinate wechseln", "ctrl shift K", window::nextCoordinateStyle);
-        add("tool.clearMarker", "Werkzeuge", "Markierung entfernen", "ctrl shift D", canvas::clearMarker).wenn(canvas::hasMarker);
+        add("tool.clearMarker", "Werkzeuge", "Markierung entfernen", "ctrl shift D", studio::clearMarker).wenn(studio::hasMarker);
         add("tool.stop", "Werkzeuge", "Lesen anhalten", "ctrl PERIOD", () -> studio.loader.stop()).wenn(studio.loader::isReading)
                 .hilfe("Große Dateien bleiben mit der Vorschau benutzbar; „Neu laden“ liest sie ganz");
         add("help.keys", "Hilfe", "Tasten und Maus", "F1", window::showKeys);

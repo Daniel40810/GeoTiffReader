@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.zip.GZIPInputStream;
 
-import com.dan.f3dterrain.Exaggeration;
+import com.dan.layer.Exaggeration;
 import com.dan.f3dterrain.F3DMeshNode;
 import com.dan.f3dterrain.F3DScene;
 import com.dan.layer.ElevationClipRange;

@@ -1,5 +1,6 @@
 package com.dan.layer;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -10,6 +11,7 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 import com.dan.fdal.color.PaletteDTO;
+import com.dan.raster.Picture;
 import com.dan.raster.Raster;
 
 /**
@@ -87,8 +89,7 @@ public final class LayerStack {
         }
         layers.remove(i);
         layer.request++;
-        close(layer.raster);
-        layer.raster = null;
+        layer.drop();
         layer.state = Layer.State.FAILED;
         if (active == layer) {
             active = layers.isEmpty() ? null : layers.get(Math.min(i, layers.size() - 1));
@@ -145,13 +146,21 @@ public final class LayerStack {
 
     void opened(Layer layer, LayerLoader.Opened o, Consumer<Layer> hook) {
         Raster before = layer.raster;
+        Picture picture = layer.picture;
         layer.raster = o.raster();
+        layer.picture = o.picture();
+        layer.values = o.values();
+        if (layer.style == null) {
+            layer.style = o.style();
+            layer.suggested = true;
+        }
         layer.range = o.range();
         layer.file = o.file();
         layer.state = Layer.State.READY;
         layer.error = "";
         layer.progress = 1;
         close(before);
+        close(picture);
         hook.accept(layer);
         fire(layer, Change.DATA);
     }
@@ -162,7 +171,9 @@ public final class LayerStack {
         fire(layer, Change.DATA);
     }
 
-    void refined(Layer layer) {
+    /** Nach dem vollständigen Lesen stimmt der Wertebereich genau. */
+    void refined(Layer layer, float[] values) {
+        layer.values = values;
         layer.range = ElevationClipRange.forDisplay(layer.raster);
         layer.progress = 1;
         fire(layer, Change.DATA);
@@ -180,11 +191,19 @@ public final class LayerStack {
         }
     }
 
-    static void close(Raster raster) {
-        if (raster != null) {
+    void style(Layer layer, Style style) {
+        if (!style.equals(layer.style)) {
+            layer.style = style;
+            layer.suggested = false;
+            fire(layer, Change.COLOURS);
+        }
+    }
+
+    static void close(Closeable file) {
+        if (file != null) {
             CLOSER.execute(() -> {
                 try {
-                    raster.close();
+                    file.close();
                 } catch (IOException ex) {
                     // gelesen ist alles Nötige, beim Schließen geht nichts mehr verloren
                 }

@@ -28,6 +28,16 @@ final class CommandButton extends FIconComponent {
         return register.get().finde(id);
     }
 
+    /** Ein Schalter, der an ist, leuchtet. */
+    @Override
+    protected void paintComponent(java.awt.Graphics g) {
+        boolean on = command().istSchalter() && command().an();
+        if (on != isActive()) {
+            setActive(on);
+        }
+        super.paintComponent(g);
+    }
+
     @Override
     public String getToolTipText(java.awt.event.MouseEvent e) {
         Befehl b = command();

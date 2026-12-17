@@ -41,6 +41,11 @@ public final class ElevationClipRange {
      * Sind die Werte offenbar keine Höhen, gelten das 2. und das 98. Perzentil.
      */
     public static ElevationClipRange forDisplay(Raster raster) {
+        if (raster.getMetadata().getAppearance().greyImage()) {
+            // Ein Bild bleibt, wie es ist; nur ein sehr flaues wird gespreizt
+            ElevationClipRange all = exact(raster);
+            return all.rawMax - all.rawMin < 64 ? all : between(0, 255, raster);
+        }
         ElevationClipRange middle = computePercentile(raster, 2, 98);
         if (middle.rawMax <= middle.rawMin) {
             return middle;
@@ -51,6 +56,12 @@ public final class ElevationClipRange {
         ValueDistribution d = raster.getDistribution();
         ElevationClipRange full = new ElevationClipRange(d.descend(middle.clipMin, gap), d.climb(middle.clipMax, gap), middle.rawMin, middle.rawMax);
         return full.looksLikeElevation(raster) ? full : middle;
+    }
+
+    /** Feste Grenzen. */
+    public static ElevationClipRange between(float low, float high, Raster raster) {
+        ValueDistribution d = raster.getDistribution();
+        return new ElevationClipRange(low, high, d.getMin(), d.getMax());
     }
 
     /** Vom kleinsten bis zum größten Wert. */

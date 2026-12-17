@@ -12,9 +12,11 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 import com.dan.layer.Layer;
+import com.dan.layer.Style;
 
 /**
  * Ein Projekt, wie es in der Datei steht: Ebenen, Ansicht und Licht. Die Datei
@@ -31,10 +33,17 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
     public static final String EXTENSION = "gtstudio";
     private static final int VERSION = 1;
 
-    public record Entry(Layer.Source source, int band, String palette, String name, boolean visible) { }
+    /**
+     * @param palette leer: die für neue Dateien übliche
+     * @param style   {@code null}: wie die Datei es nahelegt
+     */
+    public record Entry(Layer.Source source, int band, String palette, String name, boolean visible, Style style) { }
 
-    /** @param reference Nummer der Ebene, in deren Koordinatensystem der Blickpunkt steht */
-    public record View(int reference, float yaw, float pitch, double x, double y, double metres, double across, float exaggeration) { }
+    /**
+     * @param reference Nummer der Ebene, in deren Koordinatensystem der Blickpunkt steht
+     * @param whole     alles war zu sehen, auch wenn das Fenster beim Öffnen anders groß ist
+     */
+    public record View(int reference, float yaw, float pitch, double x, double y, double metres, double across, float exaggeration, boolean whole) { }
 
     public record Light(boolean hillshade, int azimuth, int altitude, boolean commonRange) {
         public static final Light DEFAULT = new Light(true, 315, 45, true);
@@ -85,6 +94,9 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
             put(sb, k + "band", e.band + 1);
             put(sb, k + "palette", e.palette);
             put(sb, k + "sichtbar", e.visible ? "ja" : "nein");
+            if (e.style != null) {
+                style(sb, k, e.style);
+            }
         }
         if (view != null) {
             sb.append('\n');
@@ -96,6 +108,7 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
             put(sb, "ansicht.hoehe", view.metres);
             put(sb, "ansicht.breite", view.across);
             put(sb, "ansicht.ueberhoehung", view.exaggeration);
+            put(sb, "ansicht.alles", view.whole ? "ja" : "nein");
         }
         sb.append('\n');
         put(sb, "licht.schummerung", light.hillshade ? "ja" : "nein");
@@ -103,6 +116,75 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
         put(sb, "licht.hoehe", light.altitude);
         put(sb, "farbskala.gemeinsam", light.commonRange ? "ja" : "nein");
         return sb.toString();
+    }
+
+    /** Geschrieben wird nur, was für die gewählte Darstellung von Belang oder verändert ist. */
+    private static void style(StringBuilder sb, String k, Style s) {
+        Style d = Style.PLAIN;
+        put(sb, k + "darstellung", word(s.mode()));
+        if (s.mode() == Style.Mode.PICTURE) {
+            put(sb, k + "farbbaender", (s.red() + 1) + "," + (s.green() + 1) + "," + (s.blue() + 1));
+        }
+        if (s.stretch() != d.stretch()) {
+            put(sb, k + "wertebereich", word(s.stretch()));
+        }
+        if (s.low() != d.low() || s.high() != d.high()) {
+            put(sb, k + "von", s.low());
+            put(sb, k + "bis", s.high());
+        }
+        if (s.mode() == Style.Mode.CLASSES || s.classes() != d.classes() || s.division() != d.division()) {
+            put(sb, k + "klassen", s.classes());
+            put(sb, k + "einteilung", word(s.division()));
+        }
+        if (s.reversed()) {
+            put(sb, k + "umgekehrt", "ja");
+        }
+        if (s.opacity() != 1) {
+            put(sb, k + "deckkraft", s.opacity());
+        }
+        if (s.relief() != null) {
+            put(sb, k + "gelaende", s.relief() ? "ja" : "nein");
+        }
+    }
+
+    private static Style style(Properties p, String k) {
+        Style d = Style.PLAIN;
+        Style.Mode mode = named(Style.Mode.class, p.getProperty(k + "darstellung"), null);
+        if (mode == null) {
+            return null;
+        }
+        int[] b = d.bands();
+        String[] t = p.getProperty(k + "farbbaender", "").split(",");
+        for (int i = 0; i < 3 && t.length == 3; i++) {
+            try {
+                b[i] = Math.max(0, Integer.parseInt(t[i].trim()) - 1);
+            } catch (NumberFormatException ex) {
+                b[i] = i;
+            }
+        }
+        String relief = p.getProperty(k + "gelaende");
+        return new Style(mode, b[0], b[1], b[2], named(Style.Stretch.class, p.getProperty(k + "wertebereich"), d.stretch()), (float) number(p, k + "von", d.low()),
+                (float) number(p, k + "bis", d.high()), whole(p, k + "klassen", d.classes()), named(Style.Division.class, p.getProperty(k + "einteilung"), d.division()),
+                yes(p, k + "umgekehrt", false), (float) number(p, k + "deckkraft", 1), relief == null ? null : (Boolean) relief.trim().equals("ja"));
+    }
+
+    private static final Map<Enum<?>, String> WORDS = Map.ofEntries(Map.entry(Style.Mode.RAMP, "verlauf"), Map.entry(Style.Mode.CLASSES, "klassen"),
+            Map.entry(Style.Mode.PICTURE, "farbbild"), Map.entry(Style.Mode.TABLE, "farbtabelle"), Map.entry(Style.Stretch.AUTO, "automatisch"),
+            Map.entry(Style.Stretch.FULL, "alles"), Map.entry(Style.Stretch.CUT, "ohne2prozent"), Map.entry(Style.Stretch.MANUAL, "vonhand"),
+            Map.entry(Style.Division.ROUND, "rund"), Map.entry(Style.Division.EQUAL, "gleichbreit"), Map.entry(Style.Division.COUNT, "gleichviele"),
+            Map.entry(Style.Division.VALUES, "einzeln"));
+
+    private static String word(Enum<?> e) {
+        return WORDS.get(e);
+    }
+
+    private static <E extends Enum<E>> E named(Class<E> type, String word, E otherwise) {
+        for (E e : type.getEnumConstants()) {
+            if (word != null && word(e).equals(word.trim())) {
+                return e;
+            }
+        }
+        return otherwise;
     }
 
     /** Der Teil, dessen Änderung eine Rückfrage beim Schließen wert ist; die Ansicht gehört nicht dazu. */
@@ -160,12 +242,12 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
             Layer.Source s = source(p, k, folder);
             if (s != null) {
                 String name = p.getProperty(k + "name", s.title());
-                layers.add(new Entry(s, Math.max(0, whole(p, k + "band", 1) - 1), p.getProperty(k + "palette", ""), name, yes(p, k + "sichtbar", true)));
+                layers.add(new Entry(s, Math.max(0, whole(p, k + "band", 1) - 1), p.getProperty(k + "palette", ""), name, yes(p, k + "sichtbar", true), style(p, k)));
             }
         }
         View view = p.containsKey("ansicht.drehung") ? new View(whole(p, "ansicht.bezug", 1) - 1, (float) number(p, "ansicht.drehung", 45),
                 (float) number(p, "ansicht.neigung", 35), number(p, "ansicht.x", 0), number(p, "ansicht.y", 0), number(p, "ansicht.hoehe", Double.NaN),
-                number(p, "ansicht.breite", 0), (float) Math.max(1e-6, Math.min(1e6, number(p, "ansicht.ueberhoehung", 1)))) : null;
+                number(p, "ansicht.breite", 0), (float) Math.max(1e-6, Math.min(1e6, number(p, "ansicht.ueberhoehung", 1))), yes(p, "ansicht.alles", false)) : null;
         Light light = new Light(yes(p, "licht.schummerung", true), Math.floorMod(whole(p, "licht.richtung", 315), 360),
                 Math.max(0, Math.min(90, whole(p, "licht.hoehe", 45))),
                 yes(p, "farbskala.gemeinsam", true));

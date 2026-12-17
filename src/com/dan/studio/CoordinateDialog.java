@@ -6,7 +6,6 @@ import com.dan.crs.CrsTransform;
 import com.dan.fDialog.FDialog;
 import com.dan.fbutton.FButton;
 import com.dan.fcombobox.FComboBox;
-import com.dan.ficons.FIconType;
 import com.dan.flabel.FLabel;
 import com.dan.ftable.FScrollPane;
 import com.dan.ftextfield.FTextfield;
@@ -29,10 +28,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.awt.Insets;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.datatransfer.StringSelection;
@@ -43,7 +39,7 @@ import java.util.function.Predicate;
 /**
  * Fenster „Koordinaten“: Ecken und Mitte des Rasters im System der Datei und
  * in einem frei wählbaren, dazu ein eigener Punkt mit Zelle und Wert, der sich im
- * Gelände zeigen lässt.
+ * Bild zeigen lässt.
  */
 final class CoordinateDialog {
 
@@ -94,7 +90,7 @@ final class CoordinateDialog {
 
     /**
      * @param raster ein Raster, dessen Lage sich umrechnen lässt ({@link RasterLocation#isConvertible})
-     * @param finder zeigt eine Koordinate aus dem System der Datei im Gelände
+     * @param finder zeigt eine Koordinate aus dem System der Datei in Karte und Gelände
      */
     static FDialog show(Window owner, Raster raster, String name, Predicate<double[]> finder) {
         return new CoordinateDialog(raster, finder).open(owner, name);
@@ -139,7 +135,7 @@ final class CoordinateDialog {
                 result[2].setText("Die Ebene ist gerade nicht im Bild");
             }
         });
-        shown.setText("Im Gelände zeigen");
+        shown.setText("Im Bild zeigen");
         shown.setEnabled(false);
         JPanel buttons = Dialogs.buttons(shown, copy, Dialogs.button("Schließen", dialog::dispose));
         JPanel south = new JPanel(new BorderLayout(0, 10));

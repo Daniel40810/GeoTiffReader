@@ -229,12 +229,22 @@ public final class GeoTiffFile implements Closeable {
     public int getHeight(int level) { return levels.get(level).height; }
 
     /** Farbtabelle (0xRRGGBB je Wert) oder {@code null}. */
-    public int[] getColorTable() throws IOException { return main.colorTable(); }
+    public int[] getColorTable() throws IOException {
+        int[] own = main.colorTable();
+        return own != null || main.bands != 1 || !main.type.isInteger() ? own : metadata.getColourTable();
+    }
+
+    /** {@code true}: Laut Datei sind die ersten drei Bänder Rot, Grün und Blau. */
+    public boolean isColourImage() {
+        return main.bands >= 3 && (main.photometric == TiffImage.PHOTO_RGB || main.photometric == TiffImage.PHOTO_YCBCR);
+    }
+
+    /** {@code true}: Der Wert 0 steht für Weiß, der größte für Schwarz. */
+    public boolean isWhiteZero() { return main.photometric == TiffImage.PHOTO_WHITE_ZERO; }
 
     /** Bedeutung eines Bandes, etwa „Rot“ oder „Alpha“; sonst leer. Bänder zählen ab 0. */
     public String getBandMeaning(int band) {
-        boolean color = main.photometric == TiffImage.PHOTO_RGB || main.photometric == TiffImage.PHOTO_YCBCR;
-        if (color && band < 3) {
+        if (isColourImage() && band < 3) {
             return new String[] {"Rot", "Grün", "Blau"}[band];
         }
         if (main.photometric == TiffImage.PHOTO_PALETTE && band == 0) {
@@ -486,6 +496,7 @@ public final class GeoTiffFile implements Closeable {
             converted = null;
             GdalFallback.discard(file);
         }
+        BlockCache.drop(levels::contains);
         for (TiffSource s : sidecars) {
             s.close();
         }

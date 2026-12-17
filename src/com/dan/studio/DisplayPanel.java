@@ -9,19 +9,20 @@ import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 
-import com.dan.f3dterrain.Exaggeration;
-import com.dan.f3dterrain.F3DRenderer;
 import com.dan.fbutton.FButton;
 import com.dan.fcheckbox.FCheckBox;
 import com.dan.flabel.FLabel;
 import com.dan.fslider.FSlider;
+import com.dan.layer.Exaggeration;
+import com.dan.layer.Stage;
 
-/** Wie das Gelände im Bild steht: Überhöhung, Licht, gemeinsame Farbskala. */
+/** Was für beide Ansichten gilt: Überhöhung, Licht, gemeinsame Farbskala, Einblendungen. */
 final class DisplayPanel {
 
     final JPanel heights = column();
     final JPanel light = column();
     final JPanel colours = column();
+    final JPanel extras = column();
 
     private final Studio studio;
     private final FLabel factor = Dialogs.label("", Look.text());
@@ -34,11 +35,14 @@ final class DisplayPanel {
     private final FLabel altitudeLabel = Dialogs.label("", Look.quiet());
     private final FSlider altitude = new FSlider(0, 90, 45);
     private final FCheckBox common = new FCheckBox("Für alle Ebenen gemeinsam");
+    private final FCheckBox legend = new FCheckBox("Legende");
+    private final FCheckBox scale = new FCheckBox("Maßstab");
+    private final FCheckBox north = new FCheckBox("Nordpfeil");
     private boolean syncing;
 
     DisplayPanel(Studio studio) {
         this.studio = studio;
-        F3DRenderer r = studio.canvas.getRenderer();
+        Stage stage = studio.stage;
 
         trueScale.setText("1-fach");
         trueScale.setToolTipText("Maßstäblich: Höhen im selben Maßstab wie Breite und Tiefe");
@@ -52,26 +56,30 @@ final class DisplayPanel {
         stack(light, hillshade, azimuthLabel, azimuth, altitudeLabel, altitude);
         common.setToolTipText("Gleiche Höhen haben dann in allen sichtbaren Ebenen dieselbe Farbe");
         stack(colours, common);
+        stack(extras, legend, scale, north);
 
         slider.addChangeListener(e -> {
             if (!syncing) {
                 int v = slider.getValue();
-                studio.scene.setExaggeration(Math.abs(v) <= 3 ? 1 : Exaggeration.fromSlider(v)); // rastet bei „maßstäblich“ ein
+                stage.setExaggeration(Math.abs(v) <= 3 ? 1 : Exaggeration.fromSlider(v)); // rastet bei „maßstäblich“ ein
             }
         });
-        trueScale.addActionListener(e -> studio.scene.setExaggeration(1));
-        suggest.addActionListener(e -> studio.scene.setExaggeration(studio.scene.getSuggestedExaggeration()));
-        hillshade.addActionListener(e -> change(() -> r.setHillshadeEnabled(hillshade.isSelected())));
-        azimuth.addChangeListener(e -> change(() -> r.setHillshadeAzimuth(azimuth.getValue())));
-        altitude.addChangeListener(e -> change(() -> r.setHillshadeAltitude(altitude.getValue())));
-        common.addActionListener(e -> change(() -> studio.scene.setCommonRange(common.isSelected())));
+        trueScale.addActionListener(e -> stage.setExaggeration(1));
+        suggest.addActionListener(e -> stage.setExaggeration(stage.getSuggestedExaggeration()));
+        hillshade.addActionListener(e -> change(() -> stage.setLight(hillshade.isSelected(), stage.getAzimuth(), stage.getAltitude())));
+        azimuth.addChangeListener(e -> change(() -> stage.setLight(stage.isLight(), azimuth.getValue(), stage.getAltitude())));
+        altitude.addChangeListener(e -> change(() -> stage.setLight(stage.isLight(), stage.getAzimuth(), altitude.getValue())));
+        common.addActionListener(e -> change(() -> stage.setCommonRange(common.isSelected())));
+        legend.addActionListener(e -> change(() -> studio.settings.setShown(StudioSettings.Extra.LEGEND, legend.isSelected())));
+        scale.addActionListener(e -> change(() -> studio.settings.setShown(StudioSettings.Extra.SCALE, scale.isSelected())));
+        north.addActionListener(e -> change(() -> studio.settings.setShown(StudioSettings.Extra.NORTH, north.isSelected())));
         sync();
     }
 
     private void change(Runnable r) {
         if (!syncing) {
             r.run();
-            studio.canvas.markDirty();
+            studio.repaintViews();
             sync();
         }
     }
@@ -80,14 +88,14 @@ final class DisplayPanel {
     void sync() {
         syncing = true;
         try {
-            F3DRenderer r = studio.canvas.getRenderer();
-            float e = studio.scene.getExaggeration();
-            boolean scaled = studio.scene.isScaled();
-            boolean any = !studio.layers.getVisible().isEmpty();
-            factor.setText(!any ? "–" : scaled ? Exaggeration.format(e) : "Höhen frei skaliert");
+            Stage r = studio.stage;
+            float e = r.getExaggeration();
+            boolean scaled = r.isScaled();
+            boolean any = !studio.layers.getVisible().isEmpty() && !r.isFlat();
+            factor.setText(!any ? r.getFrame() == null ? "–" : "Kein Relief im Bild" : scaled ? Exaggeration.format(e) : "Höhen frei skaliert");
             factor.setToolTipText(!any || scaled ? null : "Die Werte sind keine Höhen in Metern, oder die Größe der Zellen ist unbekannt");
             if (!slider.getValueIsAdjusting()) {
-                int[] range = Exaggeration.sliderRange(studio.scene.getSuggestedExaggeration());
+                int[] range = Exaggeration.sliderRange(r.getSuggestedExaggeration());
                 int v = Exaggeration.toSlider(e);
                 slider.setMinimum(Math.min(range[0], v));
                 slider.setMaximum(Math.max(range[1], v));
@@ -96,14 +104,17 @@ final class DisplayPanel {
             slider.setEnabled(any);
             trueScale.setEnabled(any && scaled);
             suggest.setEnabled(any);
-            hillshade.setSelected(r.isHillshadeEnabled());
-            azimuth.setValue(Math.round(r.getHillshadeAzimuth()));
-            altitude.setValue(Math.round(r.getHillshadeAltitude()));
-            azimuth.setEnabled(r.isHillshadeEnabled());
-            altitude.setEnabled(r.isHillshadeEnabled());
-            azimuthLabel.setText("Licht aus " + direction(r.getHillshadeAzimuth()) + ", " + Math.round(r.getHillshadeAzimuth()) + "°");
-            altitudeLabel.setText("Höhe über dem Horizont: " + Math.round(r.getHillshadeAltitude()) + "°");
-            common.setSelected(studio.scene.isCommonRange());
+            hillshade.setSelected(r.isLight());
+            azimuth.setValue(Math.round(r.getAzimuth()));
+            altitude.setValue(Math.round(r.getAltitude()));
+            azimuth.setEnabled(r.isLight());
+            altitude.setEnabled(r.isLight());
+            azimuthLabel.setText("Licht aus " + direction(r.getAzimuth()) + ", " + Math.round(r.getAzimuth()) + "°");
+            altitudeLabel.setText("Höhe über dem Horizont: " + Math.round(r.getAltitude()) + "°");
+            common.setSelected(r.isCommonRange());
+            legend.setSelected(studio.settings.isShown(StudioSettings.Extra.LEGEND));
+            scale.setSelected(studio.settings.isShown(StudioSettings.Extra.SCALE));
+            north.setSelected(studio.settings.isShown(StudioSettings.Extra.NORTH));
         } finally {
             syncing = false;
         }

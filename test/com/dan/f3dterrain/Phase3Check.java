@@ -14,7 +14,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.IntStream;
 
 import com.dan.layer.ElevationClipRange;
+import com.dan.layer.Exaggeration;
 import com.dan.layer.Palettes;
+import com.dan.layer.SceneFrame;
 import com.dan.raster.Raster;
 import com.dan.raster.RasterGrid;
 import com.dan.raster.RasterLoader;
@@ -166,7 +168,7 @@ public final class Phase3Check {
         raster("Zeilen von Süden nach Norden", dir, t, gaps);
         TestTiff.Cells whole = (x, y) -> Math.round(hills.at(x, y) * 10);
         t = new TestTiff(w, h, whole);
-        t.floats = false;
+        t.type = TestTiff.Type.INT16;
         t.scale = 0.1;
         t.offset = -50;
         raster("ganze Zahlen mit Faktor 0,1 und Versatz −50", dir, t, whole);
@@ -445,7 +447,7 @@ public final class Phase3Check {
         big("Deflate, Kacheln zu 256", dir, t);
         t = new TestTiff(BIG, BIG, hills);
         t.tile = 512;
-        t.floats = false;
+        t.type = TestTiff.Type.INT16;
         t.overviews = true;
         big("Deflate, Kacheln zu 512, mit Übersichten", dir, t);
     }

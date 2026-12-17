@@ -138,6 +138,10 @@
             <arg value="-XX:+UseSerialGC"/>
             <arg value="--java-options"/>
             <arg value="-Xms128m"/>
+            <arg value="--java-options"/>
+            <arg value="-XX:MinHeapFreeRatio=15"/>
+            <arg value="--java-options"/>
+            <arg value="-XX:MaxHeapFreeRatio=35"/>
             <arg value="--icon"/>
             <arg file="${exe.icon}"/>
             <arg value="--dest"/>
@@ -165,6 +169,10 @@
             <arg value="-XX:+UseSerialGC"/>
             <arg value="--java-options"/>
             <arg value="-Xms128m"/>
+            <arg value="--java-options"/>
+            <arg value="-XX:MinHeapFreeRatio=15"/>
+            <arg value="--java-options"/>
+            <arg value="-XX:MaxHeapFreeRatio=35"/>
             <arg value="--dest"/>
             <arg file="${exe.dir}"/>
         </exec>

@@ -3,6 +3,8 @@ package com.dan.layer;
 import java.io.File;
 
 import com.dan.fdal.color.PaletteDTO;
+import com.dan.raster.Appearance;
+import com.dan.raster.Picture;
 import com.dan.raster.Raster;
 
 /**
@@ -51,22 +53,37 @@ public final class Layer {
     String name;
     int band;
     boolean visible = true;
+    /** {@code null}, bis die Datei geöffnet ist und ihre eigene Vorgabe gilt. */
+    Style style;
+    /** Der Stil ist die Vorgabe der Datei, der Benutzer hat nichts geändert. */
+    boolean suggested;
     String paletteName;
     PaletteDTO palette = Palettes.builtIn();
     State state = State.LOADING;
     String error = "";
     Raster raster;
     ElevationClipRange range;
+    /** Drei Bänder als Farbbild; {@link #raster} ist dann sein rotes Band. */
+    Picture picture;
+    /** Vorkommende Werte, wenn jeder für sich steht. */
+    float[] values = {};
     /** Die Datei, aus der das Raster gerade kommt; auch beim Beispielraster gesetzt, bei Oracle nicht. */
     File file;
     double progress = 1;
     /** Zählt die Ladevorgänge; nur der letzte darf sein Ergebnis eintragen. */
     int request;
+    /** Der letzte Ladevorgang, der zu Ende ist, auch wenn er gescheitert ist. */
+    int answered;
 
-    public Layer(Source source, int band, String paletteName) {
+    /**
+     * @param paletteName {@code null}: die für neue Dateien übliche
+     * @param style       {@code null}: wie die Datei es nahelegt
+     */
+    public Layer(Source source, int band, String paletteName, Style style) {
         this.source = source;
         this.band = band;
         this.paletteName = paletteName;
+        this.style = style;
         this.name = source.title();
     }
 
@@ -83,6 +100,17 @@ public final class Layer {
 
     public PaletteDTO getPalette() { return palette; }
 
+    public Style getStyle() { return style == null ? Style.PLAIN : style; }
+
+    /** Der Stil, wenn er nicht bloß die Vorgabe der Datei ist, sonst {@code null}. */
+    public Style getChosenStyle() { return suggested ? null : style; }
+
+    /** Das Farbbild, oder {@code null}, wenn die Ebene nur ein Band zeigt. */
+    public Picture getPicture() { return picture; }
+
+    /** Die vorkommenden Werte, aufsteigend; nur gefüllt, wenn jeder für sich steht. */
+    float[] getValues() { return values; }
+
     public State getState() { return state; }
 
     /** Grund, wenn die Datei sich nicht öffnen ließ. */
@@ -97,12 +125,35 @@ public final class Layer {
 
     public boolean isReady() { return state == State.READY; }
 
+    /**
+     * {@code true}: Die Datei wird gerade geöffnet. Auch eine Ebene, die schon bereit ist, liest neu, wenn sie andere
+     * Bänder zeigen soll; bis dahin steht das bisherige Bild.
+     */
+    public boolean isLoading() { return state == State.LOADING || answered != request; }
+
     /** Fortschritt beim Durchlesen einer großen Datei, 0 bis 1; danach 1. */
     public double getProgress() { return progress; }
 
     /** {@code true}: Die Werte sind Höhen in bekanntem Maß. */
     public boolean hasScale() {
         return raster != null && range.hasScale(raster);
+    }
+
+    /** {@code true}: Die Werte formen das Gelände; alles andere legt sich im 3D-Bild darauf. */
+    public boolean isRelief() {
+        if (raster == null || getStyle().mode() == Style.Mode.PICTURE || getStyle().isCategories()) {
+            return false;
+        }
+        Appearance a = raster.getMetadata().getAppearance();
+        return getStyle().relief() != null ? getStyle().relief() : hasScale() && !a.greyImage() && a.colourBands() == null;
+    }
+
+    /** Schließt, was geöffnet ist. */
+    void drop() {
+        LayerStack.close(raster);
+        LayerStack.close(picture);
+        raster = null;
+        picture = null;
     }
 
     @Override

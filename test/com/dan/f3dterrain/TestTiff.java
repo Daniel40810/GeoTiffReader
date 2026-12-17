@@ -26,11 +26,38 @@ public final class TestTiff {
         double at(int x, int y);
     }
 
+    /** Dasselbe für mehrere Bänder; das erste ist 0. */
+    public interface Bands {
+        double at(int band, int x, int y);
+    }
+
+    /** Form der Zahlen in der Datei. */
+    public enum Type {
+        FLOAT(32, 3), INT16(16, 2), UINT16(16, 1), BYTE(8, 1);
+
+        private final int bits;
+        private final int format;
+
+        Type(int bits, int format) {
+            this.bits = bits;
+            this.format = format;
+        }
+    }
+
     private final int width;
     private final int height;
-    private final Cells cells;
+    private final int bands;
+    private final Bands cells;
 
-    boolean floats = true;
+    public Type type = Type.FLOAT;
+    /** Kennzahl des TIFF-Standards: 0 = 0 ist weiß, 1 = 0 ist schwarz, 2 = RGB, 3 = Farbtabelle. */
+    public int photometric = 1;
+    /** Das letzte Band ist die Deckkraft. */
+    public boolean alpha;
+    /** Farbe je Wert (0xRRGGBB), 256 Stück, oder {@code null}. */
+    public int[] colours;
+    /** Namen der Bänder oder {@code null}. */
+    public String[] names;
     /** Kantenlänge der Kacheln oder 0 für Streifen. */
     int tile = 256;
     int stripRows = 16;
@@ -55,8 +82,13 @@ public final class TestTiff {
     private long end;
 
     public TestTiff(int width, int height, Cells cells) {
+        this(width, height, 1, (b, x, y) -> cells.at(x, y));
+    }
+
+    public TestTiff(int width, int height, int bands, Bands cells) {
         this.width = width;
         this.height = height;
+        this.bands = bands;
         this.cells = cells;
     }
 
@@ -67,7 +99,7 @@ public final class TestTiff {
             List<TreeMap<Integer, byte[]>> dirs = new ArrayList<>();
             dirs.add(image(width, height, cells, false));
             if (overviews) {
-                Cells from = cells;
+                Bands from = cells;
                 for (int w = width, h = height; Math.max(w, h) > 256;) {
                     int nw = (w + 1) / 2;
                     int nh = (h + 1) / 2;
@@ -87,7 +119,8 @@ public final class TestTiff {
         }
     }
 
-    private Cells half(Cells from, int fw, int fh, int w, int h) {
+    /** Nur für ein Band. */
+    private Bands half(Bands from, int fw, int fh, int w, int h) {
         double[] v = new double[w * h];
         IntStream.range(0, h).parallel().forEach(y -> {
             for (int x = 0; x < w; x++) {
@@ -95,7 +128,7 @@ public final class TestTiff {
                 int n = 0;
                 for (int yy = 2 * y; yy < Math.min(fh, 2 * y + 2); yy++) {
                     for (int xx = 2 * x; xx < Math.min(fw, 2 * x + 2); xx++) {
-                        double d = from.at(xx, yy);
+                        double d = from.at(0, xx, yy);
                         if (noData == null || d != noData) {
                             s += d;
                             n++;
@@ -105,7 +138,7 @@ public final class TestTiff {
                 v[y * w + x] = n == 0 ? noData : s / n;
             }
         });
-        return (x, y) -> x < w && y < h ? v[y * w + x] : noData == null ? 0 : noData;
+        return (b, x, y) -> x < w && y < h ? v[y * w + x] : noData == null ? 0 : noData;
     }
 
     // ------------------------------------------------------------------ Aufbau
@@ -142,7 +175,7 @@ public final class TestTiff {
         return (s + "\0").getBytes(StandardCharsets.US_ASCII);
     }
 
-    private TreeMap<Integer, byte[]> image(int w, int h, Cells from, boolean overview) throws IOException {
+    private TreeMap<Integer, byte[]> image(int w, int h, Bands from, boolean overview) throws IOException {
         int bw = tile > 0 ? tile : w;
         int bh = tile > 0 ? tile : stripRows;
         int across = (w + bw - 1) / bw;
@@ -168,11 +201,26 @@ public final class TestTiff {
         }
         t.put(256, ints(w));
         t.put(257, ints(h));
-        t.put(258, shorts(floats ? 32 : 16));
+        t.put(258, each(type.bits));
         t.put(259, shorts(deflate ? 8 : 1));
-        t.put(262, shorts(1));
-        t.put(277, shorts(1));
-        t.put(339, shorts(floats ? 3 : 2));
+        t.put(262, shorts(photometric));
+        t.put(277, shorts(bands));
+        t.put(339, each(type.format));
+        int extra = bands - (photometric == 2 ? 3 : 1);
+        if (extra > 0) {
+            int[] what = new int[extra];
+            what[extra - 1] = alpha ? 2 : 0;
+            t.put(338, shorts(what));
+        }
+        if (colours != null) {
+            int[] table = new int[3 * 256];
+            for (int i = 0; i < 256; i++) {
+                for (int k = 0; k < 3; k++) {
+                    table[k * 256 + i] = (colours[i] >> 16 - 8 * k & 0xFF) * 257;
+                }
+            }
+            t.put(320, shorts(table));
+        }
         if (tile > 0) {
             t.put(322, ints(bw));
             t.put(323, ints(bh));
@@ -195,7 +243,13 @@ public final class TestTiff {
             }
             boolean degrees = epsg == 4326;
             t.put(34735, shorts(1, 1, 0, 3, 1024, 0, 1, degrees ? 2 : 1, 1025, 0, 1, 1, degrees ? 2048 : 3072, 0, 1, epsg));
-            if (scale != 1 || offset != 0) {
+            if (names != null) {
+                StringBuilder sb = new StringBuilder("<GDALMetadata>");
+                for (int i = 0; i < bands; i++) {
+                    sb.append("<Item name=\"DESCRIPTION\" sample=\"").append(i).append("\" role=\"description\">").append(names[i]).append("</Item>");
+                }
+                t.put(42112, text(sb.append("</GDALMetadata>").toString()));
+            } else if (scale != 1 || offset != 0) {
                 t.put(42112, text("<GDALMetadata><Item name=\"OFFSET\" sample=\"0\" role=\"offset\">" + offset
                         + "</Item><Item name=\"SCALE\" sample=\"0\" role=\"scale\">" + scale + "</Item></GDALMetadata>"));
             }
@@ -203,15 +257,23 @@ public final class TestTiff {
         return t;
     }
 
-    private byte[] block(Cells from, int bx, int by, int bw, int bh, int w, int h) {
-        ByteBuffer b = buffer(bw * bh * (floats ? 4 : 2));
+    private byte[] each(int v) {
+        int[] all = new int[bands];
+        java.util.Arrays.fill(all, v);
+        return shorts(all);
+    }
+
+    private byte[] block(Bands from, int bx, int by, int bw, int bh, int w, int h) {
+        ByteBuffer b = buffer(bw * bh * bands * type.bits / 8);
         for (int y = by; y < by + bh; y++) {
             for (int x = bx; x < bx + bw; x++) {
-                double v = x < w && y < h ? from.at(x, y) : 0;
-                if (floats) {
-                    b.putFloat((float) v);
-                } else {
-                    b.putShort((short) Math.round(v));
+                for (int k = 0; k < bands; k++) {
+                    double v = x < w && y < h ? from.at(k, x, y) : 0;
+                    switch (type) {
+                        case FLOAT -> b.putFloat((float) v);
+                        case BYTE -> b.put((byte) Math.round(v));
+                        default -> b.putShort((short) Math.round(v));
+                    }
                 }
             }
         }
@@ -233,7 +295,7 @@ public final class TestTiff {
         }
     }
 
-    private static final java.util.Set<Integer> SHORT = java.util.Set.of(258, 259, 262, 277, 339, 34735);
+    private static final java.util.Set<Integer> SHORT = java.util.Set.of(258, 259, 262, 277, 320, 338, 339, 34735);
     private static final java.util.Set<Integer> TEXT = java.util.Set.of(42112, 42113);
     private static final java.util.Set<Integer> DOUBLE = java.util.Set.of(33550, 33922, 34264);
 

@@ -10,11 +10,12 @@ Programme. Die mitgelieferte Datei ist nur ein Beispiel; nichts im Programm darf
 
 ## Woran sich „Goldstandard“ misst
 
-| Maßstab | Ziel | Zu Beginn | Nach Phase 4 |
+| Maßstab | Ziel | Zu Beginn | Nach Phase 5 |
 |---|---|---|---|
 | **Lesen** | alle Testvarianten zellgenau wie GDAL | 15 von 30 | **30 von 30**, erweitert 102 von 102 |
 | **Koordinatensystem** | EPSG-Nummer erkannt, Koordinate auf 1/10 Zelle genau | EPSG in 0 von 30, Lage in 3 Varianten falsch | **6278 Systeme** gerechnet, Abweichung von PROJ unter 1 mm; Lage in allen Dateien richtig |
-| **Große Dateien** | 10 000 × 10 000 Zellen: erstes Bild unter 1 s, höchstens 1 GB Speicher | 10 bis 12 s bis zum ersten Bild, bis 1,2 GB | **0,5 bis 0,7 s** bis zum ersten Bild bei frisch gestartetem Java, 0,05 bis 0,5 s im laufenden Programm; höchstens **0,6 GB**, mit vier solchen Dateien zugleich 0,7 GB |
+| **Große Dateien** | 10 000 × 10 000 Zellen: erstes Bild unter 1 s, höchstens 1 GB Speicher | 10 bis 12 s bis zum ersten Bild, bis 1,2 GB | **0,5 bis 0,7 s** bis zum ersten Bild bei frisch gestartetem Java, 0,05 bis 0,5 s im laufenden Programm; höchstens **0,6 GB**, mit vier solchen Dateien nacheinander 0,7 GB, auch bei Farbbildern mit drei Bändern |
+| **Darstellen** | Höhenraster, Luftbild und Satellitenszene in den richtigen Farben an der richtigen Stelle | ein Band, nur 3D | **jeder Bildpunkt** der Karte stimmt mit der Formel überein, höchstens 2 von 255 Stufen Abweichung; Karte und Gelände decken sich |
 | **Rechnen** | Slope, Aspect und Co. wie GDAL, Abweichung unter 0,01° | nicht vorhanden | unverändert |
 | **Schreiben** | GDAL und QGIS lesen jede exportierte Datei fehlerfrei | nur PNG ohne Lage | unverändert |
 | **Bedienung** | nichts friert ein, lange Vorgänge abbrechbar, jede Funktion über Menü und Taste | drei Knöpfe, kein Menü | **jede Funktion** über Menü, Taste und Befehlssuche; alles Langsame läuft im Hintergrund, das Lesen großer Dateien lässt sich anhalten |
@@ -90,10 +91,28 @@ vorübergehenden Ordner. Die eigenen Einstellungen und die Zwischenablage bleibe
 | Projektdatei und Einstellungen | hin und zurück mit Sonderzeichen, umgezogene Ordner, 3000 beschädigte Projektdateien, unzulässige Dateinamen |
 | Befehle | jeder Menüpunkt hat eine Taste, keine ist doppelt; alle ohne Fenster nacheinander ausgeführt |
 | Mehrere Ebenen | vier Kacheln in zwei Koordinatensystemen, gemeinsame Ecke auf unter 1 cm; Wert unter der Maus an 600 Stellen gegen die Formel |
-| Was nicht zusammenpasst | weit entfernt, keine Höhen, ohne Lage: eine Ebene weicht, mit Begründung |
+| Was nicht zusammenpasst | weit entfernt, ohne Lage: eine Ebene weicht, mit Begründung; Zahlen, die keine Höhen sind, legen sich auf das Gelände |
 | Liste und Dateien | Duplikate, Umordnen, fehlende Datei, neu zuordnen, Ziehen und Ablegen |
 | Projekt und Sitzung | Ebenen, Farben und Blick nach dem Öffnen und nach einem Neustart; 80 beschädigte Projekte im laufenden Programm |
-| Dauerlauf | fünf Sekunden zufällige Handgriffe in schneller Folge; danach zeigt die Szene genau die sichtbaren Ebenen |
+| Dauerlauf | fünf Sekunden zufällige Handgriffe in schneller Folge; danach zeigen Karte und Szene genau die sichtbaren Ebenen |
+
+## Prüfreihe Karte
+
+`test/com/dan/studio/Phase5Check.java`, in NetBeans mit Umschalt+F6, Dauer 30 bis 60 Sekunden, braucht vorübergehend
+rund 100 MB im Ordner für Zwischendateien. Alle Raster entstehen aus Formeln; für jeden Bildpunkt ist bekannt, welche
+Farbe er haben muss. Den Unterbau, das Programm ohne Bildschirm, teilt sich der Lauf mit Phase 4
+(`test/com/dan/studio/Bench.java`).
+
+| Gruppe | Umfang |
+|---|---|
+| Farbbilder | Luftbild mit und ohne Deckkraft, Farbtabelle, Graustufen und Negativ, vertauschte Bänder: 120 000 Bildpunkte je Bild |
+| Satellitenszene | Bänder nach ihrem Namen, Spreizung vom 2. bis zum 98. Perzentil je Band, Falschfarben |
+| Höhenraster | Verlauf, Grenzen von Hand, umgekehrt, halb deckend, Schattierung einer schiefen Ebene, vier Arten von Klassen |
+| Lage und Maßstab | UTM, Länge und Breite und Web-Mercator übereinander; Meter je Bildpunkt auf 0,1 % genau; Länge des Maßstabsbalkens |
+| Karte und Gelände | senkrecht von oben Bildpunkt für Bildpunkt dasselbe, mit und ohne Licht, mit aufgelegtem Luftbild; gleiche Stelle und gleicher Maßstab nach 60 Bewegungen, ganz nah und ganz fern; Umschalten der Ansichten |
+| Projekt | Darstellung nach dem Öffnen Bildpunkt für Bildpunkt gleich; Projekte aus Phase 4 |
+| Fremde und große Dateien | 97 Testdateien aus Phase 1; Farbbild mit 8 000 × 8 000 Zellen |
+| Dauerlauf | acht Sekunden zufällige Handgriffe an Darstellung, Ansicht und Ebenen |
 
 ## Aufbau
 
@@ -102,8 +121,9 @@ vorübergehenden Ordner. Die eigenen Einstellungen und die Zwischenablage bleibe
 | **Koordinaten** (`com.dan.crs`) | Register, Projektionen, Wechsel des Bezugssystems | nur Java |
 | **GeoTIFF** (`com.dan.geotiff`) | Dateien und Begleitdateien lesen, später schreiben | Koordinaten |
 | **Raster** (`com.dan.raster`) | Öffnen, Übersichten und Ausschnitte, Lage und Maße am Boden, Statistik, Auswertungen | GeoTIFF, Koordinaten |
-| **Ebenen** (`com.dan.layer`) | Liste der geöffneten Raster, Laden im Hintergrund, Paletten, Wertebereich | Raster |
-| **Ansichten** (`com.dan.f3dterrain`, ab Phase 5 auch die Karte) | Szene aus allen sichtbaren Ebenen, Netz, Licht, Bild | Ebenen, Swing |
+| **Ebenen** (`com.dan.layer`) | Liste der geöffneten Raster, Laden im Hintergrund, Darstellung und Farben, gemeinsamer Stand beider Ansichten (`Stage`) | Raster |
+| **Karte** (`com.dan.map`) | Ebenen von oben gezeichnet, umgerechnet auf ein gemeinsames Maß; Legende, Maßstab, Nordpfeil | Ebenen, Swing |
+| **Gelände** (`com.dan.f3dterrain`) | Szene aus allen sichtbaren Ebenen, Netz, Licht, Bild; die Karte dient als Auflage | Karte, Ebenen, Swing |
 | **Anwendung** (`com.dan.studio`) | Fenster, Befehle, Projekt, Einstellungen, später Werkzeuge und Export | alles darunter, FStyle, Steuerhaus |
 
 Die drei unteren Schichten kommen ohne Oberfläche aus. Dadurch lassen sie sich automatisch prüfen und später auch in
@@ -143,10 +163,12 @@ Jede Phase ist eine eigene Lieferung, die das Programm lauffähig hinterlässt, 
   sieben eingebaute Paletten; Stelle aus „Koordinaten“ im Gelände zeigen; zweites Aussehen „Nautik“
 - **Fertig, wenn** jede Funktion über Menü und Taste erreichbar ist
 
-### Phase 5: Kartenansicht
+### Phase 5: Kartenansicht (erledigt 17.12.2026)
 - 2D-Karte mit Verschieben und Zoomen bis zur einzelnen Zelle, gekoppelt mit der 3D-Ansicht
 - Einzelband mit Farbverlauf oder Klassen, Mehrband als RGB, Kontrastspreizung
 - Farblegende mit Werten und Einheit, Maßstab, Nordpfeil; Luftbild über das Gelände legen
+- Dazugekommen: Deckkraft je Ebene, Farbtabellen der Datei, Zellwerte als Zahlen auf der Karte, Vorschaubilder in der
+  Ebenenliste; Regler wirken schon während des Ziehens auf das Bild
 - **Fertig, wenn** Höhenraster, Luftbild und Satellitenszene gleichermaßen richtig erscheinen
 
 ### Phase 6: Auswertung
@@ -191,17 +213,27 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
   Einzelwerte und Werte, die keine Höhen sind, werden begrenzt.
 - **Kein Kachel-Zwischenspeicher:** Ein Ausschnitt ist in wenigen Millisekunden gelesen, das Betriebssystem hält die
   Datei ohnehin vor. Was im Speicher steht, bleibt dadurch klein und vorhersehbar:
-  je Ebene höchstens 45 Millionen Zellen, rund 180 MB.
-- **Was gemeinsam zu sehen ist:** Ebenen teilen sich eine Szene, wenn beide eine Lage haben, beide Höhen in Metern
-  enthalten und sie höchstens fünf Längen des größeren Rasters auseinanderliegen. Sonst weicht die bisherige, und das
-  Programm nennt den Grund. Eine Ebene gibt das Maß der Szene vor, die übrigen werden auf ihr System umgerechnet.
-- **Überhöhung und Licht** gelten für die ganze Szene, Palette und Band für die einzelne Ebene. Die Farbskala ist
-  gemeinsam, damit gleiche Höhen gleich aussehen; das lässt sich abschalten.
+  je Ebene höchstens 45 Millionen Zellen, rund 180 MB. Einzige Ausnahme sind 64 MB für entpackte Blöcke von
+  Farbbildern, weil jeder Block für drei Bänder gebraucht wird.
+- **Was gemeinsam zu sehen ist:** Ebenen teilen sich ein Bild, wenn beide eine Lage haben und höchstens fünf Längen des
+  größeren Rasters auseinanderliegen. Sonst weicht die bisherige, und das Programm nennt den Grund. Eine Ebene gibt das
+  Maß vor, die übrigen werden auf ihr System umgerechnet.
+- **Was das Gelände formt:** sichtbare Ebenen mit Höhen in Metern. Alles andere liegt als Bild darauf; ohne Höhen liegt es
+  flach. Mit „Formt das Gelände“ lässt sich das je Ebene ändern.
+- **Karte und Gelände zeigen dieselbe Stelle in derselben Größe.** Beide nutzen dasselbe Maß, dieselben Farben und
+  dieselben Grenzen für den Zoom. Eingepasst wird jede für sich, weil ein schräger Blick anders ins Fenster passt.
+- **Farbbilder aus Bytes werden nicht gespreizt**, sie sind schon für das Auge gemacht. Alles andere beginnt mit dem 2. bis
+  98. Perzentil je Band.
+- **Schattiert werden auf der Karte nur Höhen.** Ein Luftbild bringt seine Schatten mit; erst im Gelände liegt das Licht
+  auch auf ihm.
+- **Überhöhung und Licht** gelten für die ganze Szene, Darstellung, Palette und Band für die einzelne Ebene. Die
+  Farbskala ist gemeinsam, damit gleiche Höhen gleich aussehen; das lässt sich abschalten.
 - **Einstellungen und Sitzung** liegen in `%APPDATA%\GeoTiffStudio`, Projektdateien sind lesbarer Text mit relativen und
   absoluten Pfaden. Rückgefragt wird nur bei geänderten Projekten; ohne Projekt gilt die Sitzung.
-- **Einstellungen für Java:** `-XX:+UseSerialGC -Xms128m` stehen in `build.xml` (für die `.exe`) und in
-  `nbproject/project.properties` (für Run). Ohne sie reserviert Java auf einem Rechner mit 64 GB gleich 1 GB und mehr,
-  ohne es zu brauchen. Eine feste Obergrenze gibt es nicht, damit auch ungewöhnlich gebaute Dateien aufgehen.
+- **Einstellungen für Java:** `-XX:+UseSerialGC -Xms128m -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=35` stehen in
+  `build.xml` (für die `.exe`) und in `nbproject/project.properties` (für Run). Ohne die ersten beiden reserviert Java auf
+  einem Rechner mit 64 GB gleich 1 GB und mehr, ohne es zu brauchen; die anderen geben freien Speicher früher zurück. Eine
+  feste Obergrenze gibt es nicht, damit auch ungewöhnlich gebaute Dateien aufgehen.
 - **LERC, WebP und andere seltene Verfahren** laufen über ein installiertes GDAL oder QGIS, alles Gängige ist eingebaut.
 
 ## Stand
@@ -214,3 +246,4 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
 | 17.12.2026 | **Phase 2:** Koordinatensysteme und Umrechnung, Begleitdateien, Maße am Boden, maßstäbliches 3D-Bild, Fenster „Koordinaten“, Start maximiert |
 | 17.12.2026 | **Phase 3:** große Dateien ohne Wartezeit, Verschieben und Zoom bis zur Zelle, weiche Schummerung, kleiner Speicherbedarf |
 | 17.12.2026 | **Phase 4:** neues Programmfenster mit Menü, Tasten und Befehlssuche, Ebenen in einer gemeinsamen Szene, Koordinate und Wert unter der Maus, Projekt und Sitzung, Ziehen und Ablegen |
+| 17.12.2026 | **Phase 5:** Karte neben dem Gelände, beide gekoppelt; Farbbilder, Klassen und Farbtabellen, Deckkraft, Legende, Maßstab, Nordpfeil; Luftbild und Satellitenszene auf dem Gelände |

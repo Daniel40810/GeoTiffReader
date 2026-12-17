@@ -15,8 +15,8 @@ import javax.swing.Timer;
 import com.dan.crs.Crs;
 import com.dan.crs.CrsRegistry;
 import com.dan.crs.CrsTransform;
-import com.dan.f3dterrain.TerrainSceneBuilder.Probe;
-import com.dan.layer.Layer;
+import com.dan.layer.Prober.Probe;
+import com.dan.layer.Prober.Reading;
 import com.dan.raster.CoordinateText;
 import com.dan.raster.FileReport;
 import com.dan.raster.RasterLocation;
@@ -40,6 +40,8 @@ final class StatusBar extends JComponent {
     private double progress = 1;
     private String reading = "";
     private transient Probe probe;
+    /** Platz für drei Farbwerte und eine Höhe statt für einen Wert. */
+    private boolean wide;
     private StudioSettings.Coordinates style = StudioSettings.Coordinates.FILE;
     private transient Runnable click = () -> { };
     private transient RasterLocation from;
@@ -101,6 +103,7 @@ final class StatusBar extends JComponent {
 
     void setProbe(Probe p) {
         probe = p;
+        wide = p == null ? wide : p.top().colours() != null || p.height() != null;
         repaint();
     }
 
@@ -116,16 +119,28 @@ final class StatusBar extends JComponent {
         if (probe == null) {
             return new String[] {"", "", "", ""};
         }
-        RasterLocation place = probe.layer().getRaster() == null ? null : probe.layer().getRaster().getMetadata().getLocation();
+        Reading top = probe.top();
+        RasterLocation place = top.layer().getRaster() == null ? null : top.layer().getRaster().getMetadata().getLocation();
         if (place == null) {
             return new String[] {"", "", "", ""};
         }
-        String unit = probe.layer().getRaster().getMetadata().getUnit();
-        String value = Float.isNaN(probe.value()) ? "keine Daten" : FileReport.number(probe.value()) + (unit.isEmpty() ? "" : " " + unit);
+        String value = value(top) + (probe.height() == null || probe.height().layer().getRaster() == null ? "" : " · Höhe " + value(probe.height()));
         Crs crs = place.getCrs();
         String system = style != StudioSettings.Coordinates.FILE && place.isConvertible() ? "WGS 84"
                 : crs == null ? "" : crs.getCode() > 0 ? "EPSG:" + crs.getCode() : crs.getName();
-        return new String[] {coordinate(place), value, "Zelle " + (probe.column() + 1) + " | " + (probe.row() + 1), system};
+        return new String[] {coordinate(place), value, "Zelle " + (top.column() + 1) + " | " + (top.row() + 1), system};
+    }
+
+    private static String value(Reading r) {
+        if (r.colours() != null) {
+            StringBuilder sb = new StringBuilder();
+            for (float v : r.colours()) {
+                sb.append(sb.isEmpty() ? "" : " | ").append(Float.isNaN(v) ? "–" : FileReport.number(v));
+            }
+            return sb.toString();
+        }
+        String unit = r.layer().getRaster().getMetadata().getUnit();
+        return Float.isNaN(r.value()) ? "keine Daten" : FileReport.number(r.value()) + (unit.isEmpty() ? "" : " " + unit);
     }
 
     private String coordinate(RasterLocation place) {
@@ -153,7 +168,7 @@ final class StatusBar extends JComponent {
     /** Feste Breiten, damit die Angaben beim Bewegen der Maus nicht springen. */
     private int[] widths() {
         FontMetrics fm = getFontMetrics(Look.font(12f));
-        return new int[] {fm.stringWidth("564.267,06 m Ost, 5.113.037,98 m Nord ") + GAP, fm.stringWidth("−123.456,789 m") + GAP, fm.stringWidth("Zelle 88888 | 88888") + GAP,
+        return new int[] {fm.stringWidth("564.267,06 m Ost, 5.113.037,98 m Nord ") + GAP, fm.stringWidth(wide ? "255 | 255 | 255 · Höhe 1.234,56 m" : "−123.456,789 m") + GAP, fm.stringWidth("Zelle 88888 | 88888") + GAP,
             fm.stringWidth("EPSG:88888") + GAP};
     }
 

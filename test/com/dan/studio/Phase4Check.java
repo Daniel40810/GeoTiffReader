@@ -1,37 +1,31 @@
 package com.dan.studio;
 
 import java.awt.Component;
-import java.awt.Dimension;
-import java.awt.Graphics;
 import java.awt.Window;
-import java.awt.event.MouseEvent;
-import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
 
 import javax.swing.JDialog;
 import javax.swing.KeyStroke;
-import javax.swing.SwingUtilities;
 
 import com.dan.crs.Crs;
 import com.dan.crs.CrsRegistry;
 import com.dan.f3dterrain.F3DScene;
-import com.dan.f3dterrain.TerrainSceneBuilder.Probe;
-import com.dan.f3dterrain.TerrainSceneBuilder.ViewState;
 import com.dan.f3dterrain.TestTiff;
 import com.dan.layer.Layer;
 import com.dan.layer.LayerStack;
+import com.dan.layer.Prober.Probe;
+import com.dan.layer.Prober.Reading;
+import com.dan.layer.Stage.ViewState;
+import com.dan.layer.Style;
 import com.dan.raster.RasterLocation;
 import com.dan.steuerhaus.Befehl;
 import com.dan.steuerhaus.Befehle;
@@ -40,44 +34,23 @@ import com.dan.steuerhaus.Befehle;
  * Prüflauf der Phase 4 (Oberfläche), in NetBeans mit Umschalt+F6. Dauert je
  * nach Rechner 15 bis 45 Sekunden.
  * <p>
- * Bedient das echte Programm, ohne es auf den Bildschirm zu bringen: Fenster,
- * Befehle und Szene sind dieselben wie sonst, nur Einstellungen und Dateien
- * liegen in einem vorübergehenden Ordner. Die Raster entstehen aus einer
+ * Bedient das echte Programm ({@link Bench}). Die Raster entstehen aus einer
  * Formel über Ost- und Nordwert, deshalb ist an jeder Stelle im Bild bekannt,
  * welcher Wert dort stehen muss, gleich in welchem Koordinatensystem die Datei
  * ist.
  */
-public final class Phase4Check {
+public final class Phase4Check extends Bench {
 
-    private static final String PALETTE = "Elevation (eingebaut)";
     private static final double EAST = 560_000;
     private static final double NORTH = 5_930_000;
     private static final int CELLS = 240;
     private static final double CELL = 20;
     private static final double TILE = CELLS * CELL;
 
-    private static int ok;
-    private static int failed;
-    private static volatile Throwable crash;
-
-    private static Path dir;
-    private static Studio studio;
-    private static StudioWindow window;
-    private static volatile Probe probe;
-    private static volatile int probes;
-    private static final List<String> said = new ArrayList<>();
-
     private Phase4Check() { }
 
     public static void main(String[] args) throws Exception {
-        long start = System.nanoTime();
-        MouseEvent.getMouseModifiersText(0);
-        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
-            crash = e;
-            e.printStackTrace();
-        });
-        dir = Files.createTempDirectory("Phase4Check_");
-        try {
+        run("Phase4Check", () -> {
             System.out.println("Projektdatei und Einstellungen");
             project();
             settings();
@@ -95,36 +68,7 @@ public final class Phase4Check {
             sessions();
             System.out.println("\nDauerlauf");
             endurance();
-        } finally {
-            SwingUtilities.invokeAndWait(() -> {
-                if (studio != null) {
-                    studio.layers.clear();
-                }
-            });
-            try (var files = Files.walk(dir)) {
-                for (Path p : files.sorted(Comparator.reverseOrder()).toList()) {
-                    p.toFile().delete();
-                }
-            }
-        }
-        System.out.printf("%n%d bestanden, %d fehlgeschlagen (%.1f s)%n", ok, failed, (System.nanoTime() - start) / 1e9);
-        System.exit(failed > 0 ? 1 : 0);
-    }
-
-    private static void report(String what, String problem) {
-        String p = problem == null || problem.isEmpty() ? crash == null ? "" : "Ausnahme: " + crash : problem;
-        crash = null;
-        if (p.isEmpty()) {
-            ok++;
-            System.out.println("  ok      " + what);
-        } else {
-            failed++;
-            System.out.println("  FEHLER  " + what + ": " + p);
-        }
-    }
-
-    private static void report(String what, boolean good, Object otherwise) {
-        report(what, good ? "" : String.valueOf(otherwise));
+        });
     }
 
     // ------------------------------------------------------------------ Testdateien
@@ -176,20 +120,17 @@ public final class Phase4Check {
         nowhere.write(dir.resolve("ohne lage.tif"));
     }
 
-    private static File file(String name) {
-        return dir.resolve(name + ".tif").toFile();
-    }
-
     // ------------------------------------------------------------------ Projekt und Einstellungen
 
     private static void project() throws IOException {
         Path folder = Files.createDirectories(dir.resolve("Projekte"));
         String odd = "  Höhe = 5 # ! : \\ „ü“\tTab\nzweite Zeile";
         List<Project.Entry> entries = List.of(
-                new Project.Entry(Layer.Source.of(folder.resolve("Süd & Ost #1.tif").toFile()), 2, "Viridis (eingebaut)", odd, false),
-                new Project.Entry(Layer.Source.bundled(), 0, PALETTE, "", true),
-                new Project.Entry(Layer.Source.oracle("17"), 0, "", "Aus Oracle", true));
-        Project p = new Project(entries, 1, new Project.View(2, 123.25f, 41.5f, 561234.5678901234, -0.1, 812.25, 1e7, 2.5f), new Project.Light(false, 200, 12, false));
+                new Project.Entry(Layer.Source.of(folder.resolve("Süd & Ost #1.tif").toFile()), 2, "Viridis (eingebaut)", odd, false,
+                        new Style(Style.Mode.PICTURE, 7, 3, 2, Style.Stretch.MANUAL, -12.5f, 1e6f, 9, Style.Division.COUNT, true, 0.35f, Boolean.TRUE)),
+                new Project.Entry(Layer.Source.bundled(), 0, PALETTE, "", true, Style.PLAIN.withMode(Style.Mode.CLASSES)),
+                new Project.Entry(Layer.Source.oracle("17"), 0, "", "Aus Oracle", true, null));
+        Project p = new Project(entries, 1, new Project.View(2, 123.25f, 41.5f, 561234.5678901234, -0.1, 812.25, 1e7, 2.5f, true), new Project.Light(false, 200, 12, false));
         Path f = folder.resolve("Prüf – 1." + Project.EXTENSION);
         p.write(f);
         report("Ein Projekt kommt unverändert zurück, auch mit Sonderzeichen", Project.read(f).equals(p), Project.read(f));
@@ -279,91 +220,6 @@ public final class Phase4Check {
         file.delete();
     }
 
-    // ------------------------------------------------------------------ Programm ohne Bildschirm
-
-    private static void launch() throws Exception {
-        ui(() -> {
-            StudioSettings s = new StudioSettings(dir.resolve("Einstellungen").toFile());
-            s.setPalette(PALETTE);
-            studio = new Studio(s);
-            window = new StudioWindow(studio);
-            window.frame.addNotify();
-            window.frame.setSize(new Dimension(1400, 900));
-            window.frame.validate();
-            studio.setMessages((text, tone) -> said.add(text));
-            studio.scene.setProbeListener(p -> {
-                probe = p;
-                probes++;
-            });
-        });
-    }
-
-    private static void ui(Runnable r) throws Exception {
-        SwingUtilities.invokeAndWait(r);
-    }
-
-    /** Was sonst Windows beim Zeichnen des Fensters auslöst. */
-    private static void draw(Component c) {
-        BufferedImage image = new BufferedImage(c.getWidth(), c.getHeight(), BufferedImage.TYPE_INT_RGB);
-        Graphics g = image.getGraphics();
-        c.paint(g);
-        g.dispose();
-    }
-
-    private static boolean until(BooleanSupplier done) throws Exception {
-        boolean[] b = {false};
-        for (long end = System.nanoTime() + 20_000_000_000L; System.nanoTime() < end; Thread.sleep(5)) {
-            ui(() -> {
-                draw(studio.canvas);
-                b[0] = done.getAsBoolean();
-            });
-            if (b[0]) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** Wartet, bis alles geöffnet ist und die Szene genau die sichtbaren Ebenen zeigt. */
-    private static boolean settled() throws Exception {
-        boolean good = until(() -> {
-            F3DScene s = studio.canvas.getScene();
-            List<Layer> shown = s == null ? List.of() : s.getParts().stream().map(F3DScene.Part::layer).toList();
-            return studio.layers.getLayers().stream().noneMatch(l -> l.getState() == Layer.State.LOADING || l.getProgress() < 1)
-                    && shown.equals(studio.layers.getVisible());
-        });
-        for (int i = 0; i < 4; i++) {
-            Thread.sleep(40); // ein feineres Netz kann noch nachkommen
-            ui(() -> draw(studio.canvas));
-        }
-        return good;
-    }
-
-    private static boolean open(String... names) throws Exception {
-        ui(() -> window.open(java.util.Arrays.stream(names).map(Phase4Check::file).toList()));
-        return settled();
-    }
-
-    private static void run(String id) throws Exception {
-        ui(() -> window.getCommands().finde(id).ausfuehren());
-    }
-
-    private static Layer layer(String name) {
-        return studio.layers.getLayers().stream().filter(l -> l.getName().equals(name)).findFirst().orElse(null);
-    }
-
-    private static String names(List<Layer> layers) {
-        return String.join(", ", layers.stream().map(Layer::getName).toList());
-    }
-
-    /** Was unter einem Bildpunkt liegt, oder {@code null}. */
-    private static Probe under(int x, int y) throws Exception {
-        int before = probes;
-        ui(() -> studio.canvas.dispatchEvent(new MouseEvent(studio.canvas, MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0, x, y, 0, false)));
-        until(() -> probes > before);
-        return probe;
-    }
-
     // ------------------------------------------------------------------ Befehle
 
     private static void commands() throws Exception {
@@ -394,7 +250,7 @@ public final class Phase4Check {
                     boolean before = now.an();
                     now.ausfuehren();
                     done.add(b.kennung);
-                    if (now.istSchalter() && !b.kennung.startsWith("theme.") && !b.kennung.startsWith("palette.")) {
+                    if (now.istSchalter() && !b.kennung.matches("(theme|palette|mode)\\..*|style\\.(ramp|classes|picture|table)")) {
                         if (now.an() == before) {
                             stuck.add(b.name);
                         }
@@ -431,11 +287,11 @@ public final class Phase4Check {
         report(String.format(Locale.GERMANY, "Ihre gemeinsame Ecke liegt auf %.1f mm genau an einer Stelle", off * 1000), off < 0.01, off + " m");
 
         Component canvas = studio.canvas;
-        report("Das Bild ist auf alle vier eingepasst", under(canvas.getWidth() / 2, canvas.getHeight() / 2) != null
-                && under(3, 3) == null && under(canvas.getWidth() - 4, canvas.getHeight() - 4) == null, "nicht eingepasst");
+        report("Das Bild ist auf alle vier eingepasst", under(canvas, canvas.getWidth() / 2, canvas.getHeight() / 2) != null
+                && under(canvas, 3, 3) == null && under(canvas, canvas.getWidth() - 4, canvas.getHeight() - 4) == null, "nicht eingepasst");
         values("Der Wert unter der Maus stimmt an 300 Stellen mit der Formel überein");
 
-        ui(() -> studio.scene.setExaggeration(4));
+        ui(() -> studio.stage.setExaggeration(4));
         run("view.top");
         settled();
         values("Ebenso senkrecht von oben und vierfach überhöht");
@@ -457,14 +313,14 @@ public final class Phase4Check {
                 studio.setVisible(layer("so grad"), false);
             });
             settled();
-            Probe metres = under(x, y);
+            Probe metres = under(canvas, x, y);
             ui(() -> {
                 studio.setVisible(layer("so grad"), true);
                 studio.setVisible(layer("so"), false);
             });
             settled();
-            Probe degrees = under(x, y);
-            if (metres != null && degrees != null && metres.layer() == layer("so") && degrees.layer() == layer("so grad")) {
+            Probe degrees = under(canvas, x, y);
+            if (metres != null && degrees != null && metres.top().layer() == layer("so") && degrees.top().layer() == layer("so grad")) {
                 double[] p = utm.fromLonLat(degrees.x(), degrees.y());
                 worst = Math.max(worst, Math.hypot(p[0] - metres.x(), p[1] - metres.y()));
                 compared++;
@@ -490,20 +346,21 @@ public final class Phase4Check {
         double worst = 0;
         Set<Layer> seen = new HashSet<>();
         for (int tries = 0; tries < 3000 && hits < 300; tries++) {
-            Probe p = under(r.nextInt(c.getWidth()), r.nextInt(c.getHeight()));
+            Probe p = under(c, r.nextInt(c.getWidth()), r.nextInt(c.getHeight()));
             if (p == null) {
                 continue;
             }
             hits++;
-            seen.add(p.layer());
-            RasterLocation place = p.layer().getRaster().getMetadata().getLocation();
-            double[] at = place.toMap(p.column() + 0.5, p.row() + 0.5);
+            Reading top = p.top();
+            seen.add(top.layer());
+            RasterLocation place = top.layer().getRaster().getMetadata().getLocation();
+            double[] at = place.toMap(top.column() + 0.5, top.row() + 0.5);
             double[] here = {p.x(), p.y()};
             if (place.getCrs().isGeographic()) {
                 at = utm.fromLonLat(at[0], at[1]);
                 here = utm.fromLonLat(here[0], here[1]);
             }
-            worst = Math.max(worst, Math.abs(p.value() - height(at[0], at[1])));
+            worst = Math.max(worst, Math.abs(top.value() - height(at[0], at[1])));
             worst = Math.max(worst, Math.hypot(at[0] - here[0], at[1] - here[1]) > CELL * 0.75 ? 999 : 0);
         }
         report(what, hits == 300 && seen.size() == 4 && worst < 0.02, hits + " Stellen, " + seen.size() + " Ebenen, Abweichung " + worst);
@@ -512,7 +369,7 @@ public final class Phase4Check {
     // ------------------------------------------------------------------ Sichtbarkeit
 
     private static void conflicts() throws Exception {
-        for (String[] t : new String[][] {{"weit", "Eine Kachel in 200 km Entfernung"}, {"einwohner", "Zahlen, die keine Höhen sind"}, {"ohne lage", "Eine Datei ohne Lage"}}) {
+        for (String[] t : new String[][] {{"weit", "Eine Kachel in 200 km Entfernung"}, {"ohne lage", "Eine Datei ohne Lage"}}) {
             run("layer.all");
             settled();
             open(t[0]);
@@ -527,6 +384,13 @@ public final class Phase4Check {
                     names(studio.layers.getVisible()).equals("nw") && said.stream().anyMatch(m -> m.contains("„" + t[0] + "“") && m.contains("ausgeblendet, weil")), said);
             ui(() -> studio.layers.remove(layer(t[0])));
         }
+        run("layer.all");
+        settled();
+        open("einwohner");
+        Layer people = layer("einwohner");
+        report("Zahlen, die keine Höhen sind, verdrängen das Gelände nicht, sie liegen darauf", studio.layers.getVisible().size() == 5 && !people.isRelief()
+                && studio.canvas.getScene().getParts().size() == 4 && studio.canvas.getScene().isDraped(), names(studio.layers.getVisible()));
+        ui(() -> studio.layers.remove(people));
         said.clear();
         run("layer.all");
         settled();
@@ -593,7 +457,7 @@ public final class Phase4Check {
             studio.layers.rename(layer("no"), "Nordost, geprüft");
             studio.layers.setVisible(layer("nw"), false);
             studio.loader.setPalette(layer("so grad"), "Viridis (eingebaut)");
-            studio.scene.setExaggeration(2.5f);
+            studio.stage.setExaggeration(2.5f);
         });
         settled();
         ui(() -> {
@@ -608,7 +472,7 @@ public final class Phase4Check {
         String[] content = new String[2];
         File f = dir.resolve("Harburg." + Project.EXTENSION).toFile();
         ui(() -> {
-            v[0] = studio.scene.getView();
+            v[0] = studio.getView();
             studio.saveProject(f);
             content[0] = studio.snapshot().content();
         });
@@ -620,7 +484,7 @@ public final class Phase4Check {
         settled();
         Thread.sleep(250);
         ui(() -> {
-            v[1] = studio.scene.getView();
+            v[1] = studio.getView();
             content[1] = studio.snapshot().content();
         });
         report("Wieder geöffnet sind Ebenen, Reihenfolge, Namen, Paletten und Sichtbarkeit dieselben",
@@ -641,7 +505,7 @@ public final class Phase4Check {
         boolean calm = settled();
         Thread.sleep(250);
         ui(() -> {
-            v[1] = studio.scene.getView();
+            v[1] = studio.getView();
             content[1] = studio.snapshot().content();
         });
         report("80 beschädigte Projekte im Programm geöffnet, danach steht das heile wieder da wie zuvor",
@@ -654,13 +518,14 @@ public final class Phase4Check {
         ui(() -> {
             next[0] = new Studio(new StudioSettings(dir.resolve("Einstellungen").toFile()));
             next[0].canvas.setSize(first.canvas.getSize());
+            next[0].map.setSize(first.map.getSize());
             next[0].start(List.of());
         });
         studio = next[0];
         settled();
         Thread.sleep(250);
         ui(() -> {
-            v[1] = studio.scene.getView();
+            v[1] = studio.getView();
             content[1] = studio.snapshot().content();
         });
         report("Der nächste Programmstart macht dort weiter", !content[0].equals(content[1]) ? content[1] : !f.equals(studio.getProjectFile()) ? "ohne Projekt" : same(v[0], v[1]));
@@ -714,9 +579,9 @@ public final class Phase4Check {
                     case 3 -> all.move(l, i % all.size());
                     case 4 -> studio.loader.load(l);
                     case 5 -> studio.loader.setPalette(l, i % 2 == 0 ? "Glut (eingebaut)" : PALETTE);
-                    case 6 -> studio.scene.setExaggeration(0.5f + i / 200f);
+                    case 6 -> studio.stage.setExaggeration(0.5f + i / 200f);
                     case 7 -> studio.canvas.rotate(i, i % 7 - 3);
-                    case 8 -> studio.scene.setCommonRange(i % 2 == 0);
+                    case 8 -> studio.stage.setCommonRange(i % 2 == 0);
                     case 9 -> studio.loader.setSource(l, Layer.Source.of(f));
                     case 10 -> {
                         if (all.size() < 8) {
@@ -734,10 +599,10 @@ public final class Phase4Check {
             Thread.sleep(r.nextInt(15));
         }
         boolean good = settled();
-        report(steps + " zufällige Handgriffe in schneller Folge; danach zeigt die Szene genau die sichtbaren Ebenen", good,
+        report(steps + " zufällige Handgriffe in schneller Folge; danach zeigen Karte und Szene genau die sichtbaren Ebenen", good,
                 names(studio.layers.getVisible()) + " sichtbar, Szene: " + studio.canvas.getScene());
         List<Layer> v = studio.layers.getVisible();
-        boolean together = v.stream().allMatch(a -> v.stream().allMatch(b -> a == b || com.dan.f3dterrain.SceneFrame.conflict(a, b) == null));
+        boolean together = v.stream().allMatch(a -> v.stream().allMatch(b -> a == b || com.dan.layer.SceneFrame.conflict(a, b) == null));
         report("Sichtbar ist nur, was zusammenpasst", together, names(v));
     }
 }

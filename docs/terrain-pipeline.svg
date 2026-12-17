@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 490" role="img" aria-labelledby="t d" xmlns:c2pa="http://c2pa.org/manifest">
   <title id="t">GeoTIFF Studio – Datenfluss</title>
-  <desc id="d">Mitgeliefertes Raster, GeoTIFF-Datei oder Oracle GeoRaster laufen durch GeoTiffFile, RasterLocation, ElevationClipRange und TerrainMeshBuilder; mit den Farben der Palette entsteht im F3DRenderer das Bild für Fenster und PNG.</desc>
+  <desc id="d">Mitgeliefertes Raster, GeoTIFF-Datei oder Oracle GeoRaster laufen durch GeoTiffFile, RasterLocation, ElevationClipRange und TerrainMeshBuilder; mit den Farben aus Colouring zeichnet MapRenderer die Karte und F3DRenderer das Gelände für Fenster und PNG. Luftbilder und Klassen legt F3DRenderer als Kartenbild auf das Gelände.</desc>
   <defs>
     <linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#22344B"/><stop offset="1" stop-color="#0E1723"/></linearGradient>
     <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F1D58A"/><stop offset="1" stop-color="#A8772A"/></linearGradient>
@@ -47,16 +47,20 @@
     <text x="664" y="222" fill="#B9C8D8" font-size="14">ein Netz je Ebene</text>
     <rect x="634" y="382" width="230" height="68" rx="13" fill="#AD8A3F" fill-opacity=".42" stroke="#EBD08A" stroke-width="2"/>
     <rect x="646" y="396" width="5" height="40" rx="2.5" fill="#EBD08A"/>
-    <text x="664" y="412" fill="#F3F6FA" font-size="18" font-weight="600">F3DColorizer</text>
-    <text x="664" y="434" fill="#B9C8D8" font-size="14">Höhe wird Farbe</text>
+    <text x="664" y="412" fill="#F3F6FA" font-size="18" font-weight="600">Colouring</text>
+    <text x="664" y="434" fill="#B9C8D8" font-size="14">Werte werden Farben</text>
     <rect x="923" y="170" width="230" height="68" rx="13" fill="#9A5526" fill-opacity=".42" stroke="#DE9150" stroke-width="2"/>
     <rect x="935" y="184" width="5" height="40" rx="2.5" fill="#DE9150"/>
     <text x="953" y="200" fill="#F3F6FA" font-size="18" font-weight="600">F3DRenderer</text>
     <text x="953" y="222" fill="#B9C8D8" font-size="14">Tiefenpuffer, Schummerung</text>
-    <rect x="923" y="296" width="230" height="68" rx="13" fill="#9A5526" fill-opacity=".42" stroke="#DE9150" stroke-width="2"/>
-    <rect x="935" y="310" width="5" height="40" rx="2.5" fill="#DE9150"/>
-    <text x="953" y="326" fill="#F3F6FA" font-size="18" font-weight="600">Fenster und PNG</text>
-    <text x="953" y="348" fill="#B9C8D8" font-size="14">alle Ebenen in einem Bild</text>
+    <rect x="923" y="284" width="230" height="68" rx="13" fill="#9A5526" fill-opacity=".42" stroke="#DE9150" stroke-width="2"/>
+    <rect x="935" y="298" width="5" height="40" rx="2.5" fill="#DE9150"/>
+    <text x="953" y="314" fill="#F3F6FA" font-size="18" font-weight="600">Fenster und PNG</text>
+    <text x="953" y="336" fill="#B9C8D8" font-size="14">Karte und Gelände</text>
+    <rect x="923" y="382" width="230" height="68" rx="13" fill="#9A5526" fill-opacity=".42" stroke="#DE9150" stroke-width="2"/>
+    <rect x="935" y="396" width="5" height="40" rx="2.5" fill="#DE9150"/>
+    <text x="953" y="412" fill="#F3F6FA" font-size="18" font-weight="600">MapRenderer</text>
+    <text x="953" y="434" fill="#B9C8D8" font-size="14">Karte aller Ebenen</text>
     <path d="M278 116H300Q312 116 312 128V192Q312 204 322 204H341" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
     <path d="M278 204H341" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
     <path d="M278 292H300Q312 292 312 280V216Q312 204 322 204H341" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
@@ -69,6 +73,9 @@
     <path d="M278 424H630" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
     <path d="M864 204H919" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
     <path d="M864 416H884Q894 416 894 406V232Q894 222 904 222H919" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
-    <path d="M1038 238V292" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
+    <path d="M1038 238V280" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
+    <path d="M864 416H919" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
+    <path d="M1038 382V356" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
+    <path d="M1153 416H1158Q1170 416 1170 404V216Q1170 204 1160 204H1157" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
   </g>
 </svg>

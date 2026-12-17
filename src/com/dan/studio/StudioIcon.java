@@ -73,6 +73,28 @@ enum StudioIcon implements FIcon {
             body(g, path(d, .24, .62, .46, .18, .58, .40, .64, .32, .80, .62, .52, .68), d);
         }
     },
+    MAP {
+        @Override
+        void draw(Graphics2D g, float d) {
+            body(g, path(d, .10, .24, .36, .14, .64, .24, .90, .14, .90, .76, .64, .86, .36, .76, .10, .86), d);
+            g.setColor(FIconPaint.INK);
+            g.setStroke(stroke(d, .05));
+            g.draw(open(d, .36, .18, .36, .74));
+            g.draw(open(d, .64, .26, .64, .82));
+        }
+    },
+    BOTH {
+        @Override
+        void draw(Graphics2D g, float d) {
+            body(g, round(d, .08, .18, .38, .64, .08), d);
+            body(g, round(d, .54, .18, .38, .64, .08), d);
+            g.setColor(FIconPaint.INK);
+            g.setStroke(stroke(d, .05));
+            g.draw(open(d, .20, .22, .20, .78));
+            g.draw(open(d, .34, .22, .34, .78));
+            g.fill(path(d, .60, .70, .72, .40, .78, .54, .82, .48, .87, .70));
+        }
+    },
     COORDINATES {
         @Override
         void draw(Graphics2D g, float d) {

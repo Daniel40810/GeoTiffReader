@@ -4,8 +4,11 @@ import java.io.IOException;
 import java.util.List;
 
 import com.dan.fdal.color.PaletteDTO;
+import com.dan.layer.Colouring;
+import com.dan.layer.Exaggeration;
 import com.dan.layer.ElevationClipRange;
 import com.dan.layer.Layer;
+import com.dan.layer.SceneFrame;
 import com.dan.raster.Raster;
 import com.dan.raster.RasterGrid;
 
@@ -20,8 +23,9 @@ public final class F3DScene {
      *
      * @param place Lage der Zellen im Modell
      * @param layer die Ebene, oder {@code null} bei einem einzeln gezeigten Raster
+     * @param flat  ein glattes Bild ohne Relief; es wird nicht schattiert
      */
-    public record Part(F3DMeshNode mesh, F3DColorizer colours, SceneFrame.Placement place, Layer layer) { }
+    public record Part(F3DMeshNode mesh, Colouring colours, SceneFrame.Placement place, Layer layer, boolean flat) { }
 
     /**
      * Wie aus Höhen Modell-Z wird.
@@ -36,14 +40,17 @@ public final class F3DScene {
     private final Heights heights;
     private final double zScale;
     private final List<Part> parts;
+    private final List<Drape> drapes;
     private final float averageZ;
     /** Kleinste und größte Modellkoordinaten: x, y, z, x, y, z. */
     private final double[] bounds = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
 
-    public F3DScene(SceneFrame frame, Heights heights, List<Part> parts) {
+    /** @param drapes Kartenbilder auf dem Gelände, das genaueste zuerst; leer: Die Farben kommen aus den Werten der Netze */
+    F3DScene(SceneFrame frame, Heights heights, List<Part> parts, List<Drape> drapes) {
         this.frame = frame;
         this.heights = heights;
         this.parts = List.copyOf(parts);
+        this.drapes = List.copyOf(drapes);
         zScale = frame.getUnitsPerMetre() * heights.exaggeration;
         double sum = 0;
         long n = 0;
@@ -69,11 +76,16 @@ public final class F3DScene {
         SceneFrame frame = new SceneFrame(raster.getMetadata().getLocation());
         SceneFrame.Placement place = frame.place(frame.getReference());
         Heights h = new Heights(range.getClipMin() * ElevationClipRange.metresPerValue(raster.getMetadata()), exaggeration, range.hasScale(raster));
-        F3DMeshNode mesh = TerrainMeshBuilder.build(raster, range, place, frame.getUnitsPerMetre(), h, base, detail, false);
-        return new F3DScene(frame, h, List.of(new Part(mesh, new F3DColorizer(palette, range), place, null)));
+        F3DMeshNode mesh = TerrainMeshBuilder.build(raster, range, place, frame.getUnitsPerMetre(), h, base, detail, false, false);
+        return new F3DScene(frame, h, List.of(new Part(mesh, Colouring.ramp(palette, range), place, null, false)), List.of());
     }
 
     public List<Part> getParts() { return parts; }
+
+    List<Drape> getDrapes() { return drapes; }
+
+    /** {@code true}: Auf dem Gelände liegt ein Kartenbild, etwa ein Luftbild. */
+    public boolean isDraped() { return !drapes.isEmpty(); }
 
     public SceneFrame getFrame() { return frame; }
 
@@ -86,6 +98,22 @@ public final class F3DScene {
 
     /** Mittlere Höhe im Modell; um sie dreht sich die Ansicht zu Beginn. */
     float getAverageZ() { return averageZ; }
+
+    /** Höhe des Geländes an einer Stelle des Modells in Metern, aus dem Gitter über das ganze Raster; {@code NaN}, wo keines ist. */
+    double groundAt(double x, double y) {
+        for (Part p : parts) {
+            double[] c = p.place.cell(x, y);
+            double u = c[0] / p.place.getLocation().getWidth();
+            double v = c[1] / p.place.getLocation().getHeight();
+            if (u >= 0 && v >= 0 && u <= 1 && v <= 1) {
+                float z = p.mesh.getZ(p.mesh.gridIndex((int) Math.round(u * (p.mesh.getGridWidth() - 1)), (int) Math.round(v * (p.mesh.getGridHeight() - 1))));
+                if (z == z) {
+                    return metresAt(z);
+                }
+            }
+        }
+        return Double.NaN;
+    }
 
     double zOf(double metres) { return (metres - heights.zeroMetres) * zScale; }
 

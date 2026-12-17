@@ -1,5 +1,7 @@
 package com.dan.studio;
 
+import java.awt.Dimension;
+import java.awt.Graphics2D;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.InvalidPathException;
@@ -8,12 +10,20 @@ import java.util.List;
 import java.util.Locale;
 
 import com.dan.f3dterrain.F3DTerrainCanvas;
-import com.dan.f3dterrain.SceneFrame;
 import com.dan.f3dterrain.TerrainSceneBuilder;
 import com.dan.geotiff.GeoTiffFile;
+import com.dan.layer.ElevationClipRange;
 import com.dan.layer.Layer;
 import com.dan.layer.LayerLoader;
 import com.dan.layer.LayerStack;
+import com.dan.layer.Prober;
+import com.dan.layer.SceneFrame;
+import com.dan.layer.Stage;
+import com.dan.layer.Stage.ViewState;
+import com.dan.map.Decoration;
+import com.dan.map.MapCanvas;
+import com.dan.raster.Raster;
+import com.dan.raster.RasterLocation;
 
 /**
  * Das Programm ohne sein Fenster: Ebenen, 3D-Ansicht, Projekt und was der
@@ -31,8 +41,11 @@ public final class Studio {
     final StudioSettings settings;
     final LayerStack layers = new LayerStack();
     final LayerLoader loader = new LayerLoader(layers);
+    final Stage stage = new Stage(layers);
+    final Prober prober = new Prober(stage);
+    final MapCanvas map = new MapCanvas(stage);
     final F3DTerrainCanvas canvas = new F3DTerrainCanvas();
-    final TerrainSceneBuilder scene = new TerrainSceneBuilder(layers, canvas);
+    final TerrainSceneBuilder scene = new TerrainSceneBuilder(stage, canvas);
 
     private Messages messages = (t, o) -> { };
     private Runnable projectListener = () -> { };
@@ -40,18 +53,264 @@ public final class Studio {
     private String savedContent = "";
     /** Beim Öffnen eines Projekts bestimmt die Datei, was zu sehen ist. */
     private boolean restoring;
+    private ViewPane.Mode mode = ViewPane.Mode.BOTH;
+    /** Die Ansichten gleichen sich ab, sobald beide dasselbe zeigen; {@code null}: Das tun sie schon. */
+    private Runnable catchUp;
 
     public Studio(StudioSettings settings) {
         this.settings = settings;
         loader.setErrorListener((layer, reason) -> messages.show("„" + layer + "“: " + reason, Tone.ERROR));
         scene.setErrorListener((layer, reason) -> messages.show("„" + layer + "“: " + reason, Tone.ERROR));
+        map.setErrorListener((layer, reason) -> messages.show("„" + layer + "“: " + reason, Tone.ERROR));
+        loader.setDefaultPalette(settings.getPalette());
         loader.setOpenedListener(layer -> {
             if (!restoring && layer.isVisible()) {
                 makeRoom(layer, false);
             }
             say("„" + layer + "“ geöffnet: " + LayerPanel.describe(layer), Tone.INFO);
         });
-        canvas.setEmptyText("Noch nichts geöffnet\nRaster oder Projekt hierher ziehen\noder mit Strg+O eine Datei öffnen");
+        String empty = "Noch nichts geöffnet\nRaster oder Projekt hierher ziehen\noder mit Strg+O eine Datei öffnen";
+        canvas.setEmptyText(empty);
+        map.setEmptyText(empty);
+        link();
+    }
+
+    // ------------------------------------------------------------------ Zwei Ansichten, ein Blick
+
+    /** Wer eine Ansicht bewegt, bewegt die andere mit; der Mauszeiger ist in beiden zu sehen. */
+    private void link() {
+        map.setProber(prober);
+        scene.setProber(prober);
+        map.setMoveListener(() -> {
+            if (!map.isFitted()) {
+                scene.keepView();
+            }
+            follow(this::mapLeads);
+        });
+        canvas.setMoveListener(byUser -> {
+            if (byUser) {
+                scene.keepView();
+                if (mode.hasMap()) {
+                    map.keepView();
+                }
+            }
+            // Auch ein eben noch gezeichnetes Bild meldet sich; was der Benutzer inzwischen auf der Karte tat, geht vor
+            if ((byUser || catchUp == null) && scene.getPending() == null && !scene.isFitting()) { // sonst bekommt das 3D-Bild gleich einen anderen Blick
+                follow(this::terrainLeads);
+            }
+        });
+        scene.setSceneListener(() -> {
+            if (scene.getPending() == null && !scene.isFitting()) {
+                if (catchUp != null) {
+                    follow(catchUp);
+                } else if (isInStep() && canvas.isFitted()) {
+                    mapLeads(); // neu eingepasst, obwohl die Karte längst einen Ausschnitt zeigt
+                }
+            }
+            if (showsTerrain() && map.hasMarker() && !canvas.hasMarker()) {
+                canvas.setMarker(map.getMarker()[0], map.getMarker()[1]);
+            }
+        });
+        map.setFitAction(this::fitAll);
+        canvas.setFitAction(this::fitAll);
+        map.setDecorator((g, size) -> decorate(g, size, map.getMetresPerPixel(), 0, 0, true));
+        canvas.setDecorator((g, size) -> decorate(g, canvas.isShowOverlay() && size.width < 800 ? new Dimension(size.width, size.height - 26) : size, canvas.getMetresPerPixel(), canvas.getViewMatrix().getYawDegrees(),
+                canvas.getViewMatrix().getPitchDegrees(), mode != ViewPane.Mode.BOTH));
+    }
+
+    /** Legende, Maßstab und Nordpfeil; stehen beide Ansichten nebeneinander, genügt die Legende auf der Karte. */
+    private void decorate(Graphics2D g, Dimension size, double metresPerPixel, double yaw, double pitch, boolean legend) {
+        if (stage.getFrame() == null) {
+            return;
+        }
+        boolean metric = stage.getFrame().getReference().isMetric();
+        if (settings.isShown(StudioSettings.Extra.SCALE)) {
+            Decoration.scaleBar(g, size, metresPerPixel, metric, Look.font(12f));
+        }
+        if (settings.isShown(StudioSettings.Extra.NORTH) && metric) {
+            Decoration.north(g, size, yaw, pitch, Look.font(12f));
+        }
+        if (legend && settings.isShown(StudioSettings.Extra.LEGEND)) {
+            Decoration.legend(g, size, stage, Look.font(12f));
+        }
+    }
+
+    /** {@code true}: Beide Ansichten sind zu sehen und rechnen im selben Maß. */
+    private void follow(Runnable leader) {
+        catchUp = null;
+        if (isInStep()) {
+            leader.run();
+        } else if (mode == ViewPane.Mode.BOTH) {
+            catchUp = leader; // das 3D-Bild entsteht noch
+        }
+    }
+
+    private void mapLeads() {
+        if (!map.isFitted()) {
+            double[] c = map.getCentre();
+            canvas.look(c[0], c[1], map.getMetresPerPixel());
+        }
+    }
+
+    private void terrainLeads() {
+        if (!canvas.isFitted()) {
+            double[] c = canvas.getCentre();
+            map.look(c[0], c[1], canvas.getMetresPerPixel());
+        }
+    }
+
+    private boolean isInStep() {
+        return mode == ViewPane.Mode.BOTH && showsTerrain();
+    }
+
+    /** {@code true}: Die 3D-Szene hat dasselbe Maß wie die Karte. */
+    private boolean showsTerrain() {
+        return canvas.getScene() != null && canvas.getScene().getFrame() == stage.getFrame();
+    }
+
+    ViewPane.Mode getMode() { return mode; }
+
+    /** Schaltet Ansichten zu und ab; die neue übernimmt den Blick der bisherigen. */
+    void setMode(ViewPane.Mode next) {
+        if (next == mode) {
+            return;
+        }
+        ViewPane.Mode before = mode;
+        ViewState v = getView();
+        mode = next;
+        scene.setActive(next.hasTerrain());
+        if (next.hasTerrain() && !before.hasTerrain()) {
+            canvas.clearMarker();
+            scene.restore(v);
+            if (v == null) {
+                scene.fitWhenShown();
+            }
+        }
+        if (next.hasMap() && !before.hasMap()) {
+            map.setMarker(canvas.getMarker());
+            map.restore(v);
+            if (v == null) {
+                map.fitWhenShown();
+            }
+        }
+        if (next.hasMap()) {
+            javax.swing.SwingUtilities.invokeLater(map::changed); // erst dann hat die Karte ihre Größe
+        }
+    }
+
+    void repaintViews() {
+        map.repaint();
+        canvas.repaint();
+    }
+
+    /** Passt alles ein, in beiden Ansichten. */
+    void fitAll() {
+        if (mode.hasMap()) {
+            map.fitView();
+        }
+        if (mode.hasTerrain()) {
+            canvas.fitView();
+            if (!scene.isUpToDate()) {
+                scene.fitWhenShown();
+            }
+        }
+    }
+
+    /** Beide Ansichten bewegen sich gemeinsam; es genügt, eine davon zu bedienen. */
+    void zoomIn() {
+        if (mode.hasMap()) {
+            map.zoomIn();
+        } else {
+            canvas.zoomIn();
+        }
+    }
+
+    void zoomOut() {
+        if (mode.hasMap()) {
+            map.zoomOut();
+        } else {
+            canvas.zoomOut();
+        }
+    }
+
+    /** Rückt den Ausschnitt um einen Schritt. */
+    void arrow(int x, int y) {
+        if (mode.hasMap()) {
+            map.arrow(x, y);
+        } else {
+            canvas.arrow(true, x, y);
+        }
+    }
+
+    void zoomTo(Layer l) {
+        if (mode.hasMap()) {
+            map.zoomTo(l);
+        }
+        if (mode.hasTerrain()) {
+            scene.zoomTo(l);
+        }
+    }
+
+    /** Der jetzige Blick, oder {@code null}, wenn nichts zu sehen ist. */
+    ViewState getView() {
+        ViewState ordered = mode.hasMap() ? map.getPending() : scene.getPending();
+        if (ordered != null) {
+            return ordered; // es wird noch geöffnet
+        }
+        SceneFrame f = stage.getFrame();
+        if (f == null || stage.getReference() == null) {
+            return null;
+        }
+        float yaw = canvas.getViewMatrix().getYawDegrees();
+        float pitch = canvas.getViewMatrix().getPitchDegrees();
+        boolean terrain = mode.hasTerrain() && canvas.getScene() != null && canvas.getScene().getFrame() == f;
+        double[] at = terrain ? canvas.getCentre() : map.getCentre();
+        double[] p = f.toMap(at[0], at[1]);
+        double step = terrain ? canvas.getMetresPerPixel() : map.getMetresPerPixel();
+        return new ViewState(stage.getReference(), yaw, pitch, p[0], p[1], terrain ? canvas.getTargetMetres() : Double.NaN, step * (terrain ? canvas : map).getWidth(), step, stage.getExaggeration(),
+                mode.hasMap() ? map.isFitted() : canvas.isFitted() || scene.isFitting());
+    }
+
+    /**
+     * Zeigt eine Koordinate aus dem System der Ebene in der Bildmitte und markiert sie.
+     *
+     * @return {@code false}, wenn die Ebene nicht im Bild ist oder die Stelle außerhalb liegt
+     */
+    boolean show(Layer layer, double x, double y) {
+        SceneFrame f = stage.getFrame();
+        if (f == null || !layers.getVisible().contains(layer)) {
+            return false;
+        }
+        Raster r = layer.getRaster();
+        RasterLocation place = r.getMetadata().getLocation();
+        double[] cell = place.toCell(x, y);
+        if (!(cell[0] >= 0 && cell[1] >= 0 && cell[0] < place.getWidth() && cell[1] < place.getHeight())) {
+            return false;
+        }
+        double[] at = new double[2];
+        f.place(place).model(cell[0], cell[1], at);
+        double across = 400 * Math.max(place.getCellWidth(), place.getCellHeight());
+        clearMarker();
+        if (mode.hasMap()) {
+            map.show(at[0], at[1], across); // das 3D-Bild folgt ihr
+            if (isInStep()) {
+                canvas.setMarker(at[0], at[1]);
+            }
+        } else {
+            java.util.concurrent.CompletableFuture.supplyAsync(() -> layer.isRelief()
+                    ? r.getElevation((int) cell[0], (int) cell[1]) * ElevationClipRange.metresPerValue(r.getMetadata()) : Double.NaN)
+                    .thenAccept(m -> javax.swing.SwingUtilities.invokeLater(() -> scene.show(at[0], at[1], m, across)));
+        }
+        return true;
+    }
+
+    void clearMarker() {
+        map.clearMarker();
+        canvas.clearMarker();
+    }
+
+    boolean hasMarker() {
+        return map.hasMarker() || canvas.hasMarker();
     }
 
     public void setMessages(Messages m) {
@@ -95,7 +354,7 @@ public final class Studio {
                 setVisible(known, true);
                 continue;
             }
-            add(new Layer(source, 0, settings.getPalette()));
+            add(new Layer(source, 0, null, null));
             settings.addRecent(f);
             settings.setLastFolder(f.getAbsoluteFile().getParentFile());
         }
@@ -103,18 +362,18 @@ public final class Studio {
     }
 
     void openSample() {
-        add(new Layer(Layer.Source.bundled(), 0, settings.getPalette()));
+        add(new Layer(Layer.Source.bundled(), 0, null, null));
     }
 
     void openOracle(String rid) {
-        add(new Layer(Layer.Source.oracle(rid), 0, settings.getPalette()));
+        add(new Layer(Layer.Source.oracle(rid), 0, null, null));
     }
 
     private void add(Layer layer) {
         restoring = false;
         layers.add(layer, 0);
         layers.setActive(layer);
-        scene.fitWhenShown();
+        stage.fitWhenShown();
         loader.load(layer);
     }
 
@@ -174,7 +433,7 @@ public final class Studio {
     // ------------------------------------------------------------------ Ebenen
 
     void duplicate(Layer l) {
-        Layer copy = new Layer(l.getSource(), l.getBand(), l.getPaletteName());
+        Layer copy = new Layer(l.getSource(), l.getBand(), l.getPaletteName(), l.getStyle());
         restoring = false;
         layers.add(copy, layers.getLayers().indexOf(l));
         layers.rename(copy, copyName(l.getName()));
@@ -227,13 +486,12 @@ public final class Studio {
     Project snapshot() {
         List<Project.Entry> entries = new ArrayList<>();
         for (Layer l : layers.getLayers()) {
-            entries.add(new Project.Entry(l.getSource(), l.getBand(), l.getPaletteName(), l.getName(), l.isVisible()));
+            entries.add(new Project.Entry(l.getSource(), l.getBand(), l.getPaletteName() == null ? "" : l.getPaletteName(), l.getName(), l.isVisible(), l.getChosenStyle()));
         }
-        TerrainSceneBuilder.ViewState v = scene.getView();
+        ViewState v = getView();
         Project.View view = v == null ? null : new Project.View(layers.getLayers().indexOf(v.reference()), v.yaw(), v.pitch(), v.x(), v.y(), v.metres(),
-                v.across(), v.exaggeration());
-        var r = canvas.getRenderer();
-        Project.Light light = new Project.Light(r.isHillshadeEnabled(), Math.round(r.getHillshadeAzimuth()), Math.round(r.getHillshadeAltitude()), scene.isCommonRange());
+                v.across(), v.exaggeration(), v.whole());
+        Project.Light light = new Project.Light(stage.isLight(), Math.round(stage.getAzimuth()), Math.round(stage.getAltitude()), stage.isCommonRange());
         return new Project(entries, layers.getLayers().indexOf(layers.getActive()), view, light);
     }
 
@@ -243,7 +501,7 @@ public final class Studio {
         setLight(p.light());
         List<Layer> made = new ArrayList<>();
         for (Project.Entry e : p.layers()) {
-            Layer l = new Layer(e.source(), e.band(), e.palette().isBlank() ? settings.getPalette() : e.palette());
+            Layer l = new Layer(e.source(), e.band(), e.palette().isBlank() ? null : e.palette(), e.style());
             made.add(l);
             layers.add(l, layers.size());
             layers.rename(l, e.name());
@@ -252,19 +510,16 @@ public final class Studio {
         if (p.active() >= 0 && p.active() < made.size()) {
             layers.setActive(made.get(p.active()));
         }
-        scene.fitWhenShown();
         Project.View v = p.view();
-        scene.setView(v == null || v.reference() < 0 || v.reference() >= made.size() ? null
-                : new TerrainSceneBuilder.ViewState(made.get(v.reference()), v.yaw(), v.pitch(), v.x(), v.y(), v.metres(), v.across(), v.exaggeration()));
+        stage.restore(v == null || v.reference() < 0 || v.reference() >= made.size() ? null
+                : new ViewState(made.get(v.reference()), v.yaw(), v.pitch(), v.x(), v.y(), v.metres(), v.across(), 0, v.exaggeration(), v.whole()));
+        catchUp = this::terrainLeads;
         made.forEach(loader::load);
     }
 
     void setLight(Project.Light light) {
-        canvas.getRenderer().setHillshadeEnabled(light.hillshade());
-        canvas.getRenderer().setHillshadeAzimuth(light.azimuth());
-        canvas.getRenderer().setHillshadeAltitude(light.altitude());
-        scene.setCommonRange(light.commonRange());
-        canvas.markDirty();
+        stage.setLight(light.hillshade(), light.azimuth(), light.altitude());
+        stage.setCommonRange(light.commonRange());
         projectListener.run();
     }
 

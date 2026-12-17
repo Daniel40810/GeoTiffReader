@@ -2,7 +2,6 @@ package com.dan.studio;
 
 import com.dan.fbutton.FButton;
 import com.dan.fDialog.FDialog;
-import com.dan.ficons.FIconType;
 import com.dan.flabel.FLabel;
 import com.dan.ftable.FScrollPane;
 import com.dan.geotiff.GeoTiffFile;
@@ -17,7 +16,6 @@ import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;

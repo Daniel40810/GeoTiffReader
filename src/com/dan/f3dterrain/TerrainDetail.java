@@ -2,6 +2,7 @@ package com.dan.f3dterrain;
 
 import java.io.IOException;
 
+import com.dan.layer.SceneFrame;
 import com.dan.raster.Raster;
 import com.dan.raster.RasterGrid;
 

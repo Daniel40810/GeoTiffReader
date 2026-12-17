@@ -5,10 +5,11 @@ import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
-import com.dan.layer.ElevationClipRange;
+import com.dan.layer.Colouring;
 
 /**
  * Zeichnet eine {@link F3DScene} in ein Bild: Tiefenpuffer, Farben und
@@ -31,8 +32,8 @@ public final class F3DRenderer {
     /** Liegen zwei Ebenen genau aufeinander, gewinnt die obere; so viele Bildpunkte rückt sie dafür je Ebene nach vorn. */
     private static final double LAYER_STEP = 0.35;
 
-    /** Farben der Ecken eines Netzes und wofür sie gerechnet wurden. */
-    private record Colours(Object palette, ElevationClipRange range, boolean shaded, float azimuth, float altitude, int[] rgb) { }
+    /** Farben oder, unter einem Kartenbild, nur die Helligkeit der Ecken eines Netzes und wofür sie gerechnet wurden. */
+    private record Colours(Colouring colouring, boolean shaded, float azimuth, float altitude, int[] rgb, float[] light) { }
 
     /** Was sich je Netz aufzuheben lohnt, solange es in der Szene steht. */
     private static final class Kept {
@@ -98,14 +99,18 @@ public final class F3DRenderer {
 
         Map<F3DMeshNode, Kept> now = new IdentityHashMap<>();
         int n = Math.min(Short.MAX_VALUE - 1, scene.getParts().size());
+        boolean draped = scene.isDraped();
         int[][] rgb = new int[n][];
+        float[][] light = new float[n][];
         float[][][] at = new float[n][][];
         for (int i = 0; i < n; i++) {
             F3DScene.Part p = scene.getParts().get(i);
             F3DMeshNode mesh = p.mesh();
             Kept k = kept.getOrDefault(mesh, new Kept());
             now.put(mesh, k);
-            rgb[i] = colours(k, mesh, p.colours());
+            Colours c = colours(k, mesh, draped ? null : p.colours(), p.flat());
+            rgb[i] = c.rgb;
+            light[i] = c.light;
             if (k.projected == null) {
                 k.projected = new float[3][mesh.getVertexCount()];
             }
@@ -120,32 +125,38 @@ public final class F3DRenderer {
             int top = (int) ((long) h * b / bands);
             int bottom = (int) ((long) h * (b + 1) / bands) - 1;
             for (int i = 0; i < n; i++) {
-                fill(frame, pixels, top, bottom, (short) (i + 1), (float) (-i * step), scene.getParts().get(i).mesh().triangles(), rgb[i],
-                        at[i][0], at[i][1], at[i][2]);
+                F3DScene.Part p = scene.getParts().get(i);
+                if (draped) {
+                    drape(frame, pixels, top, bottom, (short) (i + 1), (float) (-i * step), p.mesh(), light[i], scene.getDrapes(), !p.flat(), at[i]);
+                } else {
+                    fill(frame, pixels, top, bottom, (short) (i + 1), (float) (-i * step), p.mesh().triangles(), rgb[i], at[i][0], at[i][1], at[i][2]);
+                }
             }
         });
     }
 
-    private int[] colours(Kept k, F3DMeshNode mesh, F3DColorizer colorizer) {
-        boolean shaded = hillshadeEnabled;
+    /** @param colouring {@code null}: nur die Helligkeit */
+    private Colours colours(Kept k, F3DMeshNode mesh, Colouring colouring, boolean flat) {
+        boolean shaded = hillshadeEnabled && !flat;
         float azimuth = hillshadeAzimuth;
         float altitude = hillshadeAltitude;
         Colours c = k.colours;
-        if (c != null && c.palette == colorizer.getPalette() && c.range == colorizer.getClipRange() && c.shaded == shaded
-                && (!shaded || c.azimuth == azimuth && c.altitude == altitude)) {
-            return c.rgb;
+        if (c != null && c.colouring == colouring && c.shaded == shaded && (!shaded || c.azimuth == azimuth && c.altitude == altitude)) {
+            return c;
         }
         if (shaded && k.hillshade == null) {
             k.hillshade = new HillshadeCalculator(mesh);
         }
         float[] light = shaded ? k.hillshade.brightness(azimuth, altitude) : null;
-        int[] rgb = new int[mesh.getVertexCount()];
-        IntStream.range(0, rgb.length).parallel().forEach(i -> {
-            int base = colorizer.getColorRGB(mesh.getRawElevation(i));
-            rgb[i] = light == null ? base : shade(base, light[i]);
-        });
-        k.colours = new Colours(colorizer.getPalette(), colorizer.getClipRange(), shaded, azimuth, altitude, rgb);
-        return rgb;
+        int[] rgb = colouring == null ? null : new int[mesh.getVertexCount()];
+        if (rgb != null) {
+            IntStream.range(0, rgb.length).parallel().forEach(i -> {
+                int base = colouring.argb(mesh.getRawElevation(i));
+                rgb[i] = light == null ? base : shade(base, light[i]);
+            });
+        }
+        k.colours = new Colours(colouring, shaded, azimuth, altitude, rgb, light);
+        return k.colours;
     }
 
     private static int shade(int rgb, float factor) {
@@ -204,6 +215,85 @@ public final class F3DRenderer {
                         near[at + x] = d;
                         owner[at + x] = number;
                         pixels[at + x] = 0xFF000000 | mix(ca, cb, cc, 16, w1, w2, w3) | mix(ca, cb, cc, 8, w1, w2, w3) | mix(ca, cb, cc, 0, w1, w2, w3);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Wie {@link #fill}, aber mit den Farben eines Kartenbildes.
+     *
+     * @param light Helligkeit je Ecke oder {@code null}
+     * @param solid {@code false}: Wo das Kartenbild leer ist, bleibt der Hintergrund stehen
+     */
+    private static void drape(F3DFrame frame, int[] pixels, int top, int bottom, short number, float shift, F3DMeshNode mesh, float[] light,
+                              List<Drape> drapes, boolean solid, float[][] projected) {
+        int w = frame.width;
+        float[] near = frame.depth;
+        short[] owner = frame.owner;
+        float[] sx = projected[0];
+        float[] sy = projected[1];
+        float[] sz = projected[2];
+        int[] corners = mesh.triangles();
+        for (int t = 0; t < corners.length; t += 3) {
+            int a = corners[t];
+            int b = corners[t + 1];
+            int c = corners[t + 2];
+            float ay = sy[a];
+            float by = sy[b];
+            float cy = sy[c];
+            int minY = Math.max(top, (int) Math.floor(Math.min(ay, Math.min(by, cy))));
+            int maxY = Math.min(bottom, (int) Math.ceil(Math.max(ay, Math.max(by, cy))));
+            if (minY > maxY) {
+                continue;
+            }
+            float ax = sx[a];
+            float bx = sx[b];
+            float cx = sx[c];
+            int minX = Math.max(0, (int) Math.floor(Math.min(ax, Math.min(bx, cx))));
+            int maxX = Math.min(w - 1, (int) Math.ceil(Math.max(ax, Math.max(bx, cx))));
+            float area = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+            if (minX > maxX || Math.abs(area) < 1e-6f) {
+                continue;
+            }
+            float az = sz[a] + shift;
+            float bz = sz[b] + shift;
+            float cz = sz[c] + shift;
+            float la = light == null ? 1 : light[a];
+            float lb = light == null ? 1 : light[b];
+            float lc = light == null ? 1 : light[c];
+            for (int y = minY; y <= maxY; y++) {
+                float fy = y + 0.5f;
+                int at = y * w;
+                for (int x = minX; x <= maxX; x++) {
+                    float fx = x + 0.5f;
+                    float w1 = ((by - cy) * (fx - cx) + (cx - bx) * (fy - cy)) / area;
+                    float w2 = ((cy - ay) * (fx - cx) + (ax - cx) * (fy - cy)) / area;
+                    float w3 = 1f - w1 - w2;
+                    if (w1 < 0 || w2 < 0 || w3 < 0) {
+                        continue;
+                    }
+                    float d = w1 * az + w2 * bz + w3 * cz;
+                    if (d <= near[at + x]) {
+                        continue;
+                    }
+                    float mx = w1 * mesh.getX(a) + w2 * mesh.getX(b) + w3 * mesh.getX(c);
+                    float my = w1 * mesh.getY(a) + w2 * mesh.getY(b) + w3 * mesh.getY(c);
+                    int rgb = 0;
+                    for (int i = 0; i < drapes.size(); i++) {
+                        Drape m = drapes.get(i);
+                        float u = (mx - m.left()) * m.perUnit();
+                        float v = (m.top() - my) * m.perUnit();
+                        if (m.contains(u, v) || i == drapes.size() - 1) {
+                            rgb = m.colour(u, v, solid);
+                            break;
+                        }
+                    }
+                    if (rgb != 0) {
+                        near[at + x] = d;
+                        owner[at + x] = number;
+                        pixels[at + x] = light == null ? rgb : shade(rgb, w1 * la + w2 * lb + w3 * lc);
                     }
                 }
             }

@@ -63,6 +63,8 @@ public final class Raster implements Closeable {
     private final double offset;
     /** Klassen und Farbnummern lassen sich nicht mitteln; dort zählt die mittlere Zelle. */
     private final boolean nearest;
+    /** So viele Bänder derselben Datei teilen sich Arbeitsspeicher und Zeit. */
+    private final int share;
 
     private volatile List<Level> levels = List.of();
     private volatile ValueDistribution distribution = new ValueDistribution();
@@ -73,12 +75,20 @@ public final class Raster implements Closeable {
     private volatile Page page;
     /** Stichprobe für das erste Bild, bis die Datei durchgelesen ist. */
     private volatile RasterGrid preview;
+    private Sampling sampling;
     private Runnable onClose;
 
     /** Zuletzt einzeln nachgeschlagener Bereich. */
     private record Page(int x, int y, int w, int h, float[] values) { }
 
-    Raster(GeoTiffFile file, int band, RasterMetadataDTO metadata, boolean flipX, boolean flipY) throws IOException {
+    /** Die Zellen einer Stichprobe. */
+    private record Sampling(Level level, int[] cols, int[] rows, int rx, int ry) { }
+
+    /**
+     * @param categories die Werte sind Klassen und dürfen nicht gemittelt werden
+     * @param share      Zahl der Bänder, die zugleich geöffnet werden
+     */
+    Raster(GeoTiffFile file, int band, RasterMetadataDTO metadata, boolean flipX, boolean flipY, boolean categories, int share) {
         this.file = file;
         this.band = band;
         this.metadata = metadata;
@@ -88,7 +98,8 @@ public final class Raster implements Closeable {
         height = file.getHeight();
         scale = file.getMetadata().getScale(band);
         offset = file.getMetadata().getOffset(band);
-        nearest = file.getColorTable() != null;
+        nearest = categories || metadata.getAppearance().colourTable() != null;
+        this.share = share;
         List<Level> own = new ArrayList<>();
         for (int l = 0; l < file.getLevelCount(); l++) {
             int w = file.getWidth(l);
@@ -101,10 +112,14 @@ public final class Raster implements Closeable {
         levels = List.copyOf(own);
     }
 
-    /** Liest ein kleines Raster ganz, von einem großen eine Stichprobe für den Wertebereich. */
-    void open() throws IOException {
+    /**
+     * Liest ein kleines Raster ganz, von einem großen eine Stichprobe für den Wertebereich.
+     *
+     * @param like ein schon geöffnetes Band derselben Datei, dessen Stichprobe gilt, oder {@code null}
+     */
+    void open(Raster like) throws IOException {
         if ((long) width * height <= SMALL_CELLS) {
-            scan(1, null);
+            scan(1, null).run();
             return;
         }
         Level best = null;
@@ -114,7 +129,8 @@ public final class Raster implements Closeable {
             }
         }
         if (best == null || (long) best.width * best.height > SMALL_CELLS) {
-            preview = sample(PREVIEW_POINTS);
+            sampling = like != null && like.sampling != null ? like.sampling : sampling(PREVIEW_POINTS);
+            preview = sample(sampling);
             return;
         }
         // Eine Übersicht dieser Größe ist schnell gelesen und bleibt im Speicher: Aus ihr entsteht jedes Gesamtbild
@@ -174,8 +190,17 @@ public final class Raster implements Closeable {
      * @return {@code false}, wenn abgebrochen oder nicht nötig
      */
     public boolean complete(DoubleConsumer progress) throws IOException {
+        Runnable result = readAll(progress);
+        if (result != null) {
+            result.run();
+        }
+        return result != null;
+    }
+
+    /** Wie {@link #complete}; was gelesen wurde, gilt aber erst, wenn der Aufrufer das Ergebnis laufen lässt. */
+    Runnable readAll(DoubleConsumer progress) throws IOException {
         if (complete || closed) {
-            return false;
+            return null;
         }
         stopped = false;
         // Reichen die Übersichten der Datei, oder klafft zwischen ihnen und der vollen Auflösung eine zu große Lücke?
@@ -183,10 +208,10 @@ public final class Raster implements Closeable {
                 && levels.stream().anyMatch(l -> (long) l.width * l.height <= SMALL_CELLS);
         if (pyramid && (long) width * height > SCAN_CELLS) {
             complete = true;
-            return false;
+            return null;
         }
         int factor = 4;
-        while (((long) width + factor - 1) / factor * (((long) height + factor - 1) / factor) > LEVEL_CELLS && factor < 128) {
+        while (((long) width + factor - 1) / factor * (((long) height + factor - 1) / factor) > LEVEL_CELLS / share && factor < 128) {
             factor *= 2;
         }
         int f = pyramid ? 0 : factor;
@@ -194,7 +219,7 @@ public final class Raster implements Closeable {
             return call(() -> scan(f, progress));
         } catch (IOException | RuntimeException ex) {
             if (closed) {
-                return false;
+                return null;
             }
             throw ex;
         }
@@ -223,15 +248,18 @@ public final class Raster implements Closeable {
         }
     }
 
-    /** @param factor Verkleinerung der ersten eigenen Übersicht, 1 = das Raster selbst, 0 = keine */
-    private boolean scan(int factor, DoubleConsumer progress) throws IOException {
+    /**
+     * @param factor Verkleinerung der ersten eigenen Übersicht, 1 = das Raster selbst, 0 = keine
+     * @return setzt das Ergebnis in Kraft; {@code null}, wenn abgebrochen
+     */
+    private Runnable scan(int factor, DoubleConsumer progress) throws IOException {
         while (true) {
             BandScan s = new BandScan(file, band, sentinel).withDistribution();
             if (factor > 0) {
                 s.withReduction(factor, nearest);
             }
             if (!s.run(() -> closed || stopped, progress)) {
-                return false;
+                return null;
             }
             if (sentinel == null && noDataUnknown()) {
                 Float found = s.storedDistribution().guessNoData();
@@ -240,20 +268,22 @@ public final class Raster implements Closeable {
                     continue;
                 }
             }
+            List<Level> all = new ArrayList<>(factor == 1 ? List.of() : levels);
             if (factor > 0) {
-                List<Level> all = new ArrayList<>(factor == 1 ? List.of() : levels);
                 for (MemoryLevel m : s.levels()) {
                     if (factor > 1 || m.factor() == 1) {
                         all.add(new Level(m.factor(), m.width(), m.height(), -1, m));
                     }
                 }
-                levels = List.copyOf(all);
             }
-            distribution = s.distribution();
-            page = null;
-            complete = true;
-            preview = null;
-            return true;
+            ValueDistribution found = s.distribution();
+            return () -> {
+                levels = List.copyOf(all);
+                distribution = found;
+                page = null;
+                complete = true;
+                preview = null;
+            };
         }
     }
 
@@ -499,7 +529,17 @@ public final class Raster implements Closeable {
      * <p>
      * Würde das zu lange dauern, bleiben Datenblöcke aus; das Gitter ist dann entsprechend gröber.
      */
-    private RasterGrid sample(int budget) throws IOException {
+    private RasterGrid sample(Sampling s) throws IOException {
+        float[] out = new float[s.cols.length * s.rows.length];
+        file.sample(s.level.fileLevel, band, s.cols, s.rows, out);
+        estimate(out);
+        display(out, out.length);
+        double f = s.level.factor;
+        return oriented(Arrays.stream(s.cols).mapToDouble(c -> Math.min(width - 0.5, (c + 0.5) * f)).toArray(),
+                Arrays.stream(s.rows).mapToDouble(r -> Math.min(height - 0.5, (r + 0.5) * f)).toArray(), out, s.rx * f, s.ry * f);
+    }
+
+    private Sampling sampling(int budget) throws IOException {
         Level l = levels.get(0);
         for (Level c : levels) {
             if (c.memory == null && (long) c.width * c.height >= budget) {
@@ -527,19 +567,13 @@ public final class Raster implements Closeable {
                 rows = keep(rows, block[1], thin);
             }
         }
-        float[] out = new float[cols.length * rows.length];
-        file.sample(l.fileLevel, band, cols, rows, out);
-        estimate(out);
-        display(out, out.length);
-        double f = l.factor;
-        return oriented(Arrays.stream(cols).mapToDouble(c -> Math.min(width - 0.5, (c + 0.5) * f)).toArray(),
-                Arrays.stream(rows).mapToDouble(r -> Math.min(height - 0.5, (r + 0.5) * f)).toArray(), out, rx * f, ry * f);
+        return new Sampling(l, cols, rows, rx, ry);
     }
 
     /** Misst an wenigen Blöcken, wie schnell sie sich entpacken lassen; liefert, der wievielte Block höchstens drankommen darf. */
     private int thinning(int level, int[] cols, int[] rows, int[] block) throws IOException {
         long cost = file.sampleCost(level, cols, rows);
-        if (cost < 8_000_000) {
+        if (cost * share < 8_000_000) {
             return 1;
         }
         int[] someCols = Arrays.copyOf(cols, Math.max(1, Math.min(cols.length, (int) (4L * block[0] * cols.length / file.getWidth(level)))));
@@ -552,7 +586,7 @@ public final class Raster implements Closeable {
             file.sample(level, band, someCols, someRows, trash);
             best = Math.min(best, System.nanoTime() - t);
         }
-        return (int) Math.ceil((double) cost / part * best / PREVIEW_NANOS);
+        return (int) Math.ceil((double) cost / part * best * share / PREVIEW_NANOS);
     }
 
     private static int[] keep(int[] at, int block, int every) {

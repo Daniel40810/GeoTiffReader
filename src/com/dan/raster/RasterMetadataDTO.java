@@ -12,21 +12,24 @@ public final class RasterMetadataDTO {
     private final int band;
     private final String[] bandNames;
     private final String unit;
+    private final Appearance appearance;
 
     /**
-     * @param epsg      EPSG-Nummer oder 0
-     * @param location  Lage, Größe und Bodenmaß des Rasters
-     * @param band      geladenes Band, ab 0
-     * @param bandNames Anzeigenamen aller Bänder der Quelle
-     * @param unit      Einheit der Werte oder leer
+     * @param epsg       EPSG-Nummer oder 0
+     * @param location   Lage, Größe und Bodenmaß des Rasters
+     * @param band       geladenes Band, ab 0
+     * @param bandNames  Anzeigenamen aller Bänder der Quelle
+     * @param unit       Einheit der Werte oder leer
+     * @param appearance Hinweise der Datei auf ihre Darstellung
      */
-    public RasterMetadataDTO(String sourceName, int epsg, RasterLocation location, int band, String[] bandNames, String unit) {
+    public RasterMetadataDTO(String sourceName, int epsg, RasterLocation location, int band, String[] bandNames, String unit, Appearance appearance) {
         this.sourceName = sourceName;
         this.epsg = epsg;
         this.location = location;
         this.band = band;
         this.bandNames = bandNames.clone();
         this.unit = unit;
+        this.appearance = appearance;
     }
 
     public String getSourceName() { return sourceName; }
@@ -39,6 +42,7 @@ public final class RasterMetadataDTO {
     public String[] getBandNames() { return bandNames.clone(); }
     public String getBandName() { return bandNames[band]; }
     public String getUnit() { return unit; }
+    public Appearance getAppearance() { return appearance; }
 
     /** Meter je Höheneinheit; ohne Angabe gelten die Werte als Meter. {@code NaN}: Die Einheit ist keine Länge (etwa % oder °C). */
     public double getMetresPerValue() {

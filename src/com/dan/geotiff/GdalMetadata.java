@@ -61,12 +61,15 @@ public final class GdalMetadata {
                         case "NoDataValue" -> "nodata";
                         case "Description" -> "description";
                         case "UnitType" -> "unittype";
+                        case "ColorInterp" -> "colorinterp";
                         case "Offset" -> "offset";
                         case "Scale" -> "scale";
                         default -> "";
                     };
                     if (!key.isEmpty()) {
                         b.put(key, v.getTextContent().trim());
+                    } else if (v.getTagName().equals("ColorTable")) {
+                        b.put("colortable", colourTable(v));
                     } else if (v.getTagName().equals("Metadata")) {
                         items(v, b);
                     }
@@ -89,6 +92,25 @@ public final class GdalMetadata {
                 }
             }
         }
+    }
+
+    /** Die Einträge einer Farbtabelle als Text, Farben durch Komma getrennt. */
+    private static String colourTable(Element table) {
+        StringBuilder sb = new StringBuilder();
+        for (Element e : children(table)) {
+            int rgb = 0;
+            for (String c : new String[] {"c1", "c2", "c3"}) {
+                rgb = rgb << 8 | Math.max(0, Math.min(255, (int) number(e.getAttribute(c), 0)));
+            }
+            sb.append(sb.isEmpty() ? "" : ",").append(rgb);
+        }
+        return sb.toString();
+    }
+
+    /** Farbtabelle aus einer {@code .aux.xml}-Datei, 0xRRGGBB je Wert, oder {@code null}. */
+    int[] getColourTable() {
+        String s = band(0, "colortable");
+        return s == null || s.isEmpty() ? null : java.util.Arrays.stream(s.split(",")).mapToInt(Integer::parseInt).toArray();
     }
 
     private static List<Element> children(Element e) {
@@ -133,6 +155,12 @@ public final class GdalMetadata {
     /** Name eines Bandes (ab 0) oder leer. */
     public String getDescription(int band) {
         String s = band(band, "description");
+        return s == null ? "" : s;
+    }
+
+    /** Farbe, für die das Band steht ({@code Red}, {@code Alpha} …), oder leer. */
+    public String getColour(int band) {
+        String s = band(band, "colorinterp");
         return s == null ? "" : s;
     }
 

@@ -40,6 +40,9 @@ public final class StudioSettings {
         public String toString() { return label; }
     }
 
+    /** Was über Karte und Gelände eingeblendet werden kann. */
+    enum Extra { LEGEND, SCALE, NORTH }
+
     static final int RECENT = 9;
 
     private final File folder;
@@ -93,6 +96,15 @@ public final class StudioSettings {
     String getPalette() { return values.text("palette", com.dan.raster.TerrainDevConfig.DEFAULT_PALETTE_NAME); }
 
     void setPalette(String name) { values.setze("palette", name); }
+
+    boolean isShown(Extra e) { return values.wahr("einblendung." + e.name().toLowerCase(java.util.Locale.ROOT), true); }
+
+    void setShown(Extra e, boolean on) { values.setze("einblendung." + e.name().toLowerCase(java.util.Locale.ROOT), on); }
+
+    /** Karte, Gelände oder beides. */
+    ViewPane.Mode getMode() { return choice(ViewPane.Mode.class, values.text("ansicht", ""), ViewPane.Mode.BOTH); }
+
+    void setMode(ViewPane.Mode m) { values.setze("ansicht", m.name()); }
 
     /** Ordner mit {@code gdal_translate}, leer = selbst suchen. */
     String getGdalFolder() { return values.text("gdal", ""); }

@@ -1,10 +1,8 @@
 package com.dan.f3dterrain;
 
-import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
-import java.awt.Font;
-import java.awt.FontMetrics;
+import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
@@ -19,10 +17,15 @@ import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+
+import com.dan.layer.Exaggeration;
+import com.dan.layer.Stage;
+import com.dan.map.Marks;
 
 /**
  * Zeigt eine {@link F3DScene} und lässt sie drehen, verschieben und zoomen.
@@ -47,8 +50,6 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
     private static final long SLOW_MILLIS = 45;
     /** Ruht die Ansicht so lange, werden Feinheiten nachgeladen. */
     private static final int SETTLE_MILLIS = 120;
-    /** Beim stärksten Zoom ist eine Zelle so viele Bildpunkte groß. */
-    private static final double PIXELS_PER_CELL = 48;
     private static final float ZOOM_STEP = 1.15f;
 
     private transient F3DScene scene;
@@ -74,6 +75,11 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
     private transient Point pointer;
     /** Modell-X, Modell-Y und Höhe in Metern einer gesuchten Stelle. */
     private transient double[] marker;
+    /** Stelle, auf die der Zeiger in der anderen Ansicht weist, wie {@link #marker}. */
+    private transient double[] twin;
+    /** Der Blick stammt von der anderen Ansicht; das Nachrücken auf das Gelände geht sie nichts an. */
+    private boolean following;
+    private boolean fitted = true;
     private boolean showOverlay = true;
     private String emptyText = "";
 
@@ -84,9 +90,16 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
 
     /** Ausdehnung des Geländes bei der Blickrichtung, für die zuletzt eingepasst wurde; {@code null}: noch einzupassen. */
     private float[] fitReach;
+    private int scaledWidth;
+    private int scaledHeight;
+    /** Kleinste Zelle in Modelleinheiten; danach richtet sich, wie nah es heran geht. */
     private double cellSize = 1;
+    private double finestCell = Double.NaN;
 
     private transient Runnable viewListener = () -> { };
+    private transient Consumer<Boolean> moved = byUser -> { };
+    private transient Runnable fitAction = this::fitView;
+    private transient BiConsumer<Graphics2D, Dimension> decorator = (g, d) -> { };
     private transient Consumer<F3DFrame.Hit> pointerListener = h -> { };
     private final Timer settle = new Timer(SETTLE_MILLIS, e -> {
         if (!renderInProgress && !renderDirty) {
@@ -118,14 +131,15 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
             float ratio = (float) (next.getFrame().getUnitsPerMetre() / scene.getFrame().getUnitsPerMetre());
             fitReach = new float[] {fitReach[0] * ratio, fitReach[1] * ratio};
             marker = null;
+            twin = null;
         }
         scene = has ? next : null;
         if (has) {
-            double units = next.getFrame().getUnitsPerMetre();
-            cellSize = Double.MAX_VALUE;
+            cellSize = Double.isNaN(finestCell) ? Double.MAX_VALUE : finestCell;
             for (F3DScene.Part p : next.getParts()) {
-                cellSize = Math.min(cellSize, Math.min(p.place().getLocation().getCellWidth(), p.place().getLocation().getCellHeight()) * units);
+                cellSize = Math.min(cellSize, Math.min(p.place().getLocation().getCellWidth(), p.place().getLocation().getCellHeight()));
             }
+            cellSize *= next.getFrame().getUnitsPerMetre();
             if (!had) {
                 fitView();
             }
@@ -133,6 +147,11 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
             front = null;
         }
         markDirty();
+    }
+
+    /** Kleinste Zelle in Metern, auch aus Ebenen, die nur als Bild auf dem Gelände liegen; gilt ab der nächsten Szene. */
+    void setFinestCell(double metres) {
+        finestCell = metres;
     }
 
     public F3DScene getScene() { return scene; }
@@ -185,6 +204,65 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
 
     // ------------------------------------------------------------------ Blick
 
+    /**
+     * Wird gerufen, wenn der Blickpunkt ein anderer ist: mit {@code true}, wenn der Benutzer das Gelände verschoben oder
+     * vergrößert hat, mit {@code false}, wenn danach die Stelle in der Bildmitte genauer feststeht.
+     */
+    public void setMoveListener(Consumer<Boolean> r) {
+        moved = r;
+    }
+
+    /** Zeichnet Legende, Maßstab und Nordpfeil über das Bild. */
+    public void setDecorator(BiConsumer<Graphics2D, Dimension> d) {
+        decorator = d;
+    }
+
+    /** Was ein Doppelklick tut; sonst passt er nur diese Ansicht ein. */
+    public void setFitAction(Runnable r) {
+        fitAction = r;
+    }
+
+    private void userMoved() {
+        fitted = false;
+        following = false;
+        moved.accept(true);
+    }
+
+    /** Übernimmt den Blickpunkt einer anderen Ansicht, ohne ihn zurückzumelden; Drehung und Neigung bleiben. */
+    public void look(double x, double y, double metresPerPixel) {
+        if (scene != null && metresPerPixel > 0 && getWidth() > 0) {
+            fitted = false;
+            following = true;
+            double metres = scene.groundAt(x, y);
+            viewMatrix.lookAt(x, y, Double.isNaN(metres) ? viewMatrix.getTargetMetres() : metres, scene);
+            setMetresAcross(metresPerPixel * getWidth());
+            markDirty();
+        }
+    }
+
+    /** {@code true}: Alles ist eingepasst und seither nicht verschoben oder vergrößert worden. */
+    public boolean isFitted() { return fitted; }
+
+    /** Höhe des Blickpunkts in Metern, {@code NaN} = mittlere Höhe. */
+    public double getTargetMetres() { return viewMatrix.getTargetMetres(); }
+
+    /** Modellstelle, auf die der Blick gerichtet ist. */
+    public double[] getCentre() {
+        return viewMatrix.getTarget();
+    }
+
+    /** Meter am Boden je Bildpunkt, waagerecht im Bild; 0, wenn nichts zu sehen ist. */
+    public double getMetresPerPixel() {
+        return scene == null || getWidth() <= 0 ? 0 : getMetresAcross() / getWidth();
+    }
+
+    /** Zeigt, worauf der Mauszeiger in der anderen Ansicht weist; {@code null} = nirgends. */
+    public void setTwin(double[] modelPoint) {
+        double metres = modelPoint == null || scene == null ? Double.NaN : scene.groundAt(modelPoint[0], modelPoint[1]);
+        twin = Double.isNaN(metres) ? null : new double[] {modelPoint[0], modelPoint[1], metres};
+        repaint();
+    }
+
     /** Passt das Gelände mit der jetzigen Blickrichtung in das Fenster ein. */
     public void fitView() {
         fitTo(null);
@@ -194,7 +272,10 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
     void fitTo(List<F3DMeshNode> meshes) {
         if (scene != null) {
             List<F3DMeshNode> of = meshes != null ? meshes : scene.getParts().stream().map(F3DScene.Part::mesh).toList();
+            ensureScale();
             viewMatrix.centre(of);
+            fitted = meshes == null;
+            following = false;
             fitReach = viewMatrix.reach(of, scene);
             markDirty();
         }
@@ -223,13 +304,17 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
         if (scene != null) {
             viewMatrix.pan(dx, dy, scene);
             markDirty();
+            userMoved();
         }
     }
 
     /** Zoomt auf die Bildmitte. */
     public void zoom(float factor) {
-        viewMatrix.zoomBy(factor);
-        markDirty();
+        if (scene != null) {
+            viewMatrix.zoomBy(factor);
+            markDirty();
+            userMoved();
+        }
     }
 
     public void zoomIn() {
@@ -244,6 +329,8 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
     void show(double x, double y, double metres, double metresAcross) {
         if (scene != null) {
             marker = new double[] {x, y, metres};
+            fitted = false;
+            following = false;
             viewMatrix.lookAt(x, y, metres, scene);
             if (getMetresAcross() > metresAcross) {
                 setMetresAcross(metresAcross);
@@ -260,6 +347,18 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
 
     public boolean hasMarker() { return marker != null; }
 
+    /** Die markierte Stelle im Modell oder {@code null}. */
+    public double[] getMarker() { return marker; }
+
+    /** Markiert eine Stelle, ohne den Blick zu ändern; nichts geschieht, wo kein Gelände ist. */
+    public void setMarker(double x, double y) {
+        double metres = scene == null ? Double.NaN : scene.groundAt(x, y);
+        if (!Double.isNaN(metres)) {
+            marker = new double[] {x, y, metres};
+            repaint();
+        }
+    }
+
     /** So viele Meter am Boden ist das Bild breit. */
     public double getMetresAcross() {
         ensureScale();
@@ -275,30 +374,22 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
      * Stellt eine gemerkte Ansicht wieder her.
      *
      * @param mapX   Blickpunkt im Koordinatensystem des Bezugsrasters
-     * @param metres Höhe des Blickpunkts, {@code NaN} = mittlere Höhe
-     * @param across Breite des Bildes in Metern am Boden
+     * @param metres Höhe des Blickpunkts, {@code NaN} = Höhe des Geländes dort
+     * @param step   Meter am Boden je Bildpunkt
      */
-    void restore(float yaw, float pitch, double mapX, double mapY, double metres, double across) {
+    void restore(float yaw, float pitch, double mapX, double mapY, double metres, double step) {
         if (scene == null) {
             return;
         }
         look(yaw, pitch);
         double[] p = scene.getFrame().toModel(mapX, mapY);
-        if (Double.isFinite(p[0] + p[1]) && across > 0) {
-            setMetresAcross(across);
-            viewMatrix.lookAt(p[0], p[1], metres, scene);
+        if (Double.isFinite(p[0] + p[1]) && step > 0) {
+            fitted = false;
+            following = false;
+            setMetresAcross(step * getWidth());
+            viewMatrix.lookAt(p[0], p[1], Double.isNaN(metres) ? scene.groundAt(p[0], p[1]) : metres, scene);
         }
         markDirty();
-    }
-
-    /** Blickpunkt im Koordinatensystem des Bezugsrasters und seine Höhe in Metern, oder {@code null}. */
-    double[] getLookAt() {
-        if (scene == null) {
-            return null;
-        }
-        double[] t = viewMatrix.getTarget();
-        double[] p = scene.getFrame().toMap(t[0], t[1]);
-        return new double[] {p[0], p[1], viewMatrix.getTargetMetres()};
     }
 
     // ------------------------------------------------------------------ Eingaben
@@ -321,7 +412,7 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
-                    fitView();
+                    fitAction.run();
                 }
             }
 
@@ -368,6 +459,7 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
                 float factor = (float) Math.pow(ZOOM_STEP, -e.getPreciseWheelRotation());
                 viewMatrix.zoomAt(factor, e.getX() - getWidth() / 2, e.getY() - getHeight() / 2, scene);
                 markDirty();
+                userMoved();
             }
         });
 
@@ -426,6 +518,11 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
         F3DViewMatrix view = viewMatrix.copy();
         view.setScreenCenter(w / 2, h / 2);
         renderer.render(snapshot, scene, view);
+        Graphics2D g = snapshot.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        decorator.accept(g, new Dimension(w, h));
+        g.dispose();
         return snapshot;
     }
 
@@ -436,7 +533,7 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
         Graphics2D g2 = (Graphics2D) g.create();
         try {
             if (scene == null) {
-                drawEmpty(g2);
+                Marks.empty(g2, emptyText, getFont(), getWidth(), getHeight());
                 return;
             }
             if (front != null) {
@@ -447,9 +544,17 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
                     g2.drawImage(front.image, 0, 0, getWidth(), getHeight(), null);
                 }
             }
-            if (marker != null && front != null) {
-                drawMarker(g2);
+            if (twin != null && front != null) {
+                Point p = toScreen(twin);
+                Marks.twin(g2, p.x, p.y);
             }
+            if (marker != null && front != null) {
+                Point p = toScreen(marker);
+                Marks.marker(g2, p.x, p.y);
+            }
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            decorator.accept(g2, getSize());
             if (showOverlay) {
                 drawOverlay(g2);
             }
@@ -458,13 +563,31 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
         }
     }
 
+    private Point toScreen(double[] at) {
+        double[] p = front.view.project(at[0], at[1], at[2], scene);
+        return new Point((int) Math.round(p[0] * getWidth() / front.width), (int) Math.round(p[1] * getHeight() / front.height));
+    }
+
     private void ensureScale() {
         int w = getWidth();
         int h = getHeight();
         if (scene != null && fitReach != null && w > 0 && h > 0) {
+            float before = viewMatrix.getScale();
             viewMatrix.setFitScale(F3DViewMatrix.scaleFor(fitReach, w, h));
-            viewMatrix.setMaxZoom((float) (PIXELS_PER_CELL / cellSize / viewMatrix.getFitScale()));
+            viewMatrix.setMinZoom((float) (Stage.LEAST_SCALE / viewMatrix.getFitScale()));
+            viewMatrix.setMaxZoom((float) (Stage.PIXELS_PER_CELL / cellSize / viewMatrix.getFitScale()));
+            if (!fitted && (scaledWidth != w || scaledHeight != h) && scaledWidth > 0) {
+                viewMatrix.setZoom(before / viewMatrix.getFitScale()); // wird das Fenster größer, ist mehr zu sehen; der Maßstab bleibt wie auf der Karte
+            }
+            scaledWidth = w;
+            scaledHeight = h;
         }
+    }
+
+    /** {@code true}: Das gezeigte Bild entspricht dem jetzigen Stand. */
+    public boolean isUpToDate() {
+        ensureRendered();
+        return scene == null || !renderInProgress && !renderDirty && front != null && front.scene == scene;
     }
 
     /** Stößt ein neues Bild an, wenn das vorhandene nicht mehr stimmt; kehrt immer sofort zurück. */
@@ -516,8 +639,12 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
                 spare = front;
                 front = frame;
                 float middle = frame.middle();
-                if (!Float.isNaN(middle) && !dragging && scene == shown && viewMatrix.sameAs(asked)) {
+                // Gibt die Karte den Blickpunkt vor, gilt ihrer, auch neben dem Gelände
+                if (!Float.isNaN(middle) && !dragging && !following && scene == shown && viewMatrix.sameAs(asked)) {
                     viewMatrix.anchor(middle, scene);
+                    if (!fitted) {
+                        moved.accept(false);
+                    }
                 }
                 if (renderQueued) {
                     renderQueued = false;
@@ -534,46 +661,26 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
         return dragging && coarse ? Math.max(1, (int) (size * dragRenderScale)) : size;
     }
 
-    private void drawEmpty(Graphics2D g2) {
-        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        String[] lines = emptyText.split("\n");
-        int y = getHeight() / 2 - 20 * lines.length / 2;
-        for (int i = 0; i < lines.length; i++) {
-            g2.setFont(getFont().deriveFont(i == 0 ? Font.BOLD : Font.PLAIN, i == 0 ? 20f : 14f));
-            g2.setColor(new Color(255, 255, 255, i == 0 ? 200 : 130));
-            FontMetrics fm = g2.getFontMetrics();
-            g2.drawString(lines[i], (getWidth() - fm.stringWidth(lines[i])) / 2, y);
-            y += i == 0 ? 30 : 22;
-        }
-    }
-
-    private void drawMarker(Graphics2D g2) {
-        double[] p = front.view.project(marker[0], marker[1], marker[2], scene);
-        int x = (int) Math.round(p[0] * getWidth() / front.width);
-        int y = (int) Math.round(p[1] * getHeight() / front.height);
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        for (int pass = 0; pass < 2; pass++) {
-            g2.setColor(pass == 0 ? new Color(0x12, 0x15, 0x19, 200) : new Color(0xF1, 0xD5, 0x8A));
-            g2.setStroke(new BasicStroke(pass == 0 ? 5f : 2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g2.drawOval(x - 9, y - 9, 18, 18);
-            g2.drawLine(x - 16, y, x - 9, y);
-            g2.drawLine(x + 9, y, x + 16, y);
-            g2.drawLine(x, y - 16, x, y - 9);
-            g2.drawLine(x, y + 9, x, y + 16);
-        }
-    }
-
     private void drawOverlay(Graphics2D g2) {
         double[] step = scene.getFinestStep();
         long x = Math.round(step[0]);
         long y = Math.round(step[1]);
         F3DScene.Heights heights = scene.getHeights();
-        String line = String.format("Drehung %.0f\u00b0   Neigung %.0f\u00b0   Zoom %.2f", viewMatrix.getYawDegrees(), viewMatrix.getPitchDegrees(), viewMatrix.getZoom())
-                + "   Höhen " + (heights.scaled() ? Exaggeration.format(heights.exaggeration()) : "frei skaliert")
-                + (x <= 1 && y <= 1 ? "   Netz: jede Zelle" : "   Netz: " + x + " × " + y + " Zellen je Masche");
+        boolean flat = scene.getParts().stream().allMatch(F3DScene.Part::flat);
+        String[] parts = {
+            String.format("Drehung %.0f\u00b0   Neigung %.0f\u00b0   Zoom %.2f", viewMatrix.getYawDegrees(), viewMatrix.getPitchDegrees(), viewMatrix.getZoom()),
+            flat ? "ohne Relief" : "Höhen " + (heights.scaled() ? Exaggeration.format(heights.exaggeration()) : "frei skaliert"),
+            flat ? "" : x <= 1 && y <= 1 ? "Netz: jede Zelle" : "Netz: " + x + " × " + y + " Zellen je Masche"};
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g2.setFont(g2.getFont().deriveFont(11f));
+        String line = parts[0];
+        for (int i = 1; i < parts.length; i++) {
+            String longer = line + "   " + parts[i];
+            if (!parts[i].isEmpty() && g2.getFontMetrics().stringWidth(longer) + 28 <= getWidth()) {
+                line = longer; // in einem schmalen Bild fehlt lieber das Letzte, als dass es abgeschnitten wird
+            }
+        }
         g2.setColor(new Color(0x12, 0x15, 0x19, 170)); // beim Heranzoomen liegt das Gelände unter der Schrift
         g2.fillRoundRect(6, getHeight() - 29, g2.getFontMetrics().stringWidth(line) + 16, 23, 10, 10);
         g2.setColor(new Color(255, 255, 255, 215));

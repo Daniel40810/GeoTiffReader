@@ -20,27 +20,64 @@
 </p>
 
 **GeoTIFF Studio** öffnet GeoTIFF-Raster jeder gängigen Bauart, gibt Auskunft über ihren Inhalt, rechnet ihre
-Koordinaten in über 6000 Systeme um und zeigt sie maßstäblich als farbiges 3D-Gelände, vom Überblick bis zur einzelnen
-Zelle. Mehrere Dateien liegen als Ebenen übereinander oder nebeneinander. Auch Raster mit hundert Millionen Zellen
-erscheinen in weniger als einer Sekunde. Geschrieben in Java mit Swing, mit eigenem TIFF-Leser, ohne Grafikkarte und ohne
-3D-Bibliothek.
+Koordinaten in über 6000 Systeme um und zeigt sie als Karte und als maßstäbliches 3D-Gelände, vom Überblick bis zur
+einzelnen Zelle. Höhenraster, Luftbilder und Satellitenszenen liegen als Ebenen übereinander oder nebeneinander. Auch
+Raster mit hundert Millionen Zellen erscheinen in rund einer Sekunde. Geschrieben in Java mit Swing, mit eigenem
+TIFF-Leser, ohne Grafikkarte und ohne 3D-Bibliothek.
 
 Zum Start braucht das Programm nichts außer sich selbst: Ein Beispielraster und eine Höhenpalette sind eingebaut,
 Oracle und GDAL sind optional. Das Programm wächst weiter; Ziel und Fahrplan stehen im [Werkbuch](docs/WERKBUCH.md).
 
 <p align="center">
-  <img src="docs/bilder/studio.png" width="920" alt="Programmfenster mit dem Höhenmodell des Mount St. Helens: links Ebenen und Palette, rechts Überhöhung und Licht, unten Koordinate und Höhe unter der Maus">
+  <img src="docs/bilder/studio.png" width="920" alt="Programmfenster mit Karte und 3D-Gelände des Mount St. Helens nebeneinander: Ein Luftbild liegt über dem Höhenmodell, ein Fadenkreuz zeigt die Stelle unter der Maus auch im Gelände">
 </p>
 
 ---
 
 ## Rundgang
 
+### 🗺️ Karte und Gelände
+
+Links die Karte, rechts dasselbe im Gelände. Verschiebst oder zoomst du die eine Ansicht, folgt die andere, und der
+Mauszeiger ist in beiden zu sehen. Mit `F9` und `Umschalt+F9` füllt eine von ihnen das ganze Fenster, `Strg+F9` zeigt
+wieder beide. Legende, Maßstab und Nordpfeil stehen mit im Bild, auch im gespeicherten.
+
+<p align="center">
+  <img src="docs/bilder/karte.png" width="920" alt="Drei Karten: Höhenraster mit Farbverlauf, Satellitenszene in natürlichen Farben und dieselbe Szene mit Infrarot als Falschfarbenbild">
+</p>
+
+### 🛰️ Luftbild und Satellitenszene
+
+Welche Bänder Rot, Grün und Blau sind, entnimmt das Programm der Datei, auch den Bandnamen von Sentinel-2 sowie Landsat
+8 und 9. Du kannst sie frei tauschen, etwa für ein Falschfarbenbild mit Infrarot. Szenen mit 16 Bit werden gespreizt,
+damit sie nicht schwarz erscheinen; Luftbilder aus Bytes bleiben, wie sie sind.
+
+Höhen formen das Gelände, alles andere legt sich darauf: Luftbild, Satellitenszene und Landbedeckung. Über die
+Deckkraft scheint durch, was darunter liegt.
+
+<p align="center">
+  <img src="docs/bilder/auflage.png" width="920" alt="Dasselbe Gelände mit Höhenfarben, mit aufgelegtem Luftbild und mit aufgelegter Satellitenszene">
+</p>
+
+### 🎨 Farben und Klassen
+
+Sieben Paletten sind eingebaut, von klassischen Höhenstufen über Viridis bis zur Meerestiefe, jede auch umgekehrt. Ist
+Oracle erreichbar, kommen die aus dem Schema `COLOR_ADMIN` dazu. Statt eines Verlaufs zeigt eine Ebene auf Wunsch
+Klassen: mit runden Grenzen, gleichen Abständen, gleich vielen Zellen oder einer Farbe je Wert. Bringt die Datei eine
+Farbtabelle mit, gilt diese.
+
+Die Farbskala reicht vom tiefsten bis zum höchsten Punkt; einzelne Ausreißer bleiben außen vor. Bei Werten, die keine
+Höhen sind, gilt das 2. bis 98. Perzentil. Beides lässt sich ändern, auch mit eigenen Grenzen.
+
+<p align="center">
+  <img src="docs/bilder/klassen.png" width="920" alt="Höhen in Klassen zu 500 Metern, Landbedeckung mit 60 Prozent Deckkraft über der Schummerung, und stark vergrößerte Zellen mit ihren Werten">
+</p>
+
 ### 🗂️ Ebenen
 
 Jede Datei wird zu einer Ebene mit eigener Palette und eigenem Band. Kacheln schließen nahtlos aneinander an, auch wenn
 sie in verschiedenen Koordinatensystemen liegen. Mit gemeinsamer Farbskala bedeutet dieselbe Farbe überall dieselbe Höhe.
-Passen zwei Ebenen nicht in ein Bild, weil sie weit auseinanderliegen oder eine keine Höhen enthält, blendet das Programm
+Passen zwei Ebenen nicht in ein Bild, weil sie weit auseinanderliegen oder einer die Lage fehlt, blendet das Programm
 eine davon aus und sagt, warum.
 
 <p align="center">
@@ -60,14 +97,14 @@ nach dem Namen. Die Statuszeile nennt Koordinate, Wert und Zelle unter der Maus;
 System der Datei und Länge und Breite.
 
 <p align="center">
-  <img src="docs/bilder/befehle.png" width="920" alt="Befehlssuche über dem Gelände mit den Treffern zum Wort Licht und ihren Tasten">
+  <img src="docs/bilder/befehle.png" width="920" alt="Befehlssuche über dem Programmfenster mit Treffern zum Thema Darstellung und ihren Tasten">
 </p>
 
 ### 🔭 Vom Überblick bis zur Zelle
 
 Beim Heranzoomen lädt das Programm den sichtbaren Ausschnitt feiner nach, bis jede Zelle des Rasters ihren eigenen Punkt
-im Gelände hat. Der Zoom folgt dem Mauszeiger, mit der rechten Maustaste verschiebst du das Gelände. Wie fein das Netz
-gerade ist, steht unten links im Bild.
+im Gelände hat. Auf der Karte wird sie dann zur Fläche, mit Gitterlinien und ihrem Wert. Der Zoom folgt dem Mauszeiger.
+Wie fein das Netz im Gelände gerade ist, steht unten links im Bild.
 
 <p align="center">
   <img src="docs/bilder/zoom.png" width="920" alt="Ein Testraster mit 10 000 × 10 000 Zellen ganz, 9-fach und 88-fach vergrößert">
@@ -85,9 +122,11 @@ mit der Vorschau benutzbar.
 | unkomprimiert, Streifen | 0,5 s | 1,2 s |
 | Deflate, Kacheln zu 256 | 0,6 s | 2,1 s |
 | Deflate, Kacheln zu 512, mit Übersichten | 0,7 s | 1,4 s |
+| Farbbild, drei Bänder, Deflate, Kacheln | 1,1 s | 5,4 s |
+| Farbbild, drei Bänder, JPEG, Kacheln | 0,8 s | 6,5 s |
 
-Gemessen mit `Phase3Check` auf zwei Prozessorkernen mit frisch gestartetem Java und höchstens 768 MB Arbeitsspeicher.
-Im laufenden Programm geht es schneller.
+Gemessen auf zwei Prozessorkernen, die ersten drei Zeilen mit `Phase3Check`, frisch gestartetem Java und höchstens 768 MB
+Arbeitsspeicher, die Farbbilder im laufenden Programm bis zur fertigen Karte.
 
 ### 🔎 Dateiauskunft
 
@@ -102,9 +141,8 @@ Bandes auf einen Blick, mit einem Klick kopiert. Dieselbe Auskunft gibt es auf d
 
 Ecken und Mitte des Rasters im System der Datei und in jedem anderen: UTM, Gauß-Krüger, WGS 84, Web Mercator, LAEA
 Europa oder eines der übrigen aus dem EPSG-Register. Vorgeschlagen werden die Systeme der Gegend, alle weiteren findet
-die Suche nach Nummer oder Name. Für einen eigenen Punkt zeigt das Fenster Zelle und Wert und auf Wunsch die Stelle im
-Gelände. Wechselt beim Umrechnen das
-geodätische Bezugssystem, steht dabei, wie genau das Ergebnis ist.
+die Suche nach Nummer oder Name. Für einen eigenen Punkt zeigt das Fenster Zelle und Wert und auf Wunsch die Stelle in
+Karte und Gelände. Wechselt beim Umrechnen das geodätische Bezugssystem, steht dabei, wie genau das Ergebnis ist.
 
 <p align="center">
   <img src="docs/bilder/koordinaten.png" width="620" alt="Fenster Koordinaten mit den Ecken des Rasters in UTM und WGS 84 und einem eigenen Punkt">
@@ -129,15 +167,9 @@ der zu seinem Relief passt; **Passend** stellt ihn wieder her.
   <img src="docs/bilder/ueberhoehung.png" width="920" alt="Dasselbe Gelände maßstäblich, mit 2-facher und mit 3-facher Überhöhung">
 </p>
 
-### 🎨 Farben
-
-Sieben Paletten sind eingebaut, von klassischen Höhenstufen über Viridis bis zur Meerestiefe. Ist Oracle erreichbar,
-kommen die aus dem Schema `COLOR_ADMIN` dazu. Die Farbskala reicht vom tiefsten bis zum höchsten Punkt;
-einzelne Ausreißer bleiben außen vor. Bei Werten, die keine Höhen sind, gilt das 2. bis 98. Perzentil.
-
 ### 🧭 Mitgeliefertes Raster
 
-Beim ersten Start erscheint `SH_Topo_Slope.tif`, der Raum um die Lübecker Bucht. Norden liegt in der Kartenansicht oben.
+Beim ersten Start erscheint `SH_Topo_Slope.tif`, der Raum um die Lübecker Bucht.
 
 <p align="center">
   <img src="docs/bilder/raster.png" width="920" alt="Mitgeliefertes Raster von oben mit Neustadt, Pelzerhaken, Scharbeutz, Timmendorfer Strand und Travemünde, daneben in Schrägansicht">
@@ -154,7 +186,7 @@ Beim ersten Start erscheint `SH_Topo_Slope.tif`, der Raum um die Lübecker Bucht
 | :-- | :-- |
 | **Dateien** | TIFF und BigTIFF, Cloud Optimized GeoTIFF, Streifen und Kacheln, beide Byte-Reihenfolgen |
 | **Zahlentypen** | Ganzzahlen von 1 bis 64 Bit, Kommazahlen mit 16, 24, 32 und 64 Bit, komplexe Zahlen (Realteil) |
-| **Bänder** | beliebig viele, wählbar im Programm |
+| **Bänder** | beliebig viele, einzeln oder drei als Farbbild, auch mit Deckkraft (Alpha) und Farbtabelle |
 | **Kompression** | LZW, Deflate, PackBits, JPEG und ZSTD, mit Predictor 2 und 3 |
 | **Über GDAL** | LERC, WebP, LZMA, CCITT und andere, sobald GDAL oder QGIS installiert ist |
 | **Fehlende Werte** | NoData-Wert der Datei, Masken in der Datei oder als `.msk`; solche Zellen bleiben leer |
@@ -172,6 +204,8 @@ Geprüft wird das im Ordner `test`, in NetBeans mit Umschalt+F6:
   und Speicherbedarf mit 10 000 × 10 000 Zellen
 - **`Phase4Check`:** bedient das ganze Programm unsichtbar: alle Befehle, Ebenen in verschiedenen Koordinatensystemen,
   Wert unter der Maus gegen eine Formel, Projekt und Sitzung, dazu fünf Sekunden zufällige Handgriffe in schneller Folge
+- **`Phase5Check`:** Höhenraster, Luftbild und Satellitenszene Bildpunkt für Bildpunkt gegen die Formel, Karte und Gelände
+  gegeneinander, Maßstab in drei Koordinatensystemen, die Kopplung der Ansichten und die Darstellung im Projekt
 
 ---
 
@@ -219,12 +253,14 @@ java -cp "dist/GeoTiffReader.jar;lib/*" com.dan.f3dterrain.TerrainRenderDemo `
 
 | Eingabe | Wirkung |
 | :-- | :-- |
-| 🖱️ Ziehen | Gelände drehen und neigen, von der Kartenansicht bis fast zum Horizont |
-| 🖱️ Ziehen mit der rechten Taste oder mit `Umschalt` | Gelände verschieben |
+| ⌨️ `F9`, `Umschalt+F9`, `Strg+F9` | Karte, Gelände, beides nebeneinander |
+| 🖱️ Ziehen auf der Karte | Karte verschieben |
+| 🖱️ Ziehen im Gelände | Drehen und neigen, vom Blick senkrecht von oben bis fast zum Horizont |
+| 🖱️ Ziehen im Gelände mit der rechten Taste oder mit `Umschalt` | Gelände verschieben |
 | 🖱️ Mausrad | Auf die Stelle unter dem Mauszeiger zoomen |
 | ⌨️ `+` `-` | Auf die Bildmitte zoomen |
-| 🖱️ Doppelklick, `Pos1` | Gelände wieder ins Fenster einpassen |
-| ⌨️ Pfeiltasten | In kleinen Schritten drehen und neigen, mit `Umschalt` verschieben |
+| 🖱️ Doppelklick, `Pos1` | Alles wieder ins Fenster einpassen |
+| ⌨️ Pfeiltasten | Auf der Karte verschieben; im Gelände drehen und neigen, mit `Umschalt` verschieben |
 | 🖱️ Doppelklick auf eine Ebene | Auf diese Ebene zoomen |
 | 🖱️ Ebene in der Liste ziehen | Reihenfolge ändern |
 | ⌨️ `Strg+O`, `Strg+1` bis `Strg+9` | Datei öffnen, zuletzt geöffnete noch einmal |
@@ -232,7 +268,10 @@ java -cp "dist/GeoTiffReader.jar;lib/*" com.dan.f3dterrain.TerrainRenderDemo `
 | ⌨️ `Strg+H`, `Entf` | Ebene aus- und einblenden, aus der Liste nehmen |
 | ⌨️ `Strg+I`, `Strg+G` | Dateiauskunft, Koordinaten |
 | ⌨️ `F8`, `Strg+B` | Nächste Palette, nächstes Band |
-| ⌨️ `F6`, `F7` | Karte senkrecht von oben, Schrägansicht |
+| ⌨️ `Alt+Umschalt+1` bis `4` | Darstellung: Farbverlauf, Klassen, Farbbild, Farbtabelle |
+| ⌨️ `Strg+Umschalt+R`, `Strg+U` | Nächster Wertebereich, Palette umkehren |
+| ⌨️ `Alt+Bild↑`, `Alt+Bild↓` | Deckkraft der Ebene |
+| ⌨️ `F6`, `F7` | Gelände senkrecht von oben, Schrägansicht |
 | ⌨️ `Strg+M`, `Strg+Umschalt+M` | Maßstäbliche Höhen, Vorschlag für dieses Gelände |
 | ⌨️ `Strg+E`, `Strg+Umschalt+C` | Ansicht als PNG speichern, in die Zwischenablage kopieren |
 | ⌨️ `F4`, `F2`, `F3`, `F11` | Ebenen, Darstellung und Meldungen auf- und zuklappen, nur das Bild zeigen |
@@ -263,14 +302,15 @@ Programm mit den eingebauten Paletten weiter. GeoRaster lädst und speicherst du
 ## Aufbau
 
 <p align="center">
-  <img src="docs/terrain-pipeline.svg" width="100%" alt="Datenfluss von der Quelle über GeoTiffFile, RasterLocation, ElevationClipRange, TerrainMeshBuilder und F3DColorizer zum F3DRenderer">
+  <img src="docs/terrain-pipeline.svg" width="100%" alt="Datenfluss von der Quelle über GeoTiffFile, RasterLocation, ElevationClipRange, TerrainMeshBuilder und Colouring zu MapRenderer und F3DRenderer">
 </p>
 
 | Ordner | Inhalt |
 | :-- | :-- |
 | `src/com/dan/studio/` | Anwendung: Fenster, Befehle, Projektdatei, Einstellungen, Symbol |
-| `src/com/dan/f3dterrain/` | Gelände: Szene aus mehreren Ebenen, Netz, feinere Ausschnitte, Farben, Schummerung, Renderer |
-| `src/com/dan/layer/` | Ebenen: Liste, Laden im Hintergrund, Paletten, Wertebereich |
+| `src/com/dan/f3dterrain/` | Gelände: Szene aus mehreren Ebenen, Netz, feinere Ausschnitte, Schummerung, Renderer |
+| `src/com/dan/map/` | Karte: Umrechnung auf ein gemeinsames Maß, Zeichnen im Hintergrund, Legende, Maßstab, Nordpfeil |
+| `src/com/dan/layer/` | Ebenen: Liste, Laden im Hintergrund, Darstellung, Farben, gemeinsamer Stand beider Ansichten |
 | `src/com/dan/crs/` | Koordinatensysteme: Register, Projektionen, Umrechnung; nur auf Java aufgebaut |
 | `src/com/dan/geotiff/` | Eigener GeoTIFF-Leser mit Begleitdateien |
 | `src/com/dan/raster/` | Raster öffnen, Übersichten und Ausschnitte, Statistik, Dateiauskunft, GeoRaster in Oracle |
@@ -296,9 +336,9 @@ Aktiv ist „Kachel“ (links). Den Entwurf wechselst du mit `DEFAULT` in
 
 ## Grenzen
 
-- **Überlappende Ebenen:** Liegen zwei Ebenen an derselben Stelle, ist die höhere zu sehen. Durchscheinende Ebenen und
-  Luftbilder auf dem Gelände folgen mit der Kartenansicht.
-- **Mehrband:** Gezeigt wird ein Band nach dem anderen; Luftbilder in Echtfarben folgen mit der Kartenansicht.
+- **Überlappende Höhen:** Formen zwei Ebenen an derselben Stelle das Gelände, ist im Gelände die höhere Fläche zu sehen,
+  auf der Karte dagegen die Ebene, die in der Liste oben steht.
+- **Luftbild über die Höhen hinaus:** Im Gelände endet ein Bild dort, wo das Höhenraster endet; die Karte zeigt es ganz.
 - **Ein einziger Datenblock:** Steckt ein großes Raster komprimiert in einem einzigen Streifen, muss er vor dem ersten
   Bild ganz entpackt werden. Solche Dateien brauchen länger und mehr Speicher.
 - **Sehr große Raster:** Über zwei Milliarden Zellen werden nur dann ganz durchgelesen, wenn die Datei keine Übersichten
@@ -312,6 +352,7 @@ Aktiv ist „Kachel“ (links). Den Entwurf wechselst du mit `DEFAULT` in
 
 ---
 
-Höhendaten der Beispielbilder: Mount St. Helens, USGS (gemeinfrei), nicht Teil des Projekts.<br>
+Höhendaten der Beispielbilder: Mount St. Helens, USGS (gemeinfrei), nicht Teil des Projekts. Luftbild, Satellitenszene
+und Landbedeckung sind daraus errechnet und zeigen keine echten Aufnahmen.<br>
 Koordinatensysteme: abgeleitet aus dem EPSG-Register der [IOGP](https://epsg.org), Fassung 12.029, über die Datenbank von
 [PROJ](https://proj.org).

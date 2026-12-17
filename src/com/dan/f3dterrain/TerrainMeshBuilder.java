@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import com.dan.layer.ElevationClipRange;
+import com.dan.layer.SceneFrame;
 import com.dan.raster.Raster;
 import com.dan.raster.RasterGrid;
 import com.dan.raster.RasterLocation;
@@ -25,6 +26,9 @@ public final class TerrainMeshBuilder {
     /** Höchstzahl der Ecken des Gitters über das ganze Raster. */
     public static final int DEFAULT_VERTEX_BUDGET = 400 * 400;
 
+    /** Maschen je Achse für ein Bild ohne Relief. */
+    private static final int PLANE = 48;
+
     private TerrainMeshBuilder() { }
 
     /**
@@ -35,14 +39,15 @@ public final class TerrainMeshBuilder {
      * @param base          Gitter über das ganze Raster
      * @param detail        feineres Gitter eines Ausschnitts oder {@code null}
      * @param skirts        Schürzen am Rand, die feine Ritzen zur Nachbarkachel verdecken
+     * @param flat          alle Ecken auf der Höhe 0
      */
     static F3DMeshNode build(Raster raster, ElevationClipRange range, SceneFrame.Placement place, double unitsPerMetre, F3DScene.Heights heights,
-                             RasterGrid base, RasterGrid detail, boolean skirts) {
+                             RasterGrid base, RasterGrid detail, boolean skirts, boolean flat) {
         RasterLocation l = raster.getMetadata().getLocation();
         RasterGrid g = toEdges(base, l);
         RasterGrid fine = detail == null ? null : toEdges(detail, l);
         double metres = ElevationClipRange.metresPerValue(raster.getMetadata());
-        double zScale = unitsPerMetre * heights.exaggeration();
+        double zScale = flat ? 0 : unitsPerMetre * heights.exaggeration();
         int nb = g.values().length;
         int nd = fine == null ? 0 : fine.values().length;
         Parts p = new Parts(nb + nd, 6 * (quads(g) + (fine == null ? 0 : quads(fine))));
@@ -70,6 +75,21 @@ public final class TerrainMeshBuilder {
         RasterGrid finest = fine == null ? g : fine;
         return new F3DMeshNode(g.width(), g.height(), p.x, p.y, p.z, p.raw, p.triangles == p.index.length ? p.index : Arrays.copyOf(p.index, p.triangles),
                 surface, hems.stream().mapToInt(Integer::intValue).toArray(), finest.stepX(), finest.stepY());
+    }
+
+    /** Ein gleichmäßiges Gitter ohne Werte, für ein glattes Bild; fein genug, um auch umgerechnete Ränder rund zu zeigen. */
+    static RasterGrid plane(RasterLocation l) {
+        int nx = Math.min(PLANE + 1, l.getWidth() + 1);
+        int ny = Math.min(PLANE + 1, l.getHeight() + 1);
+        double[] cols = new double[Math.max(2, nx)];
+        double[] rows = new double[Math.max(2, ny)];
+        for (int i = 0; i < cols.length; i++) {
+            cols[i] = (double) l.getWidth() * i / (cols.length - 1);
+        }
+        for (int j = 0; j < rows.length; j++) {
+            rows[j] = (double) l.getHeight() * j / (rows.length - 1);
+        }
+        return new RasterGrid(cols, rows, new float[cols.length * rows.length], (double) l.getWidth() / (cols.length - 1), (double) l.getHeight() / (rows.length - 1));
     }
 
     /**
