@@ -3,11 +3,10 @@ package com.dan.f3dterrain;
 import com.dan.fframe.FFrame;
 import com.dan.fbutton.FButton;
 import com.dan.fdal.color.ColorAdminDAO;
-import com.dan.fdal.color.ConnectionProvider;
 import com.dan.fdal.color.PaletteDTO;
 import com.dan.raster.BundledRaster;
 import com.dan.raster.FileRasterTerrainDAO;
-import com.dan.raster.RasterDTO;
+import com.dan.raster.Raster;
 import com.dan.raster.RasterTerrainDAO;
 import com.dan.raster.TerrainDevConfig;
 import com.dan.ffilechooser.FFileChooser;
@@ -21,8 +20,6 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.event.ActionEvent;
 import java.io.File;
-import java.sql.Connection;
-import java.sql.DriverManager;
 
 /**
  * Standalone-Utility-Tool (Phase 3): öffnet lokale GeoTIFF-Höhenraster und
@@ -102,20 +99,15 @@ public final class TerrainViewerTool {
             protected F3DTerrainCanvasData doInBackground() throws Exception {
                 File source = tiffFile != null ? tiffFile : BundledRaster.asFile();
                 RasterTerrainDAO rasterDao = new FileRasterTerrainDAO();
-                RasterDTO raster = rasterDao.loadFromFile(source);
+                Raster raster = rasterDao.loadFromFile(source);
 
+                raster.complete(null);
                 ElevationClipRange clipRange = ElevationClipRange.forDisplay(raster);
 
-                ConnectionProvider provider = new ConnectionProvider() {
-                    @Override
-                    public Connection getConnection() throws java.sql.SQLException {
-                        return TerrainDevConfig.openConnection();
-                    }
-                };
-                ColorAdminDAO colorDao = new ColorAdminDAO(provider);
-                PaletteDTO palette = TerrainPalettes.loadOrBuiltIn(colorDao, TerrainDevConfig.DEFAULT_PALETTE_NAME);
-
+                PaletteDTO palette = TerrainPalettes.loadOrBuiltIn(new ColorAdminDAO(TerrainDevConfig::openConnection), TerrainDevConfig.DEFAULT_PALETTE_NAME);
+                raster.complete(null);
                 F3DMeshNode mesh = TerrainMeshBuilder.build(raster, clipRange);
+                raster.close();
                 F3DColorizer colorizer = new F3DColorizer(palette, clipRange);
 
                 return new F3DTerrainCanvasData(mesh, colorizer, source.getName());

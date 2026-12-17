@@ -1,7 +1,8 @@
 package com.dan.f3dterrain;
 
 import com.dan.fdal.color.PaletteDTO;
-import com.dan.raster.RasterDTO;
+import com.dan.raster.Raster;
+import com.dan.raster.RasterGrid;
 
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
@@ -22,14 +23,23 @@ import java.io.File;
 public final class TerrainStudioModel {
 
     public static final String PROP_TERRAIN_READY = "terrainReady";
+    /** Nur das Netz ist feiner oder gröber geworden. */
+    public static final String PROP_DETAIL = "detail";
+    /** Fortschritt beim Durchlesen einer großen Datei, 0 bis 1; danach 1. */
+    public static final String PROP_PROGRESS = "progress";
     public static final String PROP_LOADING = "loading";
     public static final String PROP_ERROR = "error";
 
     private final PropertyChangeSupport pcs = new PropertyChangeSupport(this);
 
-    private RasterDTO raster;
+    private Raster raster;
     private ElevationClipRange clipRange;
+    /** Gitter über das ganze Raster und, beim Heranzoomen, ein feineres über den sichtbaren Ausschnitt. */
+    private RasterGrid baseGrid;
+    private RasterGrid detailGrid;
+    private TerrainDetail.Window detailWindow;
     private F3DMeshNode mesh;
+    private double progress = 1;
     private PaletteDTO palette;
     private F3DColorizer colorizer;
 
@@ -56,11 +66,15 @@ public final class TerrainStudioModel {
      *                   ({@link TerrainStudioController#saveToOracle}), da nur lokal
      *                   geladene TIFFs 1:1 als Datei re-hochgeladen werden können.
      */
-    public void setTerrainData(RasterDTO raster, ElevationClipRange clipRange, F3DMeshNode mesh,
+    public void setTerrainData(Raster raster, ElevationClipRange clipRange, RasterGrid baseGrid, F3DMeshNode mesh,
                                 PaletteDTO palette, F3DColorizer colorizer,
                                 String sourceFileName, File sourceFile, String paletteName) {
         this.raster = raster;
         this.clipRange = clipRange;
+        this.baseGrid = baseGrid;
+        this.detailGrid = null;
+        this.detailWindow = null;
+        this.progress = 1;
         this.mesh = mesh;
         this.palette = palette;
         this.colorizer = colorizer;
@@ -70,6 +84,41 @@ public final class TerrainStudioModel {
         this.suggestedExaggeration = Exaggeration.suggest(raster, clipRange);
         pcs.firePropertyChange(PROP_TERRAIN_READY, null, this);
     }
+
+    /** Dasselbe Raster, jetzt vollständig gelesen: genauer Wertebereich, gemitteltes Gitter. */
+    void refineTerrain(ElevationClipRange clipRange, RasterGrid baseGrid, F3DMeshNode mesh, F3DColorizer colorizer) {
+        this.clipRange = clipRange;
+        this.baseGrid = baseGrid;
+        this.detailGrid = null;
+        this.detailWindow = null;
+        this.mesh = mesh;
+        this.colorizer = colorizer;
+        this.suggestedExaggeration = Exaggeration.suggest(raster, clipRange);
+        pcs.firePropertyChange(PROP_TERRAIN_READY, null, this);
+    }
+
+    /** Netz mit dem feineren Gitter des sichtbaren Ausschnitts, oder ohne ({@code null}). */
+    void setDetail(RasterGrid grid, TerrainDetail.Window window, F3DMeshNode mesh) {
+        this.detailGrid = grid;
+        this.detailWindow = window;
+        this.mesh = mesh;
+        pcs.firePropertyChange(PROP_DETAIL, null, this);
+    }
+
+    void setProgress(double value) {
+        double old = progress;
+        progress = value;
+        pcs.firePropertyChange(PROP_PROGRESS, old, value);
+    }
+
+    /** 1, wenn nichts mehr im Hintergrund gelesen wird. */
+    public double getProgress() { return progress; }
+
+    RasterGrid getBaseGrid() { return baseGrid; }
+
+    RasterGrid getDetailGrid() { return detailGrid; }
+
+    TerrainDetail.Window getDetailWindow() { return detailWindow; }
 
     /** Neues Netz zum selben Raster, etwa mit anderer Überhöhung. */
     public void updateMesh(F3DMeshNode mesh) {
@@ -104,7 +153,7 @@ public final class TerrainStudioModel {
         return lastError;
     }
 
-    public RasterDTO getRaster() {
+    public Raster getRaster() {
         return raster;
     }
 

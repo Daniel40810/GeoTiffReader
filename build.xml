@@ -115,6 +115,8 @@
         <!-- jpackage schreibt nicht in einen vorhandenen Ordner; laeuft das Programm noch, scheitert das Loeschen hier mit klarer Meldung -->
         <delete dir="${exe.dir}/${exe.name}"/>
         <mkdir dir="${exe.dir}"/>
+        <!-- Die java-options halten den Speicherbedarf klein: Ohne sie nimmt sich Java auf Rechnern mit viel Speicher
+             gleich ein Vielfaches des Noetigen. Dieselben stehen fuer Run Project in nbproject/project.properties. -->
         <exec executable="${exe.jpackage}" failonerror="true" osfamily="windows">
             <arg value="--type"/>
             <arg value="app-image"/>
@@ -132,6 +134,10 @@
             <arg value="${exe.jar}"/>
             <arg value="--main-class"/>
             <arg value="${main.class}"/>
+            <arg value="--java-options"/>
+            <arg value="-XX:+UseSerialGC"/>
+            <arg value="--java-options"/>
+            <arg value="-Xms128m"/>
             <arg value="--icon"/>
             <arg file="${exe.icon}"/>
             <arg value="--dest"/>
@@ -155,6 +161,10 @@
             <arg value="${exe.jar}"/>
             <arg value="--main-class"/>
             <arg value="${main.class}"/>
+            <arg value="--java-options"/>
+            <arg value="-XX:+UseSerialGC"/>
+            <arg value="--java-options"/>
+            <arg value="-Xms128m"/>
             <arg value="--dest"/>
             <arg file="${exe.dir}"/>
         </exec>

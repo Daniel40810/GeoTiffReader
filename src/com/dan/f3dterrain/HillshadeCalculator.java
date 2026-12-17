@@ -1,75 +1,79 @@
 package com.dan.f3dterrain;
 
-/**
- * Berechnet eine einfache Flat-Shading-Beleuchtung pro Dreieck
- * ("Hillshade") auf Basis eines gerichteten Lichts (Azimuth/Altitude,
- * wie in GIS-Tools üblich).
- * <p>
- * Ergebnis ist ein Schattierungsfaktor je Dreieck in [0, 1] (0 = komplett
- * abgewandt vom Licht, 1 = direkt zum Licht ausgerichtet), inkl. eines
- * Ambient-Anteils, damit abgewandte Flächen nicht komplett schwarz werden.
- * Der {@link F3DRenderer} multipliziert die Palette-Farbe mit diesem Faktor.
- */
-public final class HillshadeCalculator {
+import java.util.stream.IntStream;
 
-    /** Ambient-Anteil, der auch bei voller Abwendung vom Licht erhalten bleibt (0..1). */
+/**
+ * Schummerung: wie hell das Gelände an jeder Ecke des Netzes unter einem
+ * gerichteten Licht erscheint. Ein Grundanteil bleibt immer, damit abgewandte
+ * Hänge nicht schwarz werden.
+ * <p>
+ * Die Neigung an einer Ecke ist das Mittel der angrenzenden Dreiecke, größere
+ * zählen mehr. Sie hängt nicht vom Licht ab und wird nur einmal je Netz
+ * gerechnet.
+ */
+final class HillshadeCalculator {
+
+    /** Helligkeit von Flächen, die das Licht nicht trifft. */
     private static final float AMBIENT = 0.35f;
 
-    private HillshadeCalculator() {
-        // Utility-Klasse
+    private final F3DMeshNode mesh;
+    /** Richtung senkrecht zum Gelände, je Ecke drei Werte der Länge 1. */
+    private final float[] normals;
+
+    HillshadeCalculator(F3DMeshNode mesh) {
+        this.mesh = mesh;
+        normals = new float[3 * mesh.getVertexCount()];
+        int[] v = mesh.triangles();
+        for (int t = 0; t < v.length; t += 3) {
+            int a = v[t];
+            int b = v[t + 1];
+            int c = v[t + 2];
+            float ux = mesh.getX(b) - mesh.getX(a);
+            float uy = mesh.getY(b) - mesh.getY(a);
+            float uz = mesh.getZ(b) - mesh.getZ(a);
+            float vx = mesh.getX(c) - mesh.getX(a);
+            float vy = mesh.getY(c) - mesh.getY(a);
+            float vz = mesh.getZ(c) - mesh.getZ(a);
+            float nx = uy * vz - uz * vy;
+            float ny = uz * vx - ux * vz;
+            float nz = ux * vy - uy * vx;
+            for (int i = t; i < t + 3; i++) {
+                int at = 3 * v[i];
+                normals[at] += nx;
+                normals[at + 1] += ny;
+                normals[at + 2] += nz;
+            }
+        }
+        IntStream.range(0, mesh.getVertexCount()).parallel().forEach(i -> {
+            float x = normals[3 * i];
+            float y = normals[3 * i + 1];
+            float z = normals[3 * i + 2];
+            double length = Math.sqrt((double) x * x + (double) y * y + (double) z * z);
+            if (length > 0) {
+                normals[3 * i] = (float) (x / length);
+                normals[3 * i + 1] = (float) (y / length);
+                normals[3 * i + 2] = (float) (z / length);
+            }
+        });
     }
 
+    F3DMeshNode getMesh() { return mesh; }
+
     /**
-     * Berechnet den Schattierungsfaktor für jedes Dreieck im Mesh.
+     * Helligkeit jeder Ecke, vom Grundanteil bis 1.
      *
-     * @param mesh            Quelle
-     * @param azimuthDegrees  Lichtrichtung, 0 = Norden, 90 = Osten (im Uhrzeigersinn, GIS-Konvention)
-     * @param altitudeDegrees Lichthöhe über dem Horizont, 0 = Horizont, 90 = Zenit
-     * @return Array der Länge {@code mesh.getTriangleCount()} mit Faktoren in [AMBIENT, 1.0]
+     * @param azimuth  Richtung, aus der das Licht kommt, 0 = Norden, 90 = Osten
+     * @param altitude Höhe des Lichts über dem Horizont, 90 = senkrecht von oben
      */
-    public static float[] computeTriangleShading(F3DMeshNode mesh, float azimuthDegrees, float altitudeDegrees) {
-        double azimuthRad = Math.toRadians(azimuthDegrees);
-        double altitudeRad = Math.toRadians(altitudeDegrees);
-
-        float lightX = (float) (Math.cos(altitudeRad) * Math.sin(azimuthRad));
-        float lightY = (float) (Math.cos(altitudeRad) * Math.cos(azimuthRad));
-        float lightZ = (float) Math.sin(altitudeRad);
-
-        int triangleCount = mesh.getTriangleCount();
-        float[] shading = new float[triangleCount];
-        int[] idx = new int[3];
-
-        for (int t = 0; t < triangleCount; t++) {
-            mesh.getTriangleVertices(t, idx);
-
-            float ax = mesh.getX(idx[0]), ay = mesh.getY(idx[0]), az = mesh.getZ(idx[0]);
-            float bx = mesh.getX(idx[1]), by = mesh.getY(idx[1]), bz = mesh.getZ(idx[1]);
-            float cx = mesh.getX(idx[2]), cy = mesh.getY(idx[2]), cz = mesh.getZ(idx[2]);
-
-            // Zwei Kantenvektoren
-            float e1x = bx - ax, e1y = by - ay, e1z = bz - az;
-            float e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
-
-            // Normale via Kreuzprodukt
-            float nx = e1y * e2z - e1z * e2y;
-            float ny = e1z * e2x - e1x * e2z;
-            float nz = e1x * e2y - e1y * e2x;
-
-            float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
-            if (!(len > 1e-12f)) {
-                shading[t] = AMBIENT;
-                continue;
-            }
-            nx /= len;
-            ny /= len;
-            nz /= len;
-
-            float dot = nx * lightX + ny * lightY + nz * lightZ;
-            float diffuse = Math.max(0f, dot);
-
-            shading[t] = AMBIENT + (1f - AMBIENT) * diffuse;
-        }
-
-        return shading;
+    float[] brightness(float azimuth, float altitude) {
+        double a = Math.toRadians(azimuth);
+        double h = Math.toRadians(altitude);
+        float x = (float) (Math.cos(h) * Math.sin(a));
+        float y = (float) (Math.cos(h) * Math.cos(a));
+        float z = (float) Math.sin(h);
+        float[] out = new float[mesh.getVertexCount()];
+        IntStream.range(0, out.length).parallel().forEach(i ->
+                out[i] = AMBIENT + (1 - AMBIENT) * Math.max(0, normals[3 * i] * x + normals[3 * i + 1] * y + normals[3 * i + 2] * z));
+        return out;
     }
 }

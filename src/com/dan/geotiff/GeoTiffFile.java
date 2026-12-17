@@ -306,6 +306,73 @@ public final class GeoTiffFile implements Closeable {
         });
     }
 
+    /** Nimmt Zellen entgegen, zeilenweise und aus mehreren Threads, jede Zelle genau einmal. */
+    @FunctionalInterface
+    public interface CellRow {
+        /**
+         * @param x      Spalte und Zeile der ersten Zelle, gezählt im gelesenen Ausschnitt
+         * @param values die Werte, {@code NaN} = keine Daten; das Feld gehört dem Leser und gilt nur während des Aufrufs
+         */
+        void accept(int x, int y, double[] values, int count);
+    }
+
+    /**
+     * Reicht einen Ausschnitt zeilenweise durch, ohne ihn im Speicher zu sammeln; verteilt auf alle Kerne.
+     *
+     * @param level Stufe: 0 = volle Auflösung, darüber die Übersichten
+     */
+    public void scan(int level, int band, int x, int y, int w, int h, CellRow sink) throws IOException {
+        cells(level, band, x, y, w, h, sink::accept);
+    }
+
+    /**
+     * Liest die Kreuzungen der angegebenen Spalten und Zeilen (beide aufsteigend). Entpackt werden nur die Datenblöcke,
+     * in denen eine dieser Zellen liegt.
+     *
+     * @param out nimmt {@code cols.length × rows.length} Werte zeilenweise auf; {@code NaN} = keine Daten
+     */
+    public void sample(int level, int band, int[] cols, int[] rows, float[] out) throws IOException {
+        require(out.length, cols.length, rows.length);
+        TiffImage im = levels.get(level);
+        if (!isBuiltIn()) {
+            converted().sample(0, band, cols, rows, out);
+            return;
+        }
+        Double nd = applicable(noData, im.type);
+        boolean single = im.type.kind() == CellType.Kind.FLOAT && im.type.bits() <= 32;
+        int n = cols.length;
+        try {
+            im.sample(band, cols, rows, nd != null ? nd : 0, (first, r, v, count) -> {
+                blank(v, count, nd, single);
+                for (int i = 0; i < count; i++) {
+                    out[r * n + first + i] = (float) v[i];
+                }
+            });
+            TiffImage mask = maskFor(im);
+            if (mask != null) {
+                mask.sample(Math.min(band, mask.bands - 1), cols, rows, 0, (first, r, v, count) -> {
+                    for (int i = 0; i < count; i++) {
+                        if (v[i] == 0) {
+                            out[r * n + first + i] = Float.NaN;
+                        }
+                    }
+                });
+            }
+        } catch (IndexOutOfBoundsException ex) {
+            throw new GeoTiffException("Ein Datenblock ist beschädigt", ex);
+        }
+    }
+
+    /** Zellen, die für eine solche Stichprobe zu entpacken wären; Maß für ihre Dauer. */
+    public long sampleCost(int level, int[] cols, int[] rows) {
+        return levels.get(level).sampleCost(cols, rows);
+    }
+
+    /** Breite und Höhe der Datenblöcke einer Stufe. */
+    public int[] getBlockSize(int level) {
+        return new int[] {levels.get(level).blockWidth, levels.get(level).blockHeight};
+    }
+
     private static void require(int length, int w, int h) {
         if (length < (long) w * h) {
             throw new IllegalArgumentException("Zielfeld zu klein: " + length + " statt " + (long) w * h);
@@ -341,15 +408,7 @@ public final class GeoTiffFile implements Closeable {
         double fill = nd != null ? nd : 0;
         try {
             im.read(band, x, y, w, h, fill, (cx, cy, v, n) -> {
-                if (nd != null && !nd.isNaN()) {
-                    double d = nd;
-                    float f = (float) d;
-                    for (int i = 0; i < n; i++) {
-                        if (v[i] == d || single && near((float) v[i], f)) {
-                            v[i] = Double.NaN;
-                        }
-                    }
-                }
+                blank(v, n, nd, single);
                 if (hidden != null) {
                     int o = cy * w + cx;
                     for (int i = 0; i < n; i++) {
@@ -365,21 +424,42 @@ public final class GeoTiffFile implements Closeable {
         }
     }
 
-    /** Zellen, die eine Maske ausblendet, oder {@code null} ohne passende Maske. */
-    private boolean[] hidden(TiffImage im, int band, int x, int y, int w, int h) throws IOException {
+    /** Ersetzt den NoData-Wert durch {@code NaN}. */
+    private static void blank(double[] v, int n, Double nd, boolean single) {
+        if (nd != null && !nd.isNaN()) {
+            double d = nd;
+            float f = (float) d;
+            for (int i = 0; i < n; i++) {
+                if (v[i] == d || single && near((float) v[i], f)) {
+                    v[i] = Double.NaN;
+                }
+            }
+        }
+    }
+
+    private TiffImage maskFor(TiffImage im) {
         for (TiffImage m : masks) {
             if (m.width == im.width && m.height == im.height) {
-                boolean[] out = new boolean[Math.multiplyExact(w, h)];
-                m.read(Math.min(band, m.bands - 1), x, y, w, h, 0, (cx, cy, v, n) -> {
-                    int o = cy * w + cx;
-                    for (int i = 0; i < n; i++) {
-                        out[o + i] = v[i] == 0;
-                    }
-                });
-                return out;
+                return m;
             }
         }
         return null;
+    }
+
+    /** Zellen, die eine Maske ausblendet, oder {@code null} ohne passende Maske. */
+    private boolean[] hidden(TiffImage im, int band, int x, int y, int w, int h) throws IOException {
+        TiffImage m = maskFor(im);
+        if (m == null) {
+            return null;
+        }
+        boolean[] out = new boolean[Math.multiplyExact(w, h)];
+        m.read(Math.min(band, m.bands - 1), x, y, w, h, 0, (cx, cy, v, n) -> {
+            int o = cy * w + cx;
+            for (int i = 0; i < n; i++) {
+                out[o + i] = v[i] == 0;
+            }
+        });
+        return out;
     }
 
     /** Ein NoData-Wert, den der Zahlentyp gar nicht darstellen kann, gilt nicht (etwa -9999 bei Byte). */

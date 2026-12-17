@@ -1,54 +1,37 @@
 package com.dan.raster;
 
 /**
- * Angaben zu einem geladenen Band: Herkunft, Lage, Wertebereich und Umgang
- * mit fehlenden Werten. Unveränderlich.
+ * Angaben zu einem geladenen Band: Herkunft, Lage, Name und Einheit.
+ * Unveränderlich.
  */
 public final class RasterMetadataDTO {
 
     private final String sourceName;
     private final int epsg;
     private final RasterLocation location;
-    private final float minValue;
-    private final float maxValue;
     private final int band;
     private final String[] bandNames;
     private final String unit;
-    private final Double guessedNoData;
-    private final int fullWidth;
-    private final int fullHeight;
 
     /**
-     * @param epsg          EPSG-Nummer oder 0
-     * @param location      Lage, Größe und Bodenmaß des geladenen Rasters
-     * @param band          geladenes Band, ab 0
-     * @param bandNames     Anzeigenamen aller Bänder der Quelle
-     * @param unit          Einheit der Werte oder leer
-     * @param guessedNoData Wert, der ohne Angabe in der Datei als „keine Daten“ erkannt wurde, oder {@code null}
-     * @param fullWidth     Spalten der Datei; größer als beim geladenen Raster, wenn nur eine Übersicht geladen wurde
+     * @param epsg      EPSG-Nummer oder 0
+     * @param location  Lage, Größe und Bodenmaß des Rasters
+     * @param band      geladenes Band, ab 0
+     * @param bandNames Anzeigenamen aller Bänder der Quelle
+     * @param unit      Einheit der Werte oder leer
      */
-    public RasterMetadataDTO(String sourceName, int epsg, RasterLocation location, float minValue, float maxValue, int band,
-                             String[] bandNames, String unit, Double guessedNoData,
-                             int fullWidth, int fullHeight) {
+    public RasterMetadataDTO(String sourceName, int epsg, RasterLocation location, int band, String[] bandNames, String unit) {
         this.sourceName = sourceName;
         this.epsg = epsg;
         this.location = location;
-        this.minValue = minValue;
-        this.maxValue = maxValue;
         this.band = band;
         this.bandNames = bandNames.clone();
         this.unit = unit;
-        this.guessedNoData = guessedNoData;
-        this.fullWidth = fullWidth;
-        this.fullHeight = fullHeight;
     }
 
     public String getSourceName() { return sourceName; }
     public int getEpsg() { return epsg; }
     public RasterLocation getLocation() { return location; }
-    /** Kleinster gültiger Wert; 0, wenn das Band keine Daten enthält. */
-    public float getMinValue() { return minValue; }
-    public float getMaxValue() { return maxValue; }
     public int getWidth() { return location.getWidth(); }
     public int getHeight() { return location.getHeight(); }
     public int getBand() { return band; }
@@ -71,15 +54,9 @@ public final class RasterMetadataDTO {
         };
     }
 
-    public Double getGuessedNoData() { return guessedNoData; }
-    public int getFullWidth() { return fullWidth; }
-    public int getFullHeight() { return fullHeight; }
-    /** {@code true}: Die volle Auflösung passte nicht in den Speicher, geladen ist eine Übersicht. */
-    public boolean isReduced() { return getWidth() < fullWidth || getHeight() < fullHeight; }
-
     @Override
     public String toString() {
         return sourceName + ", " + bandNames[band] + ", " + getWidth() + " x " + getHeight()
-                + (epsg > 0 ? ", EPSG:" + epsg : "") + ", Werte " + minValue + " .. " + maxValue;
+                + (epsg > 0 ? ", EPSG:" + epsg : "");
     }
 }

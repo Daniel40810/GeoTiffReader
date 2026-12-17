@@ -2,10 +2,11 @@ package com.dan.f3dterrain;
 
 import com.dan.fcombobox.FComboBox;
 import com.dan.fdal.color.ColorAdminDAO;
-import com.dan.fdal.color.ConnectionProvider;
 import com.dan.fdal.color.PaletteDTO;
 import com.dan.raster.OracleRasterTerrainDAO;
-import com.dan.raster.RasterDTO;
+import com.dan.raster.Raster;
+import com.dan.raster.RasterGrid;
+import com.dan.raster.RasterLocation;
 import com.dan.raster.RasterTerrainException;
 import com.dan.raster.TerrainDevConfig;
 import com.dan.ffilechooser.FFileFilter;
@@ -15,25 +16,25 @@ import com.dan.geotiff.GeoTiffException;
 import javax.imageio.ImageIO;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
 import java.awt.Window;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
-import java.sql.Connection;
-import java.sql.DriverManager;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
- * Orchestriert alle Aktionen der {@link SpatialTerrainStudio}-App:
- * Datei öffnen, Palette wechseln, Exaggeration ändern, PNG-Export.
+ * Führt aus, was in {@link SpatialTerrainStudio} ausgelöst wird: Dateien
+ * öffnen, Palette und Überhöhung ändern, Bild sichern, Oracle.
  * <p>
- * Faustregel für die Nebenläufigkeit: Alles, was Datei-I/O oder einen
- * DB-Roundtrip braucht (Datei öffnen, Palette wechseln), läuft über einen
- * {@link SwingWorker} abseits des EDT. Reine In-Memory-Neuberechnung
- * (Mesh-Rebuild bei Exaggeration-Änderung, mit bereits geladenem Raster)
- * ist schnell genug für synchrone Ausführung auf dem EDT.
+ * Datei- und Datenbankzugriffe laufen abseits des Oberflächen-Threads. Eine
+ * große Datei erscheint sofort als Vorschau und wird danach im Hintergrund
+ * ganz gelesen; ruht die Ansicht, kommt der sichtbare Ausschnitt feiner nach.
  */
 public final class TerrainStudioController {
 
@@ -42,7 +43,20 @@ public final class TerrainStudioController {
 
     private final TerrainStudioModel model;
     private final F3DTerrainCanvas canvas;
-    private RasterDTO shown;
+    private Raster shown;
+    /** Zählt die Ladevorgänge; nur der letzte darf sein Ergebnis zeigen. */
+    private int request;
+    private volatile int detailRequest;
+    private Raster unreadable;
+
+    /** Ecken des feineren Gitters; auf schnellen Rechnern bis zum Dreifachen. */
+    private static final int DETAIL_BUDGET = 200_000;
+
+    private final ExecutorService background = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "Terrain-Feinheiten");
+        t.setDaemon(true);
+        return t;
+    });
 
     public TerrainStudioController(TerrainStudioModel model, F3DTerrainCanvas canvas) {
         this.model = model;
@@ -54,10 +68,15 @@ public final class TerrainStudioController {
                 canvas.setColorizer(model.getColorizer());
                 if (model.getRaster() != shown) {
                     shown = model.getRaster();
+                    RasterLocation place = shown.getMetadata().getLocation();
+                    canvas.setCellSize(Math.min(place.getCellWidth(), place.getCellHeight()) * model.getMesh().getUnitsPerMetre());
                     canvas.fitView(); // neues Raster: ganz ins Bild, später bleibt die Ansicht
                 }
+            } else if (TerrainStudioModel.PROP_DETAIL.equals(evt.getPropertyName())) {
+                canvas.setMesh(model.getMesh());
             }
         });
+        canvas.setViewListener(this::refine);
     }
 
     /** Öffnet das mitgelieferte Raster ({@link com.dan.raster.BundledRaster}) - Startzustand der App. */
@@ -82,20 +101,159 @@ public final class TerrainStudioController {
     }
 
     private void openFile(File tiffFile, int band, String paletteName) {
+        int number = ++request;
         model.setLoading(true);
-        new RasterLoaderWorker(tiffFile, band, paletteName) {
+        new RasterLoaderWorker(tiffFile, band, paletteName, model.getPalette()) {
             @Override
             protected void done() {
-                model.setLoading(false);
                 try {
-                    RasterLoaderWorker.Result r = get();
-                    model.setTerrainData(r.raster, r.clipRange, r.mesh, r.palette, r.colorizer,
-                            r.sourceFileName, r.sourceFile, r.paletteName);
+                    show(get(), number);
                 } catch (Exception ex) {
-                    model.setError("Laden fehlgeschlagen: " + rootMessage(ex));
+                    failed("Laden fehlgeschlagen: ", ex, number);
                 }
             }
         }.execute();
+    }
+
+    // ------------------------------------------------------------------ Anzeigen, durchlesen, verfeinern
+
+    private void failed(String what, Exception ex, int number) {
+        if (number == request) {
+            model.setLoading(false);
+            model.setError(what + rootMessage(ex));
+        }
+    }
+
+    /** Übernimmt ein frisch geöffnetes Raster und liest es im Hintergrund zu Ende. */
+    private void show(RasterLoaderWorker.Result r, int number) {
+        if (number != request) {
+            close(r.raster()); // inzwischen wurde schon die nächste Datei gewählt
+            return;
+        }
+        model.setLoading(false);
+        Raster before = model.getRaster();
+        model.setTerrainData(r.raster(), r.clipRange(), r.grid(), r.mesh(), r.palette(), r.colorizer(), r.sourceName(), r.sourceFile(),
+                r.palette().getPaletteName());
+        if (before != null) {
+            close(before);
+        }
+        if (r.latePalette() != null) {
+            r.latePalette().thenAccept(p -> SwingUtilities.invokeLater(() -> {
+                if (model.getRaster() == r.raster() && model.getPalette() == r.palette()) {
+                    model.updatePalette(p, new F3DColorizer(p, model.getClipRange()), p.getPaletteName());
+                }
+            }));
+        }
+        if (!r.raster().isComplete()) {
+            complete(r.raster());
+        }
+    }
+
+    private void close(Raster raster) {
+        background.execute(() -> {
+            try {
+                raster.close();
+            } catch (IOException ex) {
+                // beim Schließen nach dem Lesen ist nichts mehr zu retten
+            }
+        });
+    }
+
+    /** Liest ein großes Raster ganz durch und ersetzt danach die Stichprobe. */
+    private void complete(Raster raster) {
+        model.setProgress(0);
+        new SwingWorker<RasterGrid, Double>() {
+            @Override
+            protected RasterGrid doInBackground() throws Exception {
+                raster.complete(this::publish);
+                return raster.isClosed() ? null : raster.overview(TerrainMeshBuilder.DEFAULT_VERTEX_BUDGET);
+            }
+
+            @Override
+            protected void process(List<Double> parts) {
+                if (model.getRaster() == raster) {
+                    model.setProgress(parts.get(parts.size() - 1));
+                }
+            }
+
+            @Override
+            protected void done() {
+                if (model.getRaster() != raster) {
+                    return;
+                }
+                model.setProgress(1);
+                try {
+                    RasterGrid grid = get();
+                    if (grid != null) {
+                        settle(raster, grid);
+                    }
+                } catch (Exception ex) {
+                    model.setError("Die Datei ließ sich nicht ganz lesen: " + rootMessage(ex));
+                }
+            }
+        }.execute();
+    }
+
+    private void settle(Raster raster, RasterGrid grid) {
+        ElevationClipRange clip = ElevationClipRange.forDisplay(raster);
+        float now = model.getExaggeration();
+        float better = Exaggeration.suggest(raster, clip);
+        // Die Stichprobe trifft den Faktor fast immer; nur wenn sie weit danebenlag, ändert sich das Bild noch einmal
+        boolean keep = now != model.getSuggestedExaggeration() || Math.abs(Math.log(better / now)) < 0.65;
+        F3DMeshNode mesh = TerrainMeshBuilder.build(raster, clip, keep ? now : better, grid, null);
+        model.refineTerrain(clip, grid, mesh, new F3DColorizer(model.getPalette(), clip));
+        refine();
+    }
+
+    /** Holt den sichtbaren Ausschnitt feiner, wenn es dort mehr zu sehen gibt. Läuft, sobald die Ansicht ruht. */
+    private void refine() {
+        if (!model.hasTerrain() || canvas.getWidth() <= 0) {
+            return;
+        }
+        Raster raster = model.getRaster();
+        RasterGrid base = model.getBaseGrid();
+        if (base.isFullResolution()) {
+            return;
+        }
+        long millis = canvas.getFullRenderMillis();
+        int budget = DETAIL_BUDGET * (millis < 15 ? 3 : millis < 30 ? 2 : 1);
+        TerrainDetail.Window seen = TerrainDetail.visible(canvas.getVisiblePoints(), model.getMesh(), raster);
+        if (seen == null || TerrainDetail.suffices(model.getDetailGrid(), model.getDetailWindow(), seen, raster, budget)) {
+            return;
+        }
+        TerrainDetail.Window wanted = TerrainDetail.withMargin(seen, raster, budget);
+        int number = ++detailRequest;
+        ElevationClipRange clip = model.getClipRange();
+        float factor = model.getExaggeration();
+        background.execute(() -> {
+            if (number != detailRequest || raster.isClosed()) {
+                return; // überholt
+            }
+            RasterGrid detail;
+            try {
+                detail = TerrainDetail.load(raster, base, wanted, budget);
+            } catch (IOException | RuntimeException ex) {
+                SwingUtilities.invokeLater(() -> {
+                    if (model.getRaster() == raster && unreadable != raster) {
+                        unreadable = raster; // einmal melden genügt, versucht wird es bei jeder Bewegung wieder
+                        model.setError("Der Ausschnitt ließ sich nicht lesen: " + rootMessage(ex));
+                    }
+                });
+                return;
+            }
+            F3DMeshNode mesh = TerrainMeshBuilder.build(raster, clip, factor, base, detail);
+            SwingUtilities.invokeLater(() -> {
+                if (number != detailRequest || model.getRaster() != raster || model.getBaseGrid() != base) {
+                    return;
+                }
+                if (detail == null && model.getDetailGrid() == null) {
+                    return;
+                }
+                boolean current = model.getClipRange() == clip && model.getExaggeration() == factor;
+                model.setDetail(detail, wanted, current ? mesh
+                        : TerrainMeshBuilder.build(raster, model.getClipRange(), model.getExaggeration(), base, detail));
+            });
+        });
     }
 
     /**
@@ -108,51 +266,29 @@ public final class TerrainStudioController {
      * @param paletteName Palette aus COLOR_ADMIN
      */
     public void openFromOracle(String rasterId, String paletteName) {
+        int number = ++request;
         model.setLoading(true);
         new SwingWorker<RasterLoaderWorker.Result, Void>() {
             @Override
             protected RasterLoaderWorker.Result doInBackground() throws Exception {
-                OracleRasterTerrainDAO.ConnectionProviderForRaster rasterProvider =
-                        TerrainDevConfig::openConnection;
-                OracleRasterTerrainDAO rasterDao = new OracleRasterTerrainDAO(rasterProvider);
-
-                RasterDTO raster;
+                Raster raster = new OracleRasterTerrainDAO(TerrainDevConfig::openConnection).loadFromOracle(rasterId);
+                PaletteDTO palette;
                 try {
-                    raster = rasterDao.loadFromOracle(rasterId);
-                } catch (RasterTerrainException e) {
-                    throw new IOException(e.getMessage(), e); // SwingWorker.get() wraps in ExecutionException ohnehin
+                    palette = TerrainPalettes.load(new ColorAdminDAO(TerrainDevConfig::openConnection), paletteName);
+                } catch (RuntimeException ex) {
+                    raster.close();
+                    throw ex;
                 }
-
-                ElevationClipRange clipRange = ElevationClipRange.forDisplay(raster);
-
-                ConnectionProvider colorProvider = new ConnectionProvider() {
-                    @Override
-                    public Connection getConnection() throws java.sql.SQLException {
-                        return TerrainDevConfig.openConnection();
-                    }
-                };
-                ColorAdminDAO colorDao = new ColorAdminDAO(colorProvider);
-                PaletteDTO palette = TerrainPalettes.load(colorDao, paletteName);
-
-                F3DMeshNode mesh = TerrainMeshBuilder.build(raster, clipRange);
-                F3DColorizer colorizer = new F3DColorizer(palette, clipRange);
-
-                // sourceFile = null: aus Oracle geladen, keine lokale Datei -
-                // "In Oracle speichern" bleibt für dieses Raster deaktiviert
-                // (Re-Export->Re-Import wäre unnötig und verlustbehaftet).
-                return new RasterLoaderWorker.Result(raster, clipRange, mesh, palette, colorizer,
-                        "Oracle: RID=" + rasterId, null, paletteName);
+                // Ohne Ursprungsdatei bleiben „Dateiauskunft“ und „In Oracle speichern“ für dieses Raster gesperrt
+                return RasterLoaderWorker.Result.of(raster, CompletableFuture.completedFuture(palette), "Oracle: RID=" + rasterId, null);
             }
 
             @Override
             protected void done() {
-                model.setLoading(false);
                 try {
-                    RasterLoaderWorker.Result r = get();
-                    model.setTerrainData(r.raster, r.clipRange, r.mesh, r.palette, r.colorizer,
-                            r.sourceFileName, r.sourceFile, r.paletteName);
+                    show(get(), number);
                 } catch (Exception ex) {
-                    model.setError("Oracle-Laden fehlgeschlagen: " + rootMessage(ex));
+                    failed("Oracle-Laden fehlgeschlagen: ", ex, number);
                 }
             }
         }.execute();
@@ -283,20 +419,11 @@ public final class TerrainStudioController {
         if (!model.hasTerrain()) {
             return; // noch keine Datei geladen - nichts zu tun
         }
-        ElevationClipRange clipRange = model.getClipRange();
-
         model.setLoading(true);
         new SwingWorker<PaletteDTO, Void>() {
             @Override
             protected PaletteDTO doInBackground() throws Exception {
-                ConnectionProvider provider = new ConnectionProvider() {
-                    @Override
-                    public Connection getConnection() throws java.sql.SQLException {
-                        return TerrainDevConfig.openConnection();
-                    }
-                };
-                ColorAdminDAO colorDao = new ColorAdminDAO(provider);
-                return TerrainPalettes.load(colorDao, newPaletteName);
+                return TerrainPalettes.load(new ColorAdminDAO(TerrainDevConfig::openConnection), newPaletteName);
             }
 
             @Override
@@ -304,8 +431,8 @@ public final class TerrainStudioController {
                 model.setLoading(false);
                 try {
                     PaletteDTO palette = get();
-                    F3DColorizer colorizer = new F3DColorizer(palette, clipRange);
-                    model.updatePalette(palette, colorizer, newPaletteName);
+                    // Die Grenzen können sich inzwischen geändert haben, wenn eine große Datei fertig gelesen ist
+                    model.updatePalette(palette, new F3DColorizer(palette, model.getClipRange()), newPaletteName);
                 } catch (Exception ex) {
                     model.setError("Palette '" + newPaletteName + "' konnte nicht geladen werden: " + rootMessage(ex));
                 }
@@ -316,7 +443,8 @@ public final class TerrainStudioController {
     /** Überhöht das Gelände neu; rechnet nur im Speicher und ist schnell genug für jede Bewegung des Reglers. */
     public void changeExaggeration(float exaggeration) {
         if (model.hasTerrain() && exaggeration != model.getExaggeration()) {
-            model.updateMesh(TerrainMeshBuilder.build(model.getRaster(), model.getClipRange(), exaggeration));
+            model.updateMesh(TerrainMeshBuilder.build(model.getRaster(), model.getClipRange(), exaggeration, model.getBaseGrid(),
+                    model.getDetailGrid()));
         }
     }
 

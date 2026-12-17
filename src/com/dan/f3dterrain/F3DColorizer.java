@@ -6,21 +6,9 @@ import com.dan.fdal.color.PaletteDTO;
 import java.awt.Color;
 
 /**
- * Bindet Höhenwerte an Farben aus einer {@link PaletteDTO} (Elevation,
- * Water_Depth, Viridis, ... aus COLOR_ADMIN).
- * <p>
- * <b>Percentile-Clipping:</b> Standardmäßig wird NICHT das harte Min/Max
- * des Rasters für die Farbnormalisierung genutzt, sondern eine
- * {@link ElevationClipRange} (siehe dort für die Begründung anhand von
- * SH_Topo_Slope.tif aus Phase 1). Das verhindert, dass wenige
- * Ausreißer-Pixel die gesamte Farbskala auf eine einzige Farbe stauchen.
- * <p>
- * Nutzung:
- * <pre>{@code
- * ElevationClipRange clip = ElevationClipRange.computePercentile(raster, 2.0, 98.0);
- * F3DColorizer colorizer = new F3DColorizer(palette, clip);
- * Color c = colorizer.getColor(elevation);
- * }</pre>
+ * Ordnet jedem Wert eine Farbe der Palette zu. Anfang und Ende der Palette
+ * liegen an den Grenzen der {@link ElevationClipRange}; was darüber oder
+ * darunter liegt, bekommt die letzte oder erste Farbe.
  */
 public final class F3DColorizer {
 
@@ -32,9 +20,7 @@ public final class F3DColorizer {
             throw new IllegalArgumentException("palette darf nicht null sein");
         }
         if (clipRange == null) {
-            throw new IllegalArgumentException(
-                    "clipRange darf nicht null sein - nutze ElevationClipRange.exact(raster) " +
-                    "falls explizit kein Clipping gewünscht ist");
+            throw new IllegalArgumentException("clipRange darf nicht null sein");
         }
         this.palette = palette;
         this.clipRange = clipRange;

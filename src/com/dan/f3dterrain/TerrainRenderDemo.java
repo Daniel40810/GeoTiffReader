@@ -5,7 +5,7 @@ import com.dan.fdal.color.ConnectionProvider;
 import com.dan.fdal.color.PaletteDTO;
 import com.dan.raster.BundledRaster;
 import com.dan.raster.FileRasterTerrainDAO;
-import com.dan.raster.RasterDTO;
+import com.dan.raster.Raster;
 import com.dan.raster.RasterTerrainDAO;
 import com.dan.raster.TerrainDevConfig;
 
@@ -13,13 +13,12 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.sql.Connection;
-import java.sql.DriverManager;
 
 /**
  * Phase-2-Smoke-Test (kein Swing, keine Canvas) - lädt ein Höhenraster,
  * baut daraus ein Mesh, färbt es über eine Oracle-COLOR_ADMIN-Palette ein
  * und rendert das Ergebnis als PNG. Deckt den kompletten Pfad
- * RasterDTO -> ElevationClipRange -> F3DMeshNode -> F3DRenderer -> PNG ab,
+ * Raster -> ElevationClipRange -> F3DMeshNode -> F3DRenderer -> PNG ab,
  * bevor in Phase 3 die interaktive Canvas dazukommt.
  * <p>
  * <b>Einfach so starten, ohne Argumente</b> - nutzt das mitgelieferte Raster
@@ -42,10 +41,11 @@ public final class TerrainRenderDemo {
 
         // 1) Raster laden
         RasterTerrainDAO rasterDao = new FileRasterTerrainDAO();
-        RasterDTO raster = rasterDao.loadFromFile(tiffFile);
+        Raster raster = rasterDao.loadFromFile(tiffFile);
         System.out.println("Raster geladen: " + raster);
 
         // 2) Grenzen der Darstellung, ohne einzelne Ausreißer
+        raster.complete(null);
         ElevationClipRange clipRange = ElevationClipRange.forDisplay(raster);
         System.out.println("Clip-Range: " + clipRange);
 
@@ -64,6 +64,7 @@ public final class TerrainRenderDemo {
 
         // 4) Netz bauen, in echten Proportionen und passend überhöht
         F3DMeshNode mesh = TerrainMeshBuilder.build(raster, clipRange);
+        raster.close();
         System.out.println("Mesh gebaut: " + mesh);
 
         // 5) Kamera + Rendering

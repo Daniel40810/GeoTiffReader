@@ -7,10 +7,9 @@ import com.dan.crs.GroundScale;
 import com.dan.geotiff.GeoReference;
 
 /**
- * Lage des geladenen Rasters: wo jede Zelle auf der Erde liegt und wie groß
- * sie am Boden ist. Gezählt wird in Zellen des geladenen Rasters (nach dem
- * Drehen auf „Norden oben“ und bei einer Übersicht in deren gröberen Zellen).
- * Unveränderlich.
+ * Lage eines Rasters: wo jede Zelle auf der Erde liegt und wie groß sie am
+ * Boden ist. Gezählt wird in Zellen voller Auflösung nach dem Drehen auf
+ * „Norden oben“. Unveränderlich.
  */
 public final class RasterLocation {
 
@@ -43,24 +42,20 @@ public final class RasterLocation {
     }
 
     /**
-     * @param fullWidth Spalten der Datei in voller Auflösung, auf die sich {@code geo} bezieht
-     * @param width     Spalten des geladenen Rasters
-     * @param flipX     die Spalten wurden beim Laden umgedreht
+     * @param width Spalten des Rasters
+     * @param flipX die Spalten werden von rechts nach links gezeigt
      */
-    static RasterLocation of(GeoReference geo, int fullWidth, int fullHeight, int width, int height, boolean flipX, boolean flipY) {
+    static RasterLocation of(GeoReference geo, int width, int height, boolean flipX, boolean flipY) {
         double[] t = geo.getTransform();
         if (t == null) {
             return new RasterLocation(width, height, new double[] {0, 1, 0, height, 0, -1}, null, Basis.NONE, new double[] {1, 0, 0, -1});
         }
         if (flipX) {
-            t = new double[] {t[0] + fullWidth * t[1], -t[1], t[2], t[3] + fullWidth * t[4], -t[4], t[5]};
+            t = new double[] {t[0] + width * t[1], -t[1], t[2], t[3] + width * t[4], -t[4], t[5]};
         }
         if (flipY) {
-            t = new double[] {t[0] + fullHeight * t[2], t[1], -t[2], t[3] + fullHeight * t[5], t[4], -t[5]};
+            t = new double[] {t[0] + height * t[2], t[1], -t[2], t[3] + height * t[5], t[4], -t[5]};
         }
-        double sx = (double) fullWidth / width;
-        double sy = (double) fullHeight / height;
-        t = new double[] {t[0], t[1] * sx, t[2] * sy, t[3], t[4] * sx, t[5] * sy};
 
         Crs crs = geo.getCrs();
         Basis basis = Basis.KNOWN;

@@ -4,7 +4,7 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 
-import com.dan.raster.RasterDTO;
+import com.dan.raster.Raster;
 import com.dan.raster.RasterLocation;
 import com.dan.raster.RasterMetadataDTO;
 
@@ -24,7 +24,7 @@ public final class Exaggeration {
     private Exaggeration() { }
 
     /** Unterschied zwischen unterer und oberer Grenze der Darstellung, geteilt durch die längere Seite des Rasters. */
-    static double relief(RasterDTO raster, ElevationClipRange clip) {
+    static double relief(Raster raster, ElevationClipRange clip) {
         RasterMetadataDTO meta = raster.getMetadata();
         RasterLocation place = meta.getLocation();
         return (double) (clip.getClipMax() - clip.getClipMin()) * TerrainMeshBuilder.metresPerValue(meta)
@@ -35,19 +35,19 @@ public final class Exaggeration {
      * {@code false}: Die Werte sind vermutlich keine Höhen – sie haben eine andere Einheit, oder ihr Unterschied wäre
      * größer als das ganze Raster lang ist.
      */
-    public static boolean looksLikeElevation(RasterDTO raster, ElevationClipRange clip) {
+    public static boolean looksLikeElevation(Raster raster, ElevationClipRange clip) {
         return !Double.isNaN(raster.getMetadata().getMetresPerValue()) && relief(raster, clip) < 1.5;
     }
 
     /** {@code true}: Breite, Tiefe und Höhe sind in Metern bekannt, ein Faktor 1 ist wirklich maßstäblich. */
-    public static boolean hasScale(RasterDTO raster, ElevationClipRange clip) {
+    public static boolean hasScale(Raster raster, ElevationClipRange clip) {
         return raster.getMetadata().getLocation().isMetric() && looksLikeElevation(raster, clip);
     }
 
     /** Ein glatter Faktor, mit dem das Relief gut zu erkennen ist; Höhen werden nie unter 1 gestaucht. */
-    public static float suggest(RasterDTO raster, ElevationClipRange clip) {
+    public static float suggest(Raster raster, ElevationClipRange clip) {
         double r = relief(raster, clip);
-        if (!(r > 0) || Double.isInfinite(r) || raster.getMetadata().getMinValue() == raster.getMetadata().getMaxValue()) {
+        if (!(r > 0) || Double.isInfinite(r) || clip.getRawMax() <= clip.getRawMin()) {
             return 1;
         }
         double f = Math.min(1e6, TARGET_RELIEF / r);

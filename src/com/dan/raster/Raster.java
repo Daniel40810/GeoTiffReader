@@ -1,0 +1,629 @@
+package com.dan.raster;
+
+import java.io.Closeable;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.ForkJoinWorkerThread;
+import java.util.function.DoubleConsumer;
+
+import com.dan.geotiff.GeoTiffException;
+import com.dan.geotiff.GeoTiffFile;
+
+/**
+ * Ein Band einer Rasterdatei, beliebig groß. Gelesen wird nur, was gerade
+ * gebraucht wird: die Übersicht aus einer verkleinerten Fassung, ein
+ * Ausschnitt in voller Auflösung direkt aus der Datei. Im Speicher bleiben
+ * höchstens {@link #LEVEL_CELLS} Zellen.
+ * <p>
+ * Ein kleines Raster ist nach dem Laden vollständig. Bei einem großen liegt
+ * zuerst nur eine Stichprobe vor; {@link #complete} liest es einmal ganz durch,
+ * danach stimmen Wertebereich und Übersichten genau.
+ * <p>
+ * Zeile 0 ist der Nordrand, Spalte 0 der Westrand; Zellen ohne Daten sind
+ * {@code NaN}.
+ */
+public final class Raster implements Closeable {
+
+    /** Bis zu dieser Größe steht das ganze Raster im Speicher. */
+    private static final int SMALL_CELLS = 4 << 20;
+    /** Höchstens so viele Zellen hat die feinste selbst angelegte Übersicht; mit den gröberen sind es ein Drittel mehr. */
+    private static final int LEVEL_CELLS = 32 << 20;
+    /** Was darüber liegt, wird nicht mehr ganz durchgelesen, wenn die Datei Übersichten mitbringt. */
+    private static final long SCAN_CELLS = 2_000_000_000L;
+    /** So viele Zellen darf ein Ausschnitt höchstens aus der Datei holen. */
+    private static final long WINDOW_CELLS = 24 << 20;
+    private static final int PREVIEW_POINTS = 160_000;
+    /** Zeit für die Stichprobe vor dem ersten Bild. */
+    private static final long PREVIEW_NANOS = 450_000_000L;
+
+    /** Eigene Fäden mit niedriger Priorität, damit das Durchlesen weder Oberfläche noch 3D-Bild ausbremst. */
+    private static final ForkJoinPool POOL = new ForkJoinPool(Runtime.getRuntime().availableProcessors(), p -> {
+        ForkJoinWorkerThread t = ForkJoinPool.defaultForkJoinWorkerThreadFactory.newThread(p);
+        t.setName("Raster-" + t.getPoolIndex());
+        t.setPriority(Thread.MIN_PRIORITY + 1);
+        return t;
+    }, null, false);
+
+    /** Eine Auflösungsstufe: in der Datei ({@code memory == null}) oder im Speicher. */
+    private record Level(int factor, int width, int height, int fileLevel, MemoryLevel memory) { }
+
+    private final GeoTiffFile file;
+    private final RasterMetadataDTO metadata;
+    private final int band;
+    private final int width;
+    private final int height;
+    private final boolean flipX;
+    private final boolean flipY;
+    private final double scale;
+    private final double offset;
+    /** Klassen und Farbnummern lassen sich nicht mitteln; dort zählt die mittlere Zelle. */
+    private final boolean nearest;
+
+    private volatile List<Level> levels = List.of();
+    private volatile ValueDistribution distribution = new ValueDistribution();
+    private volatile Float sentinel;
+    private volatile boolean complete;
+    private volatile boolean closed;
+    private volatile Page page;
+    /** Stichprobe für das erste Bild, bis die Datei durchgelesen ist. */
+    private volatile RasterGrid preview;
+    private Runnable onClose;
+
+    /** Zuletzt einzeln nachgeschlagener Bereich. */
+    private record Page(int x, int y, int w, int h, float[] values) { }
+
+    Raster(GeoTiffFile file, int band, RasterMetadataDTO metadata, boolean flipX, boolean flipY) throws IOException {
+        this.file = file;
+        this.band = band;
+        this.metadata = metadata;
+        this.flipX = flipX;
+        this.flipY = flipY;
+        width = file.getWidth();
+        height = file.getHeight();
+        scale = file.getMetadata().getScale(band);
+        offset = file.getMetadata().getOffset(band);
+        nearest = file.getColorTable() != null;
+        List<Level> own = new ArrayList<>();
+        for (int l = 0; l < file.getLevelCount(); l++) {
+            int w = file.getWidth(l);
+            int h = file.getHeight(l);
+            int f = Math.max(1, (int) Math.round((double) width / w));
+            if (Math.abs(w - (double) width / f) <= 1 && Math.abs(h - (double) height / f) <= 1) {
+                own.add(new Level(f, w, h, l, null));
+            }
+        }
+        levels = List.copyOf(own);
+    }
+
+    /** Liest ein kleines Raster ganz, von einem großen eine Stichprobe für den Wertebereich. */
+    void open() throws IOException {
+        if ((long) width * height <= SMALL_CELLS) {
+            scan(1, null);
+            return;
+        }
+        Level best = null;
+        for (Level l : levels) {
+            if (l.factor > 1 && (best == null || (long) best.width * best.height > SMALL_CELLS)) {
+                best = l;
+            }
+        }
+        if (best == null || (long) best.width * best.height > SMALL_CELLS) {
+            preview = sample(PREVIEW_POINTS);
+            return;
+        }
+        // Eine Übersicht dieser Größe ist schnell gelesen und bleibt im Speicher: Aus ihr entsteht jedes Gesamtbild
+        float[] values = new float[best.width * best.height];
+        file.read(best.fileLevel, band, 0, 0, best.width, best.height, values);
+        estimate(values);
+        display(values, values.length);
+        Level kept = new Level(best.factor, best.width, best.height, best.fileLevel, new MemoryLevel(best.factor, best.width, best.height, values));
+        Level was = best;
+        levels = levels.stream().map(l -> l == was ? kept : l).toList();
+    }
+
+    private void estimate(float[] stored) {
+        ValueDistribution raw = new ValueDistribution();
+        raw.add(stored, stored.length);
+        sentinel = noDataUnknown() ? raw.guessNoData() : null;
+        if (sentinel == null && scale == 1 && offset == 0) {
+            distribution = raw;
+            return;
+        }
+        float[] shown = stored.clone();
+        display(shown, shown.length);
+        ValueDistribution d = new ValueDistribution();
+        d.add(shown, shown.length);
+        distribution = d;
+    }
+
+    private boolean noDataUnknown() {
+        return file.getNoData() == null && !file.hasMask();
+    }
+
+    /** Macht aus gespeicherten Werten die angezeigten: NoData leer, Skalierung angewandt. */
+    private void display(float[] v, int n) {
+        Float s = sentinel;
+        boolean scaled = scale != 1 || offset != 0;
+        for (int i = 0; i < n; i++) {
+            if (s != null && v[i] == s || Float.isInfinite(v[i])) {
+                v[i] = Float.NaN;
+            } else if (scaled) {
+                v[i] = (float) (v[i] * scale + offset);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Durchlesen
+
+    /** {@code true}: Wertebereich und Übersichten beruhen auf allen Zellen, nicht auf einer Stichprobe. */
+    public boolean isComplete() {
+        return complete;
+    }
+
+    /**
+     * Liest das ganze Band einmal durch und ersetzt die Stichprobe. Dauert bei 100 Millionen Zellen etwa eine Sekunde;
+     * nicht im Oberflächen-Thread aufrufen. {@link #close} bricht den Vorgang ab.
+     *
+     * @param progress erhält Werte von 0 bis 1, oder {@code null}
+     * @return {@code false}, wenn abgebrochen oder nicht nötig
+     */
+    public boolean complete(DoubleConsumer progress) throws IOException {
+        if (complete || closed) {
+            return false;
+        }
+        // Reichen die Übersichten der Datei, oder klafft zwischen ihnen und der vollen Auflösung eine zu große Lücke?
+        boolean pyramid = levels.stream().anyMatch(l -> l.factor > 1 && l.factor <= 8)
+                && levels.stream().anyMatch(l -> (long) l.width * l.height <= SMALL_CELLS);
+        if (pyramid && (long) width * height > SCAN_CELLS) {
+            complete = true;
+            return false;
+        }
+        int factor = 4;
+        while (((long) width + factor - 1) / factor * (((long) height + factor - 1) / factor) > LEVEL_CELLS && factor < 128) {
+            factor *= 2;
+        }
+        int f = pyramid ? 0 : factor;
+        try {
+            return call(() -> scan(f, progress));
+        } catch (IOException | RuntimeException ex) {
+            if (closed) {
+                return false;
+            }
+            throw ex;
+        }
+    }
+
+    private static <T> T call(Callable<T> task) throws IOException {
+        try {
+            return POOL.submit(task).get();
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Unterbrochen", ex);
+        } catch (ExecutionException ex) {
+            Throwable c = ex.getCause();
+            while (c instanceof RuntimeException && c.getCause() != null) {
+                c = c.getCause();
+            }
+            if (c instanceof IOException io) {
+                throw io;
+            }
+            throw new IOException(c.toString(), c);
+        }
+    }
+
+    /** @param factor Verkleinerung der ersten eigenen Übersicht, 1 = das Raster selbst, 0 = keine */
+    private boolean scan(int factor, DoubleConsumer progress) throws IOException {
+        while (true) {
+            BandScan s = new BandScan(file, band, sentinel).withDistribution();
+            if (factor > 0) {
+                s.withReduction(factor, nearest);
+            }
+            if (!s.run(() -> closed, progress)) {
+                return false;
+            }
+            if (sentinel == null && noDataUnknown()) {
+                Float found = s.storedDistribution().guessNoData();
+                if (found != null) {
+                    sentinel = found; // in der Stichprobe nicht vorgekommen: noch einmal, diesmal ohne diesen Wert
+                    continue;
+                }
+            }
+            if (factor > 0) {
+                List<Level> all = new ArrayList<>(factor == 1 ? List.of() : levels);
+                for (MemoryLevel m : s.levels()) {
+                    if (factor > 1 || m.factor() == 1) {
+                        all.add(new Level(m.factor(), m.width(), m.height(), -1, m));
+                    }
+                }
+                levels = List.copyOf(all);
+            }
+            distribution = s.distribution();
+            page = null;
+            complete = true;
+            preview = null;
+            return true;
+        }
+    }
+
+    // ------------------------------------------------------------------ Angaben
+
+    public int getWidth() { return width; }
+
+    public int getHeight() { return height; }
+
+    public RasterMetadataDTO getMetadata() { return metadata; }
+
+    /** Verteilung der Werte; bis {@link #isComplete} aus einer Stichprobe. */
+    public ValueDistribution getDistribution() { return distribution; }
+
+    /** Wert, der ohne Angabe in der Datei als „keine Daten“ erkannt wurde, so wie er dort steht, oder {@code null}. */
+    public Float getGuessedNoData() { return sentinel; }
+
+    public boolean isClosed() { return closed; }
+
+    /** Wert an (Spalte, Zeile); {@code NaN} = keine Daten oder nicht mehr lesbar. */
+    public float getElevation(int x, int y) {
+        int fx = flipX ? width - 1 - x : x;
+        int fy = flipY ? height - 1 - y : y;
+        Level first = levels.get(0);
+        if (first.memory != null) {
+            return first.memory.values()[fy * width + fx];
+        }
+        Page p = page;
+        if (p == null || fx < p.x || fy < p.y || fx >= p.x + p.w || fy >= p.y + p.h) {
+            // Am günstigsten ist ein ganzer Datenblock: Entpackt wird er ohnehin
+            int[] block = file.getBlockSize(0);
+            int pw = Math.max(64, Math.min(1024, block[0]));
+            int ph = Math.max(64, Math.min(1024, block[1]));
+            int px = fx / pw * pw;
+            int py = fy / ph * ph;
+            int w = Math.min(pw, width - px);
+            int h = Math.min(ph, height - py);
+            float[] v = new float[w * h];
+            try {
+                file.read(0, band, px, py, w, h, v);
+            } catch (IOException ex) {
+                return Float.NaN;
+            }
+            display(v, v.length);
+            p = new Page(px, py, w, h, v);
+            page = p;
+        }
+        return p.values[(fy - p.y) * p.w + fx - p.x];
+    }
+
+    // ------------------------------------------------------------------ Gitter
+
+    /**
+     * Das ganze Raster auf einem Gitter mit höchstens {@code budget} Punkten. Bei einer großen Datei ohne Übersichten ist
+     * das bis {@link #isComplete} eine Stichprobe mit höchstens {@link #PREVIEW_POINTS} Punkten.
+     */
+    public RasterGrid overview(int budget) throws IOException {
+        RasterGrid p = preview;
+        if (!complete && p != null) {
+            return p;
+        }
+        RasterGrid g = window(0, 0, width, height, budget);
+        if (g == null) {
+            throw new IOException("Das Raster wurde noch nicht durchgelesen");
+        }
+        return g;
+    }
+
+    /**
+     * Ein Ausschnitt auf einem Gitter mit höchstens {@code budget} Punkten; passt er hinein, Zelle für Zelle. Gröbere
+     * Gitter sind Mittelwerte.
+     *
+     * @param c0 Rand links, gezählt in Zellen; darf über das Raster hinausreichen
+     * @param r0 Rand oben
+     * @param c1 Rand rechts
+     * @param r1 Rand unten
+     * @return {@code null}, wenn dafür zu viel zu lesen wäre, weil die Übersichten noch fehlen, oder der Ausschnitt leer ist
+     */
+    public RasterGrid window(double c0, double r0, double c1, double r1, int budget) throws IOException {
+        int x0 = (int) Math.max(0, Math.floor(flipX ? width - c1 : c0));
+        int x1 = (int) Math.min(width, Math.ceil(flipX ? width - c0 : c1));
+        int y0 = (int) Math.max(0, Math.floor(flipY ? height - r1 : r0));
+        int y1 = (int) Math.min(height, Math.ceil(flipY ? height - r0 : r1));
+        if (x1 - x0 < 1 || y1 - y0 < 1) {
+            return null;
+        }
+        Plan plan = plan(x1 - x0, y1 - y0, budget);
+        return plan == null ? null : reduce(plan, x0, y0, x1, y1);
+    }
+
+    /**
+     * Wie viele Zellen je Achse bei einem Ausschnitt dieser Größe auf einen Punkt des Gitters kämen, oder {@code null},
+     * wenn {@link #window} ihn noch nicht liefern kann.
+     */
+    public double[] steps(int w, int h, int budget) {
+        Plan p = plan(w, h, budget);
+        return p == null ? null : new double[] {p.level.factor * p.rx, p.level.factor * p.ry};
+    }
+
+    private record Plan(Level level, int rx, int ry) { }
+
+    /** Wählt Stufe und Verkleinerung: so fein, wie es das Budget erlaubt, mit etwa quadratischen Maschen am Boden. */
+    private Plan plan(int w, int h, int budget) {
+        RasterLocation place = metadata.getLocation();
+        double mesh = Math.sqrt((double) w * h / budget * place.getCellWidth() * place.getCellHeight());
+        double fx = (long) w * h <= budget ? 1 : Math.max(1, mesh / place.getCellWidth());
+        double fy = (long) w * h <= budget ? 1 : Math.max(1, mesh / place.getCellHeight());
+        if (fx == 1 && fy > 1) {
+            fy = Math.max(1, (double) w * h / budget);
+        } else if (fy == 1 && fx > 1) {
+            fx = Math.max(1, (double) w * h / budget);
+        }
+        Plan best = null;
+        double finest = Double.MAX_VALUE;
+        for (Level l : levels) {
+            if (l.factor > Math.min(fx, fy) + 1e-9) {
+                continue;
+            }
+            int rx = (int) Math.ceil(fx / l.factor - 1e-9);
+            int ry = (int) Math.ceil(fy / l.factor - 1e-9);
+            boolean cheap = l.memory != null || (double) w * h / l.factor / l.factor <= WINDOW_CELLS;
+            double coarse = (double) l.factor * rx * l.factor * ry;
+            if (!cheap) {
+                continue;
+            }
+            // Was schon im Speicher steht, darf etwas gröber sein: Es kostet nichts
+            double worse = best == null || (best.level.memory != null) == (l.memory != null) ? 1.0001 : l.memory != null ? 2.3 : 1 / 2.3;
+            if (coarse <= finest * worse) {
+                finest = coarse;
+                best = new Plan(l, rx, ry);
+            }
+        }
+        if (best == null) {
+            // So fein, wie gewünscht, geht es nicht: die nächstgröbere Stufe
+            for (Level l : levels) {
+                if (l.factor > 1 && (best == null || l.factor < best.level.factor)
+                        && (l.memory != null || (double) w * h / l.factor / l.factor <= WINDOW_CELLS)) {
+                    best = new Plan(l, 1, 1);
+                }
+            }
+        }
+        return best;
+    }
+
+    /** Fasst {@code rx × ry} Zellen einer Stufe zu einem Gitterpunkt zusammen. */
+    private RasterGrid reduce(Plan p, int x0, int y0, int x1, int y1) throws IOException {
+        Level l = p.level;
+        int cx = l.factor * p.rx;
+        int cy = l.factor * p.ry;
+        int i0 = x0 / cx;
+        int j0 = y0 / cy;
+        int nx = (x1 + cx - 1) / cx - i0;
+        int ny = (y1 + cy - 1) / cy - j0;
+        int lx = i0 * p.rx;
+        int ly = j0 * p.ry;
+        int lw = Math.min(l.width, (i0 + nx) * p.rx) - lx;
+        int lh = Math.min(l.height, (j0 + ny) * p.ry) - ly;
+        float[] out = new float[nx * ny];
+        if (l.memory != null) {
+            average(l.memory, lx, ly, lw, lh, p.rx, p.ry, nx, out);
+        } else if (p.rx == 1 && p.ry == 1 || nearest) {
+            int[] cols = centres(i0, nx, p.rx, l.width);
+            int[] rows = centres(j0, ny, p.ry, l.height);
+            file.sample(l.fileLevel, band, cols, rows, out);
+            display(out, out.length);
+        } else {
+            average(l.fileLevel, lx, ly, lw, lh, p.rx, p.ry, nx, out);
+        }
+        double[] cols = new double[nx];
+        double[] rows = new double[ny];
+        for (int i = 0; i < nx; i++) {
+            cols[i] = ((i0 + i) * (double) cx + Math.min(width, (i0 + i + 1) * (double) cx)) / 2;
+        }
+        for (int j = 0; j < ny; j++) {
+            rows[j] = ((j0 + j) * (double) cy + Math.min(height, (j0 + j + 1) * (double) cy)) / 2;
+        }
+        return oriented(cols, rows, out, cx, cy);
+    }
+
+    private static int[] centres(int first, int n, int r, int limit) {
+        int[] out = new int[n];
+        for (int i = 0; i < n; i++) {
+            out[i] = Math.min((first + i) * r + r / 2, limit - 1);
+        }
+        return out;
+    }
+
+    private void average(MemoryLevel m, int lx, int ly, int lw, int lh, int rx, int ry, int nx, float[] out) {
+        int ny = out.length / nx;
+        java.util.stream.IntStream.range(0, ny).parallel().forEach(j -> {
+            for (int i = 0; i < nx; i++) {
+                double s = 0;
+                int n = 0;
+                int xe = Math.min(lw, (i + 1) * rx);
+                int ye = Math.min(lh, (j + 1) * ry);
+                if (nearest) {
+                    out[j * nx + i] = m.values()[(ly + Math.min(j * ry + ry / 2, lh - 1)) * m.width() + lx + Math.min(i * rx + rx / 2, lw - 1)];
+                    continue;
+                }
+                for (int y = j * ry; y < ye; y++) {
+                    int o = (ly + y) * m.width() + lx;
+                    for (int x = i * rx; x < xe; x++) {
+                        float v = m.values()[o + x];
+                        if (v == v) {
+                            s += v;
+                            n++;
+                        }
+                    }
+                }
+                out[j * nx + i] = n == 0 ? Float.NaN : (float) (s / n);
+            }
+        });
+    }
+
+    private void average(int fileLevel, int lx, int ly, int lw, int lh, int rx, int ry, int nx, float[] out) throws IOException {
+        int ny = out.length / nx;
+        double[] sums = new double[out.length];
+        int[] counts = new int[out.length];
+        Object[] locks = new Object[ny];
+        Arrays.setAll(locks, i -> new Object());
+        Float s = sentinel;
+        file.scan(fileLevel, band, lx, ly, lw, lh, (cx, cy, v, n) -> {
+            int j = cy / ry;
+            synchronized (locks[j]) {
+                for (int i = 0; i < n; i++) {
+                    double d = v[i];
+                    if (Math.abs(d) <= Double.MAX_VALUE && (s == null || (float) d != s)) {
+                        int at = j * nx + (cx + i) / rx;
+                        sums[at] += d;
+                        counts[at]++;
+                    }
+                }
+            }
+        });
+        for (int i = 0; i < out.length; i++) {
+            out[i] = counts[i] == 0 ? Float.NaN : (float) (sums[i] / counts[i] * scale + offset);
+        }
+    }
+
+    /**
+     * Eine Stichprobe einzelner Zellen über das ganze Raster, für das erste Bild einer großen Datei ohne Übersichten. Aus
+     * ihr ergibt sich auch der vorläufige Wertebereich.
+     * <p>
+     * Würde das zu lange dauern, bleiben Datenblöcke aus; das Gitter ist dann entsprechend gröber.
+     */
+    private RasterGrid sample(int budget) throws IOException {
+        Level l = levels.get(0);
+        for (Level c : levels) {
+            if (c.memory == null && (long) c.width * c.height >= budget) {
+                l = c;
+            }
+        }
+        RasterLocation place = metadata.getLocation();
+        double mesh = Math.sqrt((double) l.width * l.height / budget * place.getCellWidth() * place.getCellHeight());
+        int rx = Math.max(1, (int) Math.ceil(Math.min(l.width / 2.0, mesh / place.getCellWidth())));
+        int ry = Math.max(1, (int) Math.ceil(Math.min(l.height / 2.0, mesh / place.getCellHeight())));
+        while ((long) ((l.width + rx - 1) / rx) * ((l.height + ry - 1) / ry) > budget) {
+            rx += rx <= ry ? 1 : 0;
+            ry += ry < rx ? 1 : 0;
+        }
+        int[] cols = centres(0, (l.width + rx - 1) / rx, rx, l.width);
+        int[] rows = centres(0, (l.height + ry - 1) / ry, ry, l.height);
+        int[] block = file.getBlockSize(l.fileLevel);
+        int thin = file.isBuiltIn() ? thinning(l.fileLevel, cols, rows, block) : 1;
+        if (thin > 1) {
+            if (block[0] < l.width) {
+                int every = (int) Math.ceil(Math.sqrt(thin));
+                cols = keep(cols, block[0], every);
+                rows = keep(rows, block[1], every);
+            } else {
+                rows = keep(rows, block[1], thin);
+            }
+        }
+        float[] out = new float[cols.length * rows.length];
+        file.sample(l.fileLevel, band, cols, rows, out);
+        estimate(out);
+        display(out, out.length);
+        double f = l.factor;
+        return oriented(Arrays.stream(cols).mapToDouble(c -> Math.min(width - 0.5, (c + 0.5) * f)).toArray(),
+                Arrays.stream(rows).mapToDouble(r -> Math.min(height - 0.5, (r + 0.5) * f)).toArray(), out, rx * f, ry * f);
+    }
+
+    /** Misst an wenigen Blöcken, wie schnell sie sich entpacken lassen; liefert, der wievielte Block höchstens drankommen darf. */
+    private int thinning(int level, int[] cols, int[] rows, int[] block) throws IOException {
+        long cost = file.sampleCost(level, cols, rows);
+        if (cost < 8_000_000) {
+            return 1;
+        }
+        int[] someCols = Arrays.copyOf(cols, Math.max(1, Math.min(cols.length, (int) (4L * block[0] * cols.length / file.getWidth(level)))));
+        int[] someRows = Arrays.copyOf(rows, Math.max(1, Math.min(rows.length, (int) (4L * block[1] * rows.length / file.getHeight(level)))));
+        long part = file.sampleCost(level, someCols, someRows);
+        float[] trash = new float[someCols.length * someRows.length];
+        long best = Long.MAX_VALUE;
+        for (int i = 0; i < 3; i++) { // der erste Durchlauf misst vor allem das Warmlaufen von Java
+            long t = System.nanoTime();
+            file.sample(level, band, someCols, someRows, trash);
+            best = Math.min(best, System.nanoTime() - t);
+        }
+        return (int) Math.ceil((double) cost / part * best / PREVIEW_NANOS);
+    }
+
+    private static int[] keep(int[] at, int block, int every) {
+        int[] out = Arrays.stream(at).filter(a -> a / block % every == 0 || a == at[at.length - 1]).toArray();
+        return out.length < 2 ? at : out;
+    }
+
+    /** Dreht ein Gitter aus der Zellfolge der Datei nach „Norden oben“. */
+    private RasterGrid oriented(double[] cols, double[] rows, float[] values, double stepX, double stepY) {
+        int nx = cols.length;
+        int ny = rows.length;
+        if (flipX) {
+            for (int i = 0; i < nx / 2; i++) {
+                double t = cols[i];
+                cols[i] = cols[nx - 1 - i];
+                cols[nx - 1 - i] = t;
+            }
+            for (int i = 0; i < nx; i++) {
+                cols[i] = width - cols[i];
+            }
+            for (int j = 0; j < ny; j++) {
+                for (int a = j * nx, b = a + nx - 1; a < b; a++, b--) {
+                    float t = values[a];
+                    values[a] = values[b];
+                    values[b] = t;
+                }
+            }
+        }
+        if (flipY) {
+            for (int j = 0; j < ny / 2; j++) {
+                double t = rows[j];
+                rows[j] = rows[ny - 1 - j];
+                rows[ny - 1 - j] = t;
+                for (int i = 0; i < nx; i++) {
+                    float v = values[j * nx + i];
+                    values[j * nx + i] = values[(ny - 1 - j) * nx + i];
+                    values[(ny - 1 - j) * nx + i] = v;
+                }
+            }
+            for (int j = 0; j < ny; j++) {
+                rows[j] = height - rows[j];
+            }
+        }
+        return new RasterGrid(cols, rows, values, stepX, stepY);
+    }
+
+    // ------------------------------------------------------------------ Ende
+
+    /** Läuft beim Schließen, etwa um eine Zwischendatei zu löschen. */
+    void onClose(Runnable task) {
+        onClose = task;
+    }
+
+    /** Schließt die Datei und bricht ein laufendes {@link #complete} ab. Mehrfaches Schließen schadet nicht. */
+    @Override
+    public synchronized void close() throws IOException {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        try {
+            file.close();
+        } finally {
+            if (onClose != null) {
+                onClose.run();
+            }
+        }
+    }
+
+    /** Meldet einen verständlichen Grund, wenn das Band nicht existiert. */
+    static void checkBand(GeoTiffFile file, int band) throws GeoTiffException {
+        if (band < 0 || band >= file.getBandCount()) {
+            throw new GeoTiffException("Die Datei hat nur " + file.getBandCount() + " Bänder");
+        }
+    }
+
+    @Override
+    public String toString() {
+        return metadata + ", Werte " + distribution.getMin() + " .. " + distribution.getMax() + (complete ? "" : " (Stichprobe)");
+    }
+}

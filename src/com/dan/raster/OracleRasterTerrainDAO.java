@@ -53,12 +53,12 @@ public class OracleRasterTerrainDAO implements RasterTerrainDAO {
     }
 
     @Override
-    public RasterDTO loadFromFile(File file, int band) throws RasterTerrainException {
+    public Raster loadFromFile(File file, int band) throws RasterTerrainException {
         return fileDelegate.loadFromFile(file, band);
     }
 
     @Override
-    public RasterDTO loadFromOracle(String rasterId) throws RasterTerrainException {
+    public Raster loadFromOracle(String rasterId) throws RasterTerrainException {
         if (rasterId == null || rasterId.trim().isEmpty()) {
             throw new RasterTerrainException("rasterId darf nicht leer sein");
         }
@@ -102,7 +102,14 @@ public class OracleRasterTerrainDAO implements RasterTerrainDAO {
                 blob.free();
             }
 
-            return RasterLoader.load(tempFile.toPath(), 0);
+            Raster raster = RasterLoader.load(tempFile.toPath(), 0);
+            if (!raster.isComplete()) {
+                File source = tempFile; // wird weiter gelesen und erst mit dem Raster gelöscht
+                source.deleteOnExit(); // falls das Programm vorher endet
+                raster.onClose(() -> discard(source));
+                tempFile = null;
+            }
+            return raster;
 
         } catch (SQLException e) {
             throw new RasterTerrainException(
@@ -112,11 +119,15 @@ public class OracleRasterTerrainDAO implements RasterTerrainDAO {
         } catch (IOException e) {
             throw new RasterTerrainException("Temp-Datei für GeoRaster-Export fehlgeschlagen", e);
         } finally {
-            if (tempFile != null && tempFile.exists()) {
-                if (!tempFile.delete()) {
-                    tempFile.deleteOnExit(); // Best-effort - Datei wird spätestens bei JVM-Ende entfernt
-                }
+            if (tempFile != null) {
+                discard(tempFile);
             }
+        }
+    }
+
+    private static void discard(File f) {
+        if (f.exists() && !f.delete()) {
+            f.deleteOnExit(); // spätestens beim Beenden des Programms
         }
     }
 

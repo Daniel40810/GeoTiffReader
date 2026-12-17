@@ -7,7 +7,7 @@ import java.io.IOException;
 public class FileRasterTerrainDAO implements RasterTerrainDAO {
 
     @Override
-    public RasterDTO loadFromFile(File file, int band) throws RasterTerrainException {
+    public Raster loadFromFile(File file, int band) throws RasterTerrainException {
         try {
             return RasterLoader.load(file.toPath(), band);
         } catch (IOException e) {
@@ -16,7 +16,7 @@ public class FileRasterTerrainDAO implements RasterTerrainDAO {
     }
 
     @Override
-    public RasterDTO loadFromOracle(String rasterName) throws RasterTerrainException {
+    public Raster loadFromOracle(String rasterName) throws RasterTerrainException {
         throw new UnsupportedOperationException("Für Oracle GeoRaster ist OracleRasterTerrainDAO zuständig");
     }
 }

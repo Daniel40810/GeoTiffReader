@@ -26,9 +26,7 @@ import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.awt.Window;
 import java.io.File;
-import java.io.IOException;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.util.List;
 
 /**
@@ -83,6 +81,8 @@ public final class TerrainStudioPanel extends JPanel {
             } else if (TerrainStudioModel.PROP_LOADING.equals(evt.getPropertyName())) {
                 setControlsEnabled(!model.isLoading());
                 statusLabel.setText(model.isLoading() ? "Lädt..." : "");
+            } else if (TerrainStudioModel.PROP_PROGRESS.equals(evt.getPropertyName())) {
+                showProgress();
             } else if (TerrainStudioModel.PROP_ERROR.equals(evt.getPropertyName())) {
                 statusLabel.setText("Fehler: " + model.getLastError());
             }
@@ -279,16 +279,17 @@ public final class TerrainStudioPanel extends JPanel {
             syncingFromModel = false;
         }
         setControlsEnabled(true);
-        statusLabel.setText("Bereit - " + model.getSourceFileName());
-        RasterMetadataDTO meta = model.getRaster().getMetadata();
-        if (meta.isReduced()) {
-            statusLabel.setText("Verkleinert - " + model.getSourceFileName());
-            statusLabel.setToolTipText("Geladen ist eine Übersicht mit " + meta.getWidth() + " × " + meta.getHeight() + " statt "
-                    + meta.getFullWidth() + " × " + meta.getFullHeight() + " Zellen, weil der Arbeitsspeicher nicht reicht");
-            return;
-        }
+        showProgress();
         statusLabel.setToolTipText(TerrainPalettes.BUILT_IN_NAME.equals(model.getPaletteName())
                 ? "Oracle nicht erreichbar oder Palette fehlt - eingebaute Palette aktiv" : null);
+    }
+
+    /** Große Dateien werden nach dem ersten Bild im Hintergrund ganz gelesen; bedienen lässt sich derweil alles. */
+    private void showProgress() {
+        double p = model.getProgress();
+        statusLabel.setText(p < 1 ? "Feinheiten werden gelesen: " + (int) (p * 100) + " %"
+                : model.getRaster().getDistribution().getCount() == 0 ? "Dieses Band enthält keine Daten"
+                : "Bereit - " + model.getSourceFileName());
     }
 
     private void setControlsEnabled(boolean enabled) {

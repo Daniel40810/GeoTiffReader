@@ -20,8 +20,9 @@
 </p>
 
 **GeoTIFF Studio** öffnet GeoTIFF-Raster jeder gängigen Bauart, gibt Auskunft über ihren Inhalt, rechnet ihre
-Koordinaten in über 6000 Systeme um und zeigt sie maßstäblich als farbiges 3D-Gelände, das sich mit der Maus drehen und
-zoomen lässt. Geschrieben in Java mit Swing, mit eigenem TIFF-Leser, ohne Grafikkarte und ohne 3D-Bibliothek.
+Koordinaten in über 6000 Systeme um und zeigt sie maßstäblich als farbiges 3D-Gelände, vom Überblick bis zur einzelnen
+Zelle. Auch Raster mit hundert Millionen Zellen erscheinen in weniger als einer Sekunde. Geschrieben in Java mit Swing,
+mit eigenem TIFF-Leser, ohne Grafikkarte und ohne 3D-Bibliothek.
 
 Zum Start braucht das Programm nichts außer sich selbst: Ein Beispielraster und eine Höhenpalette sind eingebaut,
 Oracle und GDAL sind optional. Das Programm wächst weiter; Ziel und Fahrplan stehen im [Werkbuch](docs/WERKBUCH.md).
@@ -33,6 +34,31 @@ Oracle und GDAL sind optional. Das Programm wächst weiter; Ziel und Fahrplan st
 ---
 
 ## Rundgang
+
+### 🔭 Vom Überblick bis zur Zelle
+
+Beim Heranzoomen lädt das Programm den sichtbaren Ausschnitt feiner nach, bis jede Zelle des Rasters ihren eigenen Punkt
+im Gelände hat. Der Zoom folgt dem Mauszeiger, mit der rechten Maustaste verschiebst du das Gelände. Wie fein das Netz
+gerade ist, steht unten links im Bild.
+
+<p align="center">
+  <img src="docs/bilder/zoom.png" width="920" alt="Ein Testraster mit 10 000 × 10 000 Zellen ganz, 9-fach und 88-fach vergrößert">
+</p>
+
+### ⚡ Große Dateien
+
+Gelesen wird nur, was zu sehen ist. Das erste Bild entsteht aus den Übersichten der Datei oder aus einer Stichprobe;
+danach liest das Programm das Raster im Hintergrund einmal durch, und Farbskala und Formen stimmen auf jede Zelle. Das
+Gelände lässt sich währenddessen schon drehen und zoomen. Öffnest du eine andere Datei, bricht der Vorgang ab.
+
+| 10 000 × 10 000 Zellen | Erstes Bild | Ganz gelesen |
+| :-- | --: | --: |
+| unkomprimiert, Streifen | 0,5 s | 1,2 s |
+| Deflate, Kacheln zu 256 | 0,6 s | 2,1 s |
+| Deflate, Kacheln zu 512, mit Übersichten | 0,7 s | 1,4 s |
+
+Gemessen mit `Phase3Check` auf zwei Prozessorkernen mit frisch gestartetem Java und höchstens 768 MB Arbeitsspeicher.
+Im laufenden Programm geht es schneller.
 
 ### 🔎 Dateiauskunft
 
@@ -56,8 +82,8 @@ geodätische Bezugssystem, steht dabei, wie genau das Ergebnis ist.
 
 ### 🌄 Licht und Schatten
 
-Die Schummerung beleuchtet jedes Dreieck des Geländes. Richtung und Höhe des Lichts stellst du mit zwei Reglern ein;
-der Startwert ist Nordwest, wie auf gedruckten Karten.
+Die Schummerung beleuchtet das Gelände nach seiner Neigung, mit weichen Übergängen von Zelle zu Zelle. Richtung und Höhe
+des Lichts stellst du mit zwei Reglern ein; der Startwert ist Nordwest, wie auf gedruckten Karten.
 
 <p align="center">
   <img src="docs/bilder/licht.png" width="920" alt="Dasselbe Gelände ohne Schummerung, mit Licht aus Nordwest und mit flachem Licht aus Ost">
@@ -112,6 +138,8 @@ Geprüft wird das im Ordner `test`, in NetBeans mit Umschalt+F6:
 - **`Phase1Check`:** 102 Dateien, deren Zellwerte GDAL vorgibt, und 400 absichtlich beschädigte
 - **`Phase2Check`:** 12 522 Punkte in allen Koordinatensystemen, Abweichung von PROJ unter 1 mm, dazu 1642 Systeme als
   Text und 36 Dateien mit allen Arten, eine Lage anzugeben
+- **`Phase3Check`:** Übersichten, Ausschnitte und Wertebereich großer Raster, Zelle für Zelle nachgerechnet, dazu Tempo
+  und Speicherbedarf mit 10 000 × 10 000 Zellen
 
 ---
 
@@ -160,9 +188,11 @@ java -cp "dist/GeoTiffReader.jar;lib/*" com.dan.f3dterrain.TerrainRenderDemo `
 | Eingabe | Wirkung |
 | :-- | :-- |
 | 🖱️ Ziehen | Gelände drehen und neigen, von der Kartenansicht bis fast zum Horizont |
-| 🖱️ Mausrad, `+` `-` | Zoomen |
+| 🖱️ Ziehen mit der rechten Taste oder mit `Umschalt` | Gelände verschieben |
+| 🖱️ Mausrad | Auf die Stelle unter dem Mauszeiger zoomen |
+| ⌨️ `+` `-` | Auf die Bildmitte zoomen |
 | 🖱️ Doppelklick, `Pos1` | Gelände wieder ins Fenster einpassen |
-| ⌨️ Pfeiltasten | In kleinen Schritten drehen und neigen |
+| ⌨️ Pfeiltasten | In kleinen Schritten drehen und neigen, mit `Umschalt` verschieben |
 | **Band** | Anderes Band der Datei zeigen (erscheint bei mehreren Bändern) |
 | **Dateiauskunft** | Aufbau, Lage und Kennzahlen der geöffneten Datei |
 | **Koordinaten** | Ecken umrechnen, eigenen Punkt nachschlagen |
@@ -198,10 +228,10 @@ Programm mit der Palette „Elevation (eingebaut)“ weiter.
 
 | Ordner | Inhalt |
 | :-- | :-- |
-| `src/com/dan/f3dterrain/` | Gelände: Netz, Farben, Schummerung, Renderer, Programmfenster, Symbol |
+| `src/com/dan/f3dterrain/` | Gelände: Netz, feinere Ausschnitte, Farben, Schummerung, Renderer, Programmfenster, Symbol |
 | `src/com/dan/crs/` | Koordinatensysteme: Register, Projektionen, Umrechnung; nur auf Java aufgebaut |
 | `src/com/dan/geotiff/` | Eigener GeoTIFF-Leser mit Begleitdateien |
-| `src/com/dan/raster/` | Raster laden, Statistik, Dateiauskunft, GeoRaster in Oracle |
+| `src/com/dan/raster/` | Raster öffnen, Übersichten und Ausschnitte, Statistik, Dateiauskunft, GeoRaster in Oracle |
 | `test/` | Prüfläufe und Testdateien |
 | `tools/` | Skripte, die Register und Prüfdaten aus PROJ und GDAL erzeugen |
 | `oracle/` | Prozeduren für GeoRaster-Export und -Import |
@@ -225,8 +255,10 @@ Aktiv ist „Kachel“ (links). Den Entwurf wechselst du mit `DEFAULT` in
 ## Grenzen
 
 - **Mehrband:** Gezeigt wird ein Band nach dem anderen; Luftbilder in Echtfarben folgen mit der Kartenansicht.
-- **Große Raster:** Sie werden ganz in den Speicher geladen. Reicht er nicht, nimmt das Programm eine Übersicht aus der
-  Datei und sagt es in der Statuszeile.
+- **Ein einziger Datenblock:** Steckt ein großes Raster komprimiert in einem einzigen Streifen, muss er vor dem ersten
+  Bild ganz entpackt werden. Solche Dateien brauchen länger und mehr Speicher.
+- **Sehr große Raster:** Über zwei Milliarden Zellen werden nur dann ganz durchgelesen, wenn die Datei keine Übersichten
+  enthält. Sonst beruht die Farbskala auf der Übersicht.
 - **Wechsel des Bezugssystems:** Gerechnet wird mit den Parametern des EPSG-Registers, zum Beispiel DHDN nach ETRS89 auf
   etwa 3 m. Genauere Gitterdateien wie BeTA2007 werden nicht verwendet.
 - **Nicht eingebaute Systeme:** 119 Systeme des Registers werden erkannt, aber nicht umgerechnet, vor allem solche mit

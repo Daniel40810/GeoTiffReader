@@ -12,7 +12,7 @@ import com.dan.ftable.FScrollPane;
 import com.dan.ftextfield.FTextfield;
 import com.dan.raster.CoordinateText;
 import com.dan.raster.FileReport;
-import com.dan.raster.RasterDTO;
+import com.dan.raster.Raster;
 import com.dan.raster.RasterLocation;
 
 import javax.swing.BorderFactory;
@@ -55,7 +55,7 @@ final class CoordinateDialog {
 
     private static final String[] NAMES = {"Links oben", "Rechts oben", "Rechts unten", "Links unten", "Mitte"};
 
-    private final RasterDTO raster;
+    private final Raster raster;
     private final RasterLocation place;
     private final Crs source;
     private final double[] centre;
@@ -84,7 +84,7 @@ final class CoordinateDialog {
     private CrsTransform back;
     private boolean filling;
 
-    private CoordinateDialog(RasterDTO raster) {
+    private CoordinateDialog(Raster raster) {
         this.raster = raster;
         this.place = raster.getMetadata().getLocation();
         this.source = place.getCrs();
@@ -92,7 +92,7 @@ final class CoordinateDialog {
     }
 
     /** @param raster ein Raster, dessen Lage sich umrechnen lässt ({@link RasterLocation#isConvertible}) */
-    static FDialog show(Window owner, RasterDTO raster, String fileName) {
+    static FDialog show(Window owner, Raster raster, String fileName) {
         return new CoordinateDialog(raster).open(owner, fileName);
     }
 
@@ -292,6 +292,9 @@ final class CoordinateDialog {
         int row = (int) Math.floor(c[1]);
         if (col < 0 || row < 0 || col >= place.getWidth() || row >= place.getHeight()) {
             return "außerhalb des Rasters";
+        }
+        if (raster.isClosed() && !raster.isComplete()) {
+            return "Spalte " + (col + 1) + ", Zeile " + (row + 1) + ": Die Datei ist nicht mehr geöffnet";
         }
         float v = raster.getElevation(col, row);
         String unit = raster.getMetadata().getUnit();

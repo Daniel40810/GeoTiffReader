@@ -13,8 +13,9 @@ import java.util.zip.ZipFile;
 
 import com.dan.raster.BandStatistics;
 import com.dan.raster.FileReport;
-import com.dan.raster.RasterDTO;
+import com.dan.raster.Raster;
 import com.dan.raster.RasterLoader;
+import com.dan.raster.ValueDistribution;
 
 /**
  * Prüflauf der Phase 1 (Lesen), in NetBeans mit Umschalt+F6.
@@ -171,24 +172,21 @@ public final class Phase1Check {
     // ------------------------------------------------------------------ Laden zur Anzeige, Statistik
 
     private static void display(Path dir) throws IOException {
-        RasterDTO north = RasterLoader.load(dir.resolve("float32.tif"), 0);
-        RasterDTO flipped = RasterLoader.load(dir.resolve("sued_oben.tif"), 0);
-        RasterDTO plain = RasterLoader.load(dir.resolve("nodata_nan.tif"), 0);
+        Raster north = RasterLoader.load(dir.resolve("float32.tif"), 0);
+        Raster flipped = RasterLoader.load(dir.resolve("sued_oben.tif"), 0);
+        Raster plain = RasterLoader.load(dir.resolve("nodata_nan.tif"), 0);
         expect("Raster von Süden nach Norden erscheint mit Norden oben", same(flipped, plain, 1, 0));
         expect("Skalierung aus den Metadaten angewandt",
                 same(RasterLoader.load(dir.resolve("skaliert.tif"), 0), plain, 0.1, -100));
         expect("Maske ergibt leere Zellen", same(RasterLoader.load(dir.resolve("maske_extern.tif"), 0), plain, 1, 0));
-        RasterDTO second = RasterLoader.load(dir.resolve("baender3_getrennt.tif"), 1);
+        Raster second = RasterLoader.load(dir.resolve("baender3_getrennt.tif"), 1);
         expect("zweites Band gewählt", same(second, plain, 1, 7) && second.getMetadata().getBandName().equals("Band 2"));
         expect("EPSG-Nummer beim Raster", north.getMetadata().getEpsg() == 26710);
 
-        float[][] v = {{-9999, 12, 13}, {14, -9999, 16}};
-        expect("üblicher NoData-Wert ohne Angabe erkannt", Double.valueOf(-9999).equals(RasterLoader.guessNoData(v)));
-        v[0][0] = -9998;
-        v[1][1] = -9998;
-        expect("gewöhnlicher kleinster Wert bleibt erhalten", RasterLoader.guessNoData(v) == null);
-        expect("durchgehende Werte bis -9999 bleiben erhalten",
-                RasterLoader.guessNoData(new float[][] {{-9999, -9998.5f, -9500, 3}}) == null);
+        expect("üblicher NoData-Wert ohne Angabe erkannt",
+                Float.valueOf(-9999).equals(ValueDistribution.of(-9999, 12, 13, 14, -9999, 16).guessNoData()));
+        expect("gewöhnlicher kleinster Wert bleibt erhalten", ValueDistribution.of(-9998, 12, 13, 14, -9998, 16).guessNoData() == null);
+        expect("durchgehende Werte bis -9999 bleiben erhalten", ValueDistribution.of(-9999, -9998.5f, -9500, 3).guessNoData() == null);
 
         for (String name : new String[] {"int16", "float64", "maske_intern"}) {
             try (GeoTiffFile f = GeoTiffFile.open(dir.resolve(name + ".tif"))) {
@@ -204,7 +202,7 @@ public final class Phase1Check {
         }
     }
 
-    private static boolean same(RasterDTO a, RasterDTO b, double factor, double offset) {
+    private static boolean same(Raster a, Raster b, double factor, double offset) {
         for (int y = 0; y < b.getHeight(); y++) {
             for (int x = 0; x < b.getWidth(); x++) {
                 double s = b.getElevation(x, y);

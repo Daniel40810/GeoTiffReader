@@ -1,94 +1,77 @@
 package com.dan.f3dterrain;
 
 import com.dan.fdal.color.ColorAdminDAO;
-import com.dan.fdal.color.ConnectionProvider;
 import com.dan.fdal.color.PaletteDTO;
 import com.dan.raster.BundledRaster;
 import com.dan.raster.FileRasterTerrainDAO;
-import com.dan.raster.RasterDTO;
-import com.dan.raster.RasterTerrainDAO;
+import com.dan.raster.Raster;
+import com.dan.raster.RasterGrid;
 import com.dan.raster.TerrainDevConfig;
 
 import javax.swing.SwingWorker;
 import java.io.File;
-import java.sql.Connection;
-import java.sql.DriverManager;
+import java.io.IOException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Kapselt den vollständigen "neue Datei öffnen"-Ladevorgang
- * (GeoTIFF-Datei-I/O + Oracle-DB-Zugriff für die Palette + Mesh-Aufbau)
- * als {@link SwingWorker}, damit die UI währenddessen nicht blockiert.
- * <p>
- * Wird von {@link TerrainStudioController} erzeugt und gestartet; das
- * Ergebnis ({@link Result}) landet in {@code done()} auf dem EDT.
- * <p>
- * <b>Bewusst nicht {@code final}:</b> {@link TerrainStudioController}
- * erzeugt eine anonyme Unterklasse, um {@code done()} zu überschreiben -
- * das ist mit einer {@code final}-Klasse nicht möglich (Compile-Fehler
- * "cannot inherit from final RasterLoaderWorker").
+ * Öffnet eine Datei und bereitet das erste Bild vor, abseits des
+ * Oberflächen-Threads. Bei einer großen Datei beruht es auf einer Stichprobe;
+ * {@link TerrainStudioController} liest sie danach im Hintergrund durch.
  */
-public class RasterLoaderWorker extends SwingWorker<RasterLoaderWorker.Result, Void> {
+class RasterLoaderWorker extends SwingWorker<RasterLoaderWorker.Result, Void> {
+
+    /** So lange wartet das fertige Gelände auf eine Palette aus Oracle; danach erscheint es erst einmal mit der eingebauten. */
+    private static final int PALETTE_WAIT_MILLIS = 400;
 
     private final File tiffFile;
     private final int band;
     private final String paletteName;
+    private final PaletteDTO known;
+
     /**
      * @param tiffFile zu ladende Datei, oder {@code null} für das mitgelieferte Raster ({@link BundledRaster})
      * @param band     zu ladendes Band, ab 0 gezählt
+     * @param known    Palette, die schon geladen ist, oder {@code null}; trägt sie den gewünschten Namen, entfällt die Abfrage
      */
-    public RasterLoaderWorker(File tiffFile, int band, String paletteName) {
+    RasterLoaderWorker(File tiffFile, int band, String paletteName, PaletteDTO known) {
         this.tiffFile = tiffFile;
         this.band = band;
         this.paletteName = paletteName;
+        this.known = known;
     }
 
     @Override
     protected Result doInBackground() throws Exception {
+        CompletableFuture<PaletteDTO> palette = known != null && paletteName.equals(known.getPaletteName())
+                ? CompletableFuture.completedFuture(known)
+                : CompletableFuture.supplyAsync(() -> TerrainPalettes.loadOrBuiltIn(new ColorAdminDAO(TerrainDevConfig::openConnection), paletteName));
         File source = tiffFile != null ? tiffFile : BundledRaster.asFile();
-        RasterTerrainDAO rasterDao = new FileRasterTerrainDAO();
-        RasterDTO raster = rasterDao.loadFromFile(source, band);
-
-        ElevationClipRange clipRange = ElevationClipRange.forDisplay(raster);
-
-        ConnectionProvider provider = new ConnectionProvider() {
-            @Override
-            public Connection getConnection() throws java.sql.SQLException {
-                return TerrainDevConfig.openConnection();
-            }
-        };
-        ColorAdminDAO colorDao = new ColorAdminDAO(provider);
-        PaletteDTO palette = TerrainPalettes.loadOrBuiltIn(colorDao, paletteName);
-
-        F3DMeshNode mesh = TerrainMeshBuilder.build(raster, clipRange);
-        F3DColorizer colorizer = new F3DColorizer(palette, clipRange);
-
-        return new Result(raster, clipRange, mesh, palette, colorizer, source.getName(), source,
-                palette.getPaletteName());
+        return Result.of(new FileRasterTerrainDAO().loadFromFile(source, band), palette, source.getName(), source);
     }
 
-    /** Ergebnis-Container - unveränderlich, wird 1:1 ins Model übernommen. */
-    public static final class Result {
-        public final RasterDTO raster;
-        public final ElevationClipRange clipRange;
-        public final F3DMeshNode mesh;
-        public final PaletteDTO palette;
-        public final F3DColorizer colorizer;
-        public final String sourceFileName;
-        /** Ursprungsdatei, oder {@code null} falls aus Oracle geladen (siehe {@link TerrainStudioModel#getSourceFile()}). */
-        public final File sourceFile;
-        public final String paletteName;
+    /**
+     * Alles für ein neues Bild; wird unverändert ins Model übernommen.
+     *
+     * @param sourceFile  Ursprungsdatei, oder {@code null} bei einem Raster aus Oracle
+     * @param latePalette kommt nach, wenn Oracle nicht rechtzeitig geantwortet hat, sonst {@code null}
+     */
+    record Result(Raster raster, ElevationClipRange clipRange, RasterGrid grid, F3DMeshNode mesh, PaletteDTO palette, F3DColorizer colorizer,
+                  String sourceName, File sourceFile, CompletableFuture<PaletteDTO> latePalette) {
 
-        Result(RasterDTO raster, ElevationClipRange clipRange, F3DMeshNode mesh,
-               PaletteDTO palette, F3DColorizer colorizer,
-               String sourceFileName, File sourceFile, String paletteName) {
-            this.raster = raster;
-            this.clipRange = clipRange;
-            this.mesh = mesh;
-            this.palette = palette;
-            this.colorizer = colorizer;
-            this.sourceFileName = sourceFileName;
-            this.sourceFile = sourceFile;
-            this.paletteName = paletteName;
+        static Result of(Raster raster, CompletableFuture<PaletteDTO> palette, String sourceName, File sourceFile) throws IOException {
+            try {
+                ElevationClipRange clip = ElevationClipRange.forDisplay(raster);
+                RasterGrid grid = raster.overview(TerrainMeshBuilder.DEFAULT_VERTEX_BUDGET);
+                F3DMeshNode mesh = TerrainMeshBuilder.build(raster, clip, Exaggeration.suggest(raster, clip), grid, null);
+                PaletteDTO ready = palette.copy().completeOnTimeout(null, PALETTE_WAIT_MILLIS, TimeUnit.MILLISECONDS).join();
+                PaletteDTO now = ready != null ? ready : TerrainPalettes.builtIn();
+                return new Result(raster, clip, grid, mesh, now, new F3DColorizer(now, clip), sourceName, sourceFile,
+                        ready != null ? null : palette);
+            } catch (IOException | RuntimeException | Error ex) {
+                raster.close();
+                throw ex;
+            }
         }
     }
 }

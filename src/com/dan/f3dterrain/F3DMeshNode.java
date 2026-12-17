@@ -1,8 +1,9 @@
 package com.dan.f3dterrain;
 
 /**
- * Regelmäßiges Dreiecksnetz des Geländes, das Ergebnis von
- * {@link TerrainMeshBuilder#build}.
+ * Dreiecksnetz des Geländes, das Ergebnis von {@link TerrainMeshBuilder}: ein
+ * Gitter über das ganze Raster und dahinter, wenn vorhanden, die Ecken eines
+ * feineren Ausschnitts.
  * <p>
  * Modellkoordinaten: X nach Osten, Y nach Norden, Z nach oben, alle im selben
  * Maßstab ({@link #getUnitsPerMetre}). Der Nullpunkt liegt in der Mitte des
@@ -22,12 +23,17 @@ public final class F3DMeshNode {
     private final double unitsPerMetre;
     private final float exaggeration;
     private final boolean scaled;
+    private final float zeroValue;
+    private final double zScale;
+    private final double stepX;
+    private final double stepY;
     private final float averageZ;
     private final float minZ;
     private final float maxZ;
 
     F3DMeshNode(int gridWidth, int gridHeight, float[] vertexX, float[] vertexY, float[] vertexZ, float[] vertexRawElevation,
-                int[] triangleIndices, double unitsPerMetre, float exaggeration, boolean scaled) {
+                int[] triangleIndices, double unitsPerMetre, float exaggeration, boolean scaled, float zeroValue, double zScale,
+                double stepX, double stepY) {
         this.gridWidth = gridWidth;
         this.gridHeight = gridHeight;
         this.vertexX = vertexX;
@@ -38,11 +44,16 @@ public final class F3DMeshNode {
         this.unitsPerMetre = unitsPerMetre;
         this.exaggeration = exaggeration;
         this.scaled = scaled;
+        this.zeroValue = zeroValue;
+        this.zScale = zScale;
+        this.stepX = stepX;
+        this.stepY = stepY;
         double sum = 0;
         int n = 0;
         float lo = Float.POSITIVE_INFINITY;
         float hi = Float.NEGATIVE_INFINITY;
-        for (float z : vertexZ) {
+        for (int i = 0; i < gridWidth * gridHeight; i++) {
+            float z = vertexZ[i];
             if (!Float.isNaN(z)) {
                 sum += z;
                 n++;
@@ -74,6 +85,18 @@ public final class F3DMeshNode {
 
     /** {@code false}: Die Werte sind keine Höhen, oder die Größe der Zellen ist unbekannt; die Überhöhung sagt dann nichts. */
     public boolean isScaled() { return scaled; }
+
+    /** Ecken des Gitters über das ganze Raster; sie stehen vorn. */
+    int getBaseCount() { return gridWidth * gridHeight; }
+
+    /** Höhe im Modell zu einem Wert des Rasters. */
+    double zOf(double value) { return (value - zeroValue) * zScale; }
+
+    double valueAt(double z) { return zeroValue + z / zScale; }
+
+    /** Zellen des Rasters je Masche, im feinsten Teil des Netzes. */
+    public double getStepX() { return stepX; }
+    public double getStepY() { return stepY; }
 
     /** Die Ecken eines Dreiecks, ab 0 gezählt. */
     public void getTriangleVertices(int triangle, int[] outIndices3) {

@@ -6,7 +6,7 @@ import java.io.File;
 public interface RasterTerrainDAO {
 
     /** Lädt das erste Band einer Datei. */
-    default RasterDTO loadFromFile(File file) throws RasterTerrainException {
+    default Raster loadFromFile(File file) throws RasterTerrainException {
         return loadFromFile(file, 0);
     }
 
@@ -16,12 +16,12 @@ public interface RasterTerrainDAO {
      * @param band ab 0 gezählt
      * @throws RasterTerrainException mit dem Grund, wenn sich die Datei nicht lesen lässt
      */
-    RasterDTO loadFromFile(File file, int band) throws RasterTerrainException;
+    Raster loadFromFile(File file, int band) throws RasterTerrainException;
 
     /**
      * Lädt ein Raster aus Oracle GeoRaster.
      *
      * @param rasterName Kennung des Rasters (RID)
      */
-    RasterDTO loadFromOracle(String rasterName) throws RasterTerrainException;
+    Raster loadFromOracle(String rasterName) throws RasterTerrainException;
 }

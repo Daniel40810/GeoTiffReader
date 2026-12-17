@@ -21,7 +21,7 @@ import com.dan.f3dterrain.F3DMeshNode;
 import com.dan.f3dterrain.TerrainMeshBuilder;
 import com.dan.geotiff.GeoTiffFile;
 import com.dan.raster.CoordinateText;
-import com.dan.raster.RasterDTO;
+import com.dan.raster.Raster;
 import com.dan.raster.RasterLoader;
 import com.dan.raster.RasterLocation;
 
@@ -176,7 +176,7 @@ public final class Phase2Check {
                     problem = "Abbildung " + Arrays.toString(ist);
                 }
             }
-            RasterDTO raster = RasterLoader.load(t, 0);
+            Raster raster = RasterLoader.load(t, 0);
             RasterLocation place = raster.getMetadata().getLocation();
             if (problem.isEmpty() && !place.isConvertible()) {
                 problem = "kein Koordinatensystem";
@@ -229,7 +229,7 @@ public final class Phase2Check {
     }
 
     /** Das Netz ohne Überhöhung: Längen und Höhen im selben Maßstab, richtig herum, alle Flächen nach oben. */
-    private static String mesh(RasterDTO raster, String name) {
+    private static String mesh(Raster raster, String name) throws IOException {
         RasterLocation place = raster.getMetadata().getLocation();
         ElevationClipRange clip = ElevationClipRange.exact(raster);
         F3DMeshNode m = TerrainMeshBuilder.build(raster, clip, 1f);
@@ -271,14 +271,14 @@ public final class Phase2Check {
     }
 
     private static void exaggeration(Path dir) throws IOException {
-        RasterDTO r = RasterLoader.load(dir.resolve("utm32.tif"), 0);
+        Raster r = RasterLoader.load(dir.resolve("utm32.tif"), 0);
         ElevationClipRange clip = ElevationClipRange.forDisplay(r);
         F3DMeshNode one = TerrainMeshBuilder.build(r, clip, 1f);
         F3DMeshNode five = TerrainMeshBuilder.build(r, clip, 5f);
         float ratio = (five.getMaxZ() - five.getMinZ()) / (one.getMaxZ() - one.getMinZ());
         report("Überhöhung 5 macht die Höhen fünfmal so hoch", Math.abs(ratio - 5) < 1e-4 ? "" : "Faktor " + ratio);
         report("Der höchste Punkt wird nicht abgeschnitten", clip.getClipMax() == clip.getRawMax() ? "" : clip.toString());
-        RasterDTO wide = RasterLoader.load(dir.resolve("laea.tif"), 0);
+        Raster wide = RasterLoader.load(dir.resolve("laea.tif"), 0);
         float f = Exaggeration.suggest(wide, ElevationClipRange.forDisplay(wide));
         report("Flaches Gelände wird von allein überhöht: " + Exaggeration.format(f), f > 1 && f < 10 ? "" : "Faktor " + f);
         float steep = Exaggeration.suggest(r, clip);

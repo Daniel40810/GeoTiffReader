@@ -10,14 +10,14 @@ Programme. Die mitgelieferte Datei ist nur ein Beispiel; nichts im Programm darf
 
 ## Woran sich „Goldstandard“ misst
 
-| Maßstab | Ziel | Zu Beginn | Nach Phase 2 |
+| Maßstab | Ziel | Zu Beginn | Nach Phase 3 |
 |---|---|---|---|
 | **Lesen** | alle Testvarianten zellgenau wie GDAL | 15 von 30 | **30 von 30**, erweitert 102 von 102 |
 | **Koordinatensystem** | EPSG-Nummer erkannt, Koordinate auf 1/10 Zelle genau | EPSG in 0 von 30, Lage in 3 Varianten falsch | **6278 Systeme** gerechnet, Abweichung von PROJ unter 1 mm; Lage in allen Dateien richtig |
-| **Große Dateien** | 10 000 × 10 000 Zellen: erstes Bild unter 1 s, höchstens 1 GB Speicher | 10 bis 12 s bis zum ersten Bild, bis 1,2 GB | Lesen 1 bis 2 s, danach 8 s für den Wertebereich |
+| **Große Dateien** | 10 000 × 10 000 Zellen: erstes Bild unter 1 s, höchstens 1 GB Speicher | 10 bis 12 s bis zum ersten Bild, bis 1,2 GB | **0,5 bis 0,7 s** bis zum ersten Bild bei frisch gestartetem Java, 0,05 bis 0,5 s im laufenden Programm; höchstens **0,6 GB** |
 | **Rechnen** | Slope, Aspect und Co. wie GDAL, Abweichung unter 0,01° | nicht vorhanden | unverändert |
 | **Schreiben** | GDAL und QGIS lesen jede exportierte Datei fehlerfrei | nur PNG ohne Lage | unverändert |
-| **Bedienung** | nichts friert ein, lange Vorgänge abbrechbar, jede Funktion über Menü und Taste | drei Knöpfe, kein Menü | dazu Dateiauskunft, Koordinaten und Bandauswahl |
+| **Bedienung** | nichts friert ein, lange Vorgänge abbrechbar, jede Funktion über Menü und Taste | drei Knöpfe, kein Menü | dazu Dateiauskunft, Koordinaten, Bandauswahl, Verschieben; Lesen läuft im Hintergrund und bricht ab, sobald es überflüssig wird |
 
 ## Prüfreihe Lesen
 
@@ -54,13 +54,38 @@ in PROJ der genaueste Übergang, dessen Gebiet den Ort enthält. Für ein Raster
 Zellen zusammenpassen. Am Rand solcher Gebiete kann PROJ für einzelne Punkte anders wählen; der Unterschied bleibt in der
 Größenordnung der angezeigten Genauigkeit. Außerhalb aller Gebiete steht „keine Genauigkeit bekannt“ dabei.
 
+## Prüfreihe Große Dateien
+
+`test/com/dan/f3dterrain/Phase3Check.java`, in NetBeans mit Umschalt+F6, Dauer 15 bis 60 Sekunden, braucht vorübergehend
+500 MB im Ordner für Zwischendateien. Der Lauf schreibt seine Raster selbst aus einer Formel und rechnet jede gelesene
+Zelle nach.
+
+| Gruppe | Umfang |
+|---|---|
+| Verteilung der Werte gegen sortierte Zellen | 4 Datensätze mit je 1 Million Werten, Perzentile auf 1/1000 genau |
+| Raster mit 4,9 Millionen Zellen: Stichprobe, Übersichten, Ausschnitte, Einzelzellen, Wertebereich | 10 Bauarten |
+| Abbrechen | Schließen beendet das Durchlesen sofort, die Datei ist danach frei |
+| Ansicht und Netz | Verschieben, Zoom zum Mauszeiger, Drehpunkt, lückenloser Übergang vom groben zum feinen Netz |
+| 10 000 × 10 000 Zellen mit höchstens 768 MB Arbeitsspeicher | 3 Bauarten, erstes Bild jeweils unter 1 s |
+
+Gemessen auf zwei Prozessorkernen, Java jedes Mal frisch gestartet, die Datei schon im Zwischenspeicher des Systems:
+
+| Datei | Erstes Bild | Ganz gelesen | Vor Phase 3 |
+|---|---|---|---|
+| unkomprimiert, Streifen | 0,5 s | 1,2 s | 6,1 s |
+| Deflate, Kacheln zu 256 | 0,6 s | 2,1 s | 7,1 s |
+| Deflate, Kacheln mit Übersichten | 0,7 s | 1,4 s | 7,3 s |
+
+Die letzte Spalte stammt von Dateien derselben Größe und Bauart aus GDAL. Das ganze Programm mit Fenster belegte nach
+vier solchen Dateien hintereinander, samt Zoomen und Drehen, 0,5 GB, vorher schon die einzelne Datei bis zu 1,5 GB.
+
 ## Aufbau
 
 | Schicht | Aufgabe | Kennt |
 |---|---|---|
 | **Koordinaten** (`com.dan.crs`) | Register, Projektionen, Wechsel des Bezugssystems | nur Java |
 | **GeoTIFF** (`com.dan.geotiff`) | Dateien und Begleitdateien lesen, später schreiben | Koordinaten |
-| **Raster** (`com.dan.raster`) | Laden, Lage und Maße am Boden, Statistik, Auswertungen | GeoTIFF, Koordinaten |
+| **Raster** (`com.dan.raster`) | Öffnen, Übersichten und Ausschnitte, Lage und Maße am Boden, Statistik, Auswertungen | GeoTIFF, Koordinaten |
 | **Ansichten** | Karte (2D) und Gelände (3D) | Raster, Swing |
 | **Anwendung** | Menü, Ebenen, Werkzeuge, Export, Oracle | alles darunter, FStyle, ab Phase 4 Steuerhaus |
 
@@ -86,10 +111,12 @@ Jede Phase ist eine eigene Lieferung, die das Programm lauffähig hinterlässt, 
 - Vorgezogen aus Phase 3: 3D-Bild auf allen Kernen, weil das Fenster jetzt maximiert startet
 - **Fertig, wenn** Eckpunkte und Umrechnungen mit GDAL/PROJ übereinstimmen
 
-### Phase 3: Große Dateien und Tempo
-- Kacheln nach Bedarf laden, fester Speicherrahmen, eingebettete Übersichten nutzen oder selbst anlegen
+### Phase 3: Große Dateien und Tempo (erledigt 17.12.2026)
+- Gelesen wird, was zu sehen ist; im Speicher bleiben nur verkleinerte Fassungen, eingebettete oder selbst angelegte
+- Das erste Bild entsteht aus einer Übersicht oder Stichprobe, danach liest das Programm im Hintergrund einmal alles
 - Wertebereich aus dem Histogramm statt durch Sortieren aller Zellen
-- 3D-Bild mit feinerem Netz beim Heranzoomen (gezeichnet wird seit Phase 2 schon auf allen Kernen)
+- 3D-Bild mit feinerem Netz beim Heranzoomen, bis jede Zelle eine Ecke ist; Verschieben, Zoom zum Mauszeiger
+- Dazugekommen: weiche Schummerung statt einer Farbe je Dreieck, Fortschritt in Statuszeile und Dateiauskunft
 - **Fertig, wenn** die Ziele der Tabelle oben erreicht sind
 
 ### Phase 4: Oberfläche
@@ -143,6 +170,11 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
   Punktes fragt zuerst nach der Breite, weil Kartendienste sie so ausgeben.
 - **Höhen werden nicht abgeschnitten.** Die Darstellung reicht vom tiefsten bis zum höchsten Punkt; nur weit abgesetzte
   Einzelwerte und Werte, die keine Höhen sind, werden begrenzt.
+- **Kein Kachel-Zwischenspeicher:** Ein Ausschnitt ist in wenigen Millisekunden gelesen, das Betriebssystem hält die
+  Datei ohnehin vor. Was im Speicher steht, bleibt dadurch klein und vorhersehbar: höchstens 45 Millionen Zellen, rund 180 MB.
+- **Einstellungen für Java:** `-XX:+UseSerialGC -Xms128m` stehen in `build.xml` (für die `.exe`) und in
+  `nbproject/project.properties` (für Run). Ohne sie reserviert Java auf einem Rechner mit 64 GB gleich 1 GB und mehr,
+  ohne es zu brauchen. Eine feste Obergrenze gibt es nicht, damit auch ungewöhnlich gebaute Dateien aufgehen.
 - **LERC, WebP und andere seltene Verfahren** laufen über ein installiertes GDAL oder QGIS, alles Gängige ist eingebaut.
 
 ## Stand
@@ -153,3 +185,4 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
 | 17.12.2026 | Ant-Target `exe`, Prüfreihe Lesen aufgestellt, Fahrplan |
 | 17.12.2026 | **Phase 1:** eigener Leser, NoData und Masken, Bandauswahl, Dateiauskunft, `FStyle.jar`, neuer Name |
 | 17.12.2026 | **Phase 2:** Koordinatensysteme und Umrechnung, Begleitdateien, Maße am Boden, maßstäbliches 3D-Bild, Fenster „Koordinaten“, Start maximiert |
+| 17.12.2026 | **Phase 3:** große Dateien ohne Wartezeit, Verschieben und Zoom bis zur Zelle, weiche Schummerung, kleiner Speicherbedarf |

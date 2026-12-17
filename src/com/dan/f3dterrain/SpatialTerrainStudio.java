@@ -193,6 +193,8 @@ public final class SpatialTerrainStudio {
     }
 
     public static void main(String[] args) {
+        // Unter Linux kann sich Java aufhängen, wenn diese Klasse erst beim ersten Fenster geladen wird
+        MouseEvent.getMouseModifiersText(0);
         SwingUtilities.invokeLater(SpatialTerrainStudio::new);
     }
 }

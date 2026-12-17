@@ -6,6 +6,7 @@ import com.dan.ficons.FIconType;
 import com.dan.flabel.FLabel;
 import com.dan.ftable.FScrollPane;
 import com.dan.geotiff.GeoTiffFile;
+import com.dan.raster.BandStatistics;
 import com.dan.raster.FileReport;
 
 import javax.swing.BorderFactory;
@@ -112,6 +113,11 @@ final class FileInfoDialog {
             }
         });
         status.setText("Kennzahlen werden gerechnet …");
+        worker.addPropertyChangeListener(e -> {
+            if ("progress".equals(e.getPropertyName()) && !worker.isDone()) {
+                status.setText("Kennzahlen werden gerechnet … " + e.getNewValue() + " %");
+            }
+        });
         worker.execute();
         dialog.setVisible(true);
     }
@@ -122,8 +128,15 @@ final class FileInfoDialog {
             protected Void doInBackground() throws Exception {
                 try (GeoTiffFile f = GeoTiffFile.open(file.toPath())) {
                     publish(FileReport.structure(f));
-                    for (int b = 0; b < f.getBandCount() && !isCancelled(); b++) {
-                        publish(FileReport.statistics(f, b));
+                    int bands = f.getBandCount();
+                    for (int b = 0; b < bands; b++) {
+                        int band = b;
+                        BandStatistics s = BandStatistics.compute(f, b, this::isCancelled,
+                                p -> setProgress((int) (100 * (band + p) / bands)));
+                        if (s == null) {
+                            return null;
+                        }
+                        publish(FileReport.statistics(f, b, s));
                     }
                 }
                 return null;

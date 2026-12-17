@@ -115,7 +115,7 @@ public final class FileReport {
         if (!g.getTransformSource().isEmpty()) {
             add("Zuordnung", "aus " + g.getTransformSource());
         }
-        RasterLocation l = RasterLocation.of(g, f.getWidth(), f.getHeight(), f.getWidth(), f.getHeight(), false, false);
+        RasterLocation l = RasterLocation.of(g, f.getWidth(), f.getHeight(), false, false);
         String assumed = l.getBasis() != RasterLocation.Basis.ASSUMED ? ""
                 : l.getCrs() == null ? " (Einheit nicht angegeben, als Meter angenommen)" : " (Länge und Breite in Grad angenommen)";
         String unit = crs != null ? " " + crs.getUnitName() : "";
@@ -177,8 +177,12 @@ public final class FileReport {
 
     /** Ergänzt die Kennzahlen eines Bandes; liest alle seine Zellen. */
     public static FileReport statistics(GeoTiffFile f, int band) throws IOException {
+        return statistics(f, band, BandStatistics.compute(f, band));
+    }
+
+    /** Wie {@link #statistics(GeoTiffFile, int)}, mit schon gerechneten Kennzahlen. */
+    public static FileReport statistics(GeoTiffFile f, int band, BandStatistics s) {
         FileReport r = new FileReport();
-        BandStatistics s = BandStatistics.compute(f, band);
         GdalMetadata m = f.getMetadata();
         r.heading(RasterLoader.bandNames(f)[band]);
         long total = s.valid() + s.empty();

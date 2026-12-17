@@ -1,6 +1,7 @@
 package com.dan.geotiff;
 
 import java.io.IOException;
+import java.lang.ref.SoftReference;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.stream.IntStream;
@@ -38,7 +39,13 @@ final class TiffImage {
     static final int PHOTO_YCBCR = 6;
 
     /** Unkomprimierte Streifen werden höchstens in Stücken dieser Größe geholt. */
-    private static final int CHUNK = 4 << 20;
+    private static final int CHUNK = 1 << 20;
+    private static final int LARGE_BLOCK = 4 << 20;
+
+    private record Large(int index, ByteBuffer data) { }
+
+    /** Der zuletzt entpackte sehr große Block. */
+    private volatile SoftReference<Large> large = new SoftReference<>(null);
 
     /** Nimmt eine Zeile eines Ausschnitts entgegen; Aufrufe kommen aus mehreren Threads, aber nie zweimal für dieselbe Stelle. */
     interface RowSink {
@@ -204,6 +211,86 @@ final class TiffImage {
         }
     }
 
+    /** Nimmt die Werte einer Stichprobenzeile entgegen: {@code out[i]} gehört zur Spalte {@code cols[first + i]}. */
+    interface SampleSink {
+        void put(int first, int rowIndex, double[] out, int count);
+    }
+
+    /**
+     * Liest einzelne Zellen: alle Kreuzungen der angegebenen Spalten und Zeilen (beide aufsteigend). Entpackt werden nur
+     * Blöcke, in denen eine davon liegt.
+     */
+    void sample(int band, int[] cols, int[] rows, double fill, SampleSink sink) throws IOException {
+        if (!Codecs.isBuiltIn(compression)) {
+            throw GeoTiffException.unsupported("Die Kompression " + Codecs.name(compression) + " ist nicht eingebaut");
+        }
+        int[] colRuns = runs(cols, blockWidth);
+        int[] rowRuns = runs(rows, blockHeight);
+        int nc = colRuns.length - 1;
+        int total = Math.multiplyExact(nc, rowRuns.length - 1);
+        try {
+            IntStream.range(0, total).parallel().forEach(i -> {
+                try {
+                    sampleBlock(band, cols, colRuns[i % nc], colRuns[i % nc + 1], rows, rowRuns[i / nc], rowRuns[i / nc + 1], fill, sink);
+                } catch (IOException ex) {
+                    throw new Wrapped(ex);
+                }
+            });
+        } catch (Wrapped ex) {
+            throw ex.unwrap();
+        }
+    }
+
+    /** Anfänge der Abschnitte, die im selben Block liegen, dazu am Ende die Länge. */
+    private static int[] runs(int[] at, int block) {
+        int[] out = new int[at.length + 1];
+        int n = 0;
+        for (int i = 0; i < at.length; i++) {
+            if (i == 0 || at[i] / block != at[i - 1] / block) {
+                out[n++] = i;
+            }
+        }
+        out[n++] = at.length;
+        return java.util.Arrays.copyOf(out, n);
+    }
+
+    /** Zellen, die für eine Stichprobe zu entpacken wären. */
+    long sampleCost(int[] cols, int[] rows) {
+        long blocks = (long) (runs(cols, blockWidth).length - 1) * (runs(rows, blockHeight).length - 1);
+        return plain() ? (long) (runs(cols, blockWidth).length - 1) * blockWidth * rows.length : blocks * blockWidth * blockHeight;
+    }
+
+    /** {@code true}: Zeilen lassen sich einzeln aus der Datei holen, ohne den ganzen Block zu entpacken. */
+    private boolean plain() {
+        return compression == Codecs.NONE && fillOrder != 2;
+    }
+
+    private void sampleBlock(int band, int[] cols, int c0, int c1, int[] rows, int r0, int r1, double fill, SampleSink sink) throws IOException {
+        int col = cols[c0] / blockWidth;
+        int row = rows[r0] / blockHeight;
+        int index = row * across + col + (separate ? band * across * down : 0);
+        int from = cols[c0] - col * blockWidth;
+        int span = cols[c1 - 1] - cols[c0] + 1;
+        double[] line = new double[span];
+        double[] out = new double[c1 - c0];
+        boolean missing = counts[index] == 0 || offsets[index] == 0;
+        ByteBuffer b = missing || plain() ? null : decode(index);
+        for (int r = r0; r < r1; r++) {
+            int inBlock = rows[r] - row * blockHeight;
+            if (missing) {
+                java.util.Arrays.fill(line, fill);
+            } else if (b != null) {
+                row(b, inBlock, from, span, separate ? 0 : band, line);
+            } else {
+                row(src.read(offsets[index] + (long) inBlock * rowBytes, rowBytes), 0, from, span, separate ? 0 : band, line);
+            }
+            for (int c = c0; c < c1; c++) {
+                out[c - c0] = line[cols[c] - cols[c0]];
+            }
+            sink.put(c0, r, out, c1 - c0);
+        }
+    }
+
     private static final class Wrapped extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
@@ -253,8 +340,23 @@ final class TiffImage {
         }
     }
 
-    /** Entpackt einen Block vollständig. */
+    /**
+     * Entpackt einen Block vollständig. Manche Programme schreiben das ganze Bild in einen einzigen Streifen; ein so
+     * großer Block bleibt stehen, solange Speicher da ist, damit nicht jeder Ausschnitt ihn neu entpackt.
+     */
     private ByteBuffer decode(int index) throws IOException {
+        if ((long) rowBytes * rowsIn(index) < LARGE_BLOCK) {
+            return unpack(index);
+        }
+        Large l = large.get();
+        if (l == null || l.index != index) {
+            l = new Large(index, unpack(index));
+            large = new SoftReference<>(l);
+        }
+        return l.data;
+    }
+
+    private ByteBuffer unpack(int index) throws IOException {
         int rows = rowsIn(index);
         long size = (long) rowBytes * rows;
         if (size > Integer.MAX_VALUE - 16) {
