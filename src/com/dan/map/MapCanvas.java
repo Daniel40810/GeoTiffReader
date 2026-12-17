@@ -27,10 +27,12 @@ import java.util.function.BooleanSupplier;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
+import com.dan.layer.Drawing;
 import com.dan.layer.Layer;
 import com.dan.layer.LayerLoader;
 import com.dan.layer.Prober;
 import com.dan.layer.SceneFrame;
+import com.dan.layer.Sketch;
 import com.dan.layer.Stage;
 import com.dan.layer.Stage.ViewState;
 import com.dan.raster.Picture;
@@ -44,6 +46,7 @@ import com.dan.raster.RasterLocation;
  *   <li><b>Ziehen:</b> verschieben, auch mit den Pfeiltasten</li>
  *   <li><b>Mausrad:</b> Zoom auf die Stelle unter dem Mauszeiger, + und − auf die Bildmitte</li>
  *   <li><b>Doppelklick:</b> alles einpassen</li>
+ *   <li><b>Beim Messen</b> setzt ein Klick einen Punkt, siehe {@link Pen}</li>
  * </ul>
  * Beim Heranzoomen erscheinen zuletzt die einzelnen Zellen mit ihren Werten.
  * Gezeichnet wird im Hintergrund; bis das neue Bild fertig ist, steht das
@@ -106,6 +109,22 @@ public final class MapCanvas extends JPanel implements Stage.View {
     private transient Raster unreadable;
 
     private transient Prober prober;
+    private final transient Pen pen = new Pen(this, new Pen.Paper() {
+        @Override
+        public double[] modelAt(int x, int y) {
+            return hasContent() ? toModel(x + 0.5, y + 0.5) : null;
+        }
+
+        @Override
+        public SketchPainter.Screen screen() {
+            return onScreen(centreX, centreY, scale, getWidth(), getHeight());
+        }
+
+        @Override
+        public SceneFrame frame() {
+            return hasContent() ? frame : null;
+        }
+    });
     private transient Runnable moved = () -> { };
     private transient Runnable fitAction = this::fitView;
     private transient BiConsumer<Graphics2D, Dimension> decorator = (g, d) -> { };
@@ -125,6 +144,11 @@ public final class MapCanvas extends JPanel implements Stage.View {
 
     public void setProber(Prober p) {
         prober = p;
+    }
+
+    /** Zeigt diese Zeichnung und lässt sie mit der Maus entstehen. */
+    public void setDrawing(Drawing d) {
+        pen.use(d);
     }
 
     /** Wird gerufen, wenn der Benutzer die Karte verschoben oder vergrößert hat. */
@@ -439,6 +463,9 @@ public final class MapCanvas extends JPanel implements Stage.View {
             @Override
             public void mousePressed(MouseEvent e) {
                 requestFocusInWindow();
+                if (pen.pressed(e)) {
+                    return;
+                }
                 last = e.getPoint();
                 setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
             }
@@ -447,11 +474,12 @@ public final class MapCanvas extends JPanel implements Stage.View {
             public void mouseReleased(MouseEvent e) {
                 last = null;
                 setCursor(null);
+                pen.released(e);
             }
 
             @Override
             public void mouseDragged(MouseEvent e) {
-                if (last != null) {
+                if (!pen.dragged(e) && last != null) {
                     pan(e.getX() - last.x, e.getY() - last.y);
                     last = e.getPoint();
                 }
@@ -460,17 +488,19 @@ public final class MapCanvas extends JPanel implements Stage.View {
 
             @Override
             public void mouseMoved(MouseEvent e) {
+                pen.moved(e);
                 point(e.getPoint());
             }
 
             @Override
             public void mouseExited(MouseEvent e) {
+                pen.exited();
                 point(null);
             }
 
             @Override
             public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e) && !pen.isBusy()) {
                     fitAction.run();
                 }
             }
@@ -520,6 +550,14 @@ public final class MapCanvas extends JPanel implements Stage.View {
     public double[] toModel(double x, double y) {
         ensureFit();
         return new double[] {centreX + (x - getWidth() / 2.0) / scale, centreY - (y - getHeight() / 2.0) / scale};
+    }
+
+    private static SketchPainter.Screen onScreen(double cx, double cy, double scale, int w, int h) {
+        return (x, y, out) -> {
+            out[0] = (x - cx) * scale + w / 2.0;
+            out[1] = (cy - y) * scale + h / 2.0;
+            return true;
+        };
     }
 
     private Point toScreen(double x, double y) {
@@ -634,6 +672,7 @@ public final class MapCanvas extends JPanel implements Stage.View {
             }
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            SketchPainter.paint(g, getSize(), pen.getSketch(), frame, onScreen(centreX, centreY, scale, getWidth(), getHeight()), true, getFont().deriveFont(12f));
             if (twin != null) {
                 Point p = toScreen(twin[0], twin[1]);
                 Marks.twin(g, p.x, p.y);
@@ -670,7 +709,7 @@ public final class MapCanvas extends JPanel implements Stage.View {
     /** Die Ansicht mit allem, was darauf eingeblendet ist, für den Export; nicht im Oberflächen-Thread. */
     public BufferedImage renderSnapshot() throws IOException, InterruptedException {
         MapRenderer.Region[] r = new MapRenderer.Region[1];
-        Object[] state = new Object[3];
+        Object[] state = new Object[5];
         try {
             SwingUtilities.invokeAndWait(() -> {
                 ensureFit();
@@ -678,6 +717,8 @@ public final class MapCanvas extends JPanel implements Stage.View {
                 state[0] = items;
                 state[1] = light();
                 state[2] = hasContent() && cellSize() >= GRID_FROM ? topAt(centreX, centreY) : null;
+                state[3] = pen.getSketch();
+                state[4] = frame;
             });
         } catch (java.lang.reflect.InvocationTargetException ex) {
             throw new IOException(ex.getCause());
@@ -695,6 +736,12 @@ public final class MapCanvas extends JPanel implements Stage.View {
         }
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        MapRenderer.Region v = r[0];
+        SketchPainter.paint(g, new Dimension(out.getWidth(), out.getHeight()), (Sketch) state[3], (SceneFrame) state[4], (x, y, p) -> {
+            p[0] = (x - v.left()) / v.step();
+            p[1] = (v.top() - y) / v.step();
+            return true;
+        }, true, getFont().deriveFont(12f));
         decorator.accept(g, new Dimension(out.getWidth(), out.getHeight()));
         g.dispose();
         return out;

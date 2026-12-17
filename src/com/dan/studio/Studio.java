@@ -6,26 +6,34 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.InvalidPathException;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import com.dan.f3dterrain.F3DTerrainCanvas;
 import com.dan.f3dterrain.TerrainSceneBuilder;
 import com.dan.geotiff.GeoTiffFile;
+import com.dan.layer.Calculation;
+import com.dan.layer.Drawing;
 import com.dan.layer.ElevationClipRange;
 import com.dan.layer.Layer;
 import com.dan.layer.LayerLoader;
 import com.dan.layer.LayerStack;
 import com.dan.layer.Prober;
 import com.dan.layer.SceneFrame;
+import com.dan.layer.Sketch;
 import com.dan.layer.Stage;
 import com.dan.layer.Stage.ViewState;
 import com.dan.layer.Style;
 import com.dan.map.Decoration;
 import com.dan.map.MapCanvas;
 import com.dan.raster.Analysis;
+import com.dan.raster.Crop;
 import com.dan.raster.Raster;
 import com.dan.raster.RasterLocation;
+import com.dan.raster.Resampling;
+import com.dan.raster.Step;
 
 /**
  * Das Programm ohne sein Fenster: Ebenen, 3D-Ansicht, Projekt und was der
@@ -48,9 +56,12 @@ public final class Studio {
     final MapCanvas map = new MapCanvas(stage);
     final F3DTerrainCanvas canvas = new F3DTerrainCanvas();
     final TerrainSceneBuilder scene = new TerrainSceneBuilder(stage, canvas);
+    /** Die Messung, die in beiden Ansichten zu sehen ist. */
+    final Drawing drawing = new Drawing();
 
     private Messages messages = (t, o) -> { };
     private Runnable projectListener = () -> { };
+    private Runnable toolListener = () -> { };
     private File projectFile;
     private String savedContent = "";
     /** Beim Öffnen eines Projekts bestimmt die Datei, was zu sehen ist. */
@@ -58,6 +69,8 @@ public final class Studio {
     private ViewPane.Mode mode = ViewPane.Mode.BOTH;
     /** Die Ansichten gleichen sich ab, sobald beide dasselbe zeigen; {@code null}: Das tun sie schon. */
     private Runnable catchUp;
+    /** Ebenen, die verschwinden, sobald die zu sehen ist, die aus ihnen entstand. */
+    private final Map<Layer, Layer> replaced = new IdentityHashMap<>();
 
     public Studio(StudioSettings settings) {
         this.settings = settings;
@@ -69,7 +82,16 @@ public final class Studio {
             if (!restoring && layer.isVisible()) {
                 makeRoom(layer, false);
             }
-            say("„" + layer + "“ " + (layer.getAnalysis() == null ? "geöffnet: " : "gerechnet: ") + LayerPanel.describe(layer), Tone.INFO);
+            Layer before = replaced.remove(layer);
+            if (before != null && before.isVisible() && layers.getLayers().contains(before)) {
+                stage.keepView();
+                if (mode.hasMap() ? map.isFitted() : canvas.isFitted()) {
+                    stage.fitWhenShown(); // war alles im Bild, soll auch das Neue es füllen
+                }
+                layers.setVisible(before, false);
+            }
+            say("„" + layer + "“ " + (layer.isDerived() ? "gerechnet: " : "geöffnet: ") + LayerPanel.describe(layer)
+                    + (before == null ? "" : "; „" + before + "“ ist jetzt ausgeblendet"), Tone.INFO);
         });
         String empty = "Noch nichts geöffnet\nRaster oder Projekt hierher ziehen\noder mit Strg+O eine Datei öffnen";
         canvas.setEmptyText(empty);
@@ -83,6 +105,13 @@ public final class Studio {
     private void link() {
         map.setProber(prober);
         scene.setProber(prober);
+        map.setDrawing(drawing);
+        canvas.setDrawing(drawing);
+        layers.addListener((layer, change) -> {
+            if (change == LayerStack.Change.LIST && layers.isEmpty()) {
+                drawing.clear();
+            }
+        });
         map.setMoveListener(() -> {
             if (!map.isFitted()) {
                 scene.keepView();
@@ -319,6 +348,15 @@ public final class Studio {
         messages = m;
     }
 
+    /** Wird gerufen, wenn sich ändert, welches Werkzeug an ist. */
+    void setToolListener(Runnable l) {
+        toolListener = l;
+    }
+
+    void repaintTools() {
+        toolListener.run();
+    }
+
     /** Wird gerufen, wenn Projekt oder Liste der letzten Dateien wechseln. */
     void setProjectListener(Runnable l) {
         projectListener = l;
@@ -350,7 +388,7 @@ public final class Studio {
         }
         for (File f : files) {
             Layer.Source source = Layer.Source.of(f);
-            Layer known = layers.getLayers().stream().filter(l -> l.getSource().equals(source)).findFirst().orElse(null);
+            Layer known = layers.getLayers().stream().filter(l -> l.getSource().equals(source) && !l.isDerived()).findFirst().orElse(null);
             if (known != null) {
                 layers.setActive(known);
                 setVisible(known, true);
@@ -435,7 +473,7 @@ public final class Studio {
     // ------------------------------------------------------------------ Ebenen
 
     void duplicate(Layer l) {
-        Layer copy = new Layer(l.getSource(), l.getBand(), l.getPaletteName(), l.getStyle(), l.getAnalysis());
+        Layer copy = new Layer(l.getSource(), l.getBand(), l.getPaletteName(), l.getStyle(), l.getSteps());
         restoring = false;
         layers.add(copy, layers.getLayers().indexOf(l));
         layers.rename(copy, copyName(l.getName()));
@@ -460,14 +498,25 @@ public final class Studio {
             say(from.getRaster().getMetadata().getLocation().isMetric() ? "Die Werte von „" + from + "“ sind vermutlich keine Höhen; gerechnet wird, als wären es Meter"
                     : "„" + from + "“ nennt keine Lage; gerechnet wird, als wäre jede Zelle 1 × 1 m groß", Tone.INFO);
         }
-        place(new Layer(from.getSource(), from.getBand(), null, null, a), from);
+        place(new Layer(from.getSource(), from.getBand(), null, null, join(heights(from), a)), from);
+    }
+
+    /** Der Rechenweg ohne Auswertung, also bis zu den Höhen, aus denen sie entstand. */
+    private static List<Step> heights(Layer l) {
+        return l.getSteps().stream().filter(s -> !(s instanceof Analysis)).toList();
+    }
+
+    private static List<Step> join(List<Step> steps, Step last) {
+        List<Step> out = new ArrayList<>(steps);
+        out.add(last);
+        return out;
     }
 
     /** Legt Höhenlinien der ausgewählten Ebene als eigene Ebene darüber. */
     void contours() {
         Layer from = layers.getActive();
         String palette = from.getAnalysis() == null ? from.getPaletteName() : null;
-        Layer made = new Layer(from.getSource(), from.getBand(), palette, Style.PLAIN.withMode(Style.Mode.LINES));
+        Layer made = new Layer(from.getSource(), from.getBand(), palette, Style.PLAIN.withMode(Style.Mode.LINES), heights(from));
         place(made, from);
         layers.rename(made, "Höhenlinien · " + from.getSource().title());
     }
@@ -489,6 +538,80 @@ public final class Studio {
                 return next;
             }
         }
+    }
+
+    // ------------------------------------------------------------------ Messen und zuschneiden
+
+    /**
+     * Beginnt eine Messung.
+     *
+     * @param then läuft, sobald sie fertig ist, oder {@code null}
+     */
+    void measure(Sketch.Kind kind, Runnable then) {
+        drawing.start(kind, then);
+        say(switch (kind) {
+            case LINE -> "Strecke: Punkte anklicken; Doppelklick oder Eingabe schließt ab, Esc bricht ab";
+            case AREA -> "Fläche: Ecken anklicken; Doppelklick oder Eingabe schließt ab, Esc bricht ab";
+            case BOX -> "Rechteck: aufziehen oder zwei gegenüberliegende Ecken anklicken; Esc bricht ab";
+        }, Tone.INFO);
+    }
+
+    /** Die fertige Messung, wenn sie eine Strecke oder eine Fläche ist, wie verlangt, sonst {@code null}. */
+    Sketch finished(boolean closed) {
+        Sketch s = drawing.isActive() ? null : drawing.getSketch();
+        return s != null && s.isMeasurable() && s.isClosed() == closed ? s : null;
+    }
+
+    /** Schneidet die ausgewählte Ebene auf die gezeichnete Fläche zu; gibt es keine, wird zuerst ein Rechteck aufgezogen. */
+    void crop() {
+        Sketch s = finished(true);
+        if (s == null) {
+            measure(Sketch.Kind.BOX, () -> {
+                cut(drawing.getSketch());
+                drawing.clear();
+            });
+        } else {
+            cut(s);
+        }
+    }
+
+    private void cut(Sketch s) {
+        Layer from = layers.getActive();
+        if (from == null || !from.isReady()) {
+            return;
+        }
+        RasterLocation place = from.getRaster().getMetadata().getLocation();
+        try {
+            Crop c = s.crop(place);
+            c.check(place);
+            replace(from, join(from.getSteps(), c));
+        } catch (IllegalArgumentException ex) {
+            say("„" + from + "“ ließ sich nicht zuschneiden: " + ex.getMessage(), Tone.ERROR);
+        }
+    }
+
+    /** Bringt die ausgewählte Ebene auf ein anderes Gitter. */
+    void resample(Layer from, Resampling r) {
+        replace(from, join(from.getSteps(), r));
+    }
+
+    /** Legt eine Ebene an, die denselben Inhalt zeigt, aber anders gerechnet; die alte weicht, sobald die neue da ist. */
+    private void replace(Layer from, List<Step> steps) {
+        Layer made = new Layer(from.getSource(), from.getBand(), from.getPaletteName(), from.getChosenStyle(), steps);
+        if (from.isVisible()) {
+            replaced.put(made, from);
+        }
+        place(made, from);
+    }
+
+    /** Legt das Ergebnis einer Formel als Ebene über die ausgewählte. */
+    void calculate(Calculation c) {
+        Layer above = layers.getActive();
+        restoring = false;
+        Layer made = new Layer(Layer.Source.of(c), 0, null, null);
+        layers.add(made, above == null ? 0 : layers.getLayers().indexOf(above));
+        layers.setActive(made);
+        loader.load(made);
     }
 
     void stepBand(Layer l, int step) {
@@ -524,7 +647,7 @@ public final class Studio {
     Project snapshot() {
         List<Project.Entry> entries = new ArrayList<>();
         for (Layer l : layers.getLayers()) {
-            entries.add(new Project.Entry(l.getSource(), l.getBand(), l.getPaletteName() == null ? "" : l.getPaletteName(), l.getName(), l.isVisible(), l.getChosenStyle(), l.getAnalysis()));
+            entries.add(new Project.Entry(l.getSource(), l.getBand(), l.getPaletteName() == null ? "" : l.getPaletteName(), l.getName(), l.isVisible(), l.getChosenStyle(), l.getSteps()));
         }
         ViewState v = getView();
         Project.View view = v == null ? null : new Project.View(layers.getLayers().indexOf(v.reference()), v.yaw(), v.pitch(), v.x(), v.y(), v.metres(),
@@ -535,11 +658,13 @@ public final class Studio {
 
     void restore(Project p) {
         layers.clear();
+        replaced.clear();
+        drawing.clear();
         restoring = true;
         setLight(p.light());
         List<Layer> made = new ArrayList<>();
         for (Project.Entry e : p.layers()) {
-            Layer l = new Layer(e.source(), e.band(), e.palette().isBlank() ? null : e.palette(), e.style(), e.analysis());
+            Layer l = new Layer(e.source(), e.band(), e.palette().isBlank() ? null : e.palette(), e.style(), e.steps());
             made.add(l);
             layers.add(l, layers.size());
             layers.rename(l, e.name());

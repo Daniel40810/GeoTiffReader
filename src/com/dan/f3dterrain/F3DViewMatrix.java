@@ -263,13 +263,14 @@ public final class F3DViewMatrix {
         }
     }
 
-    /** Bildpunkt einer einzelnen Stelle des Modells. */
+    /** Bildpunkt einer einzelnen Stelle des Modells und ihre Tiefe wie in {@link #projectAll}. */
     double[] project(double x, double y, double metres, F3DScene scene) {
         double[] m = rotation();
         double dx = x - targetX;
         double dy = y - targetY;
         double dz = scene.zOf(metres) - targetZ(scene);
-        return new double[] {screenCenterX + (dx * m[0] - dy * m[1]) * getScale(), screenCenterY - ((dx * m[1] + dy * m[0]) * m[2] + dz * m[3]) * getScale()};
+        double y1 = dx * m[1] + dy * m[0];
+        return new double[] {screenCenterX + (dx * m[0] - dy * m[1]) * getScale(), screenCenterY - (y1 * m[2] + dz * m[3]) * getScale(), dz * m[2] - y1 * m[3]};
     }
 
     /**

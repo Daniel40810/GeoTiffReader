@@ -14,25 +14,18 @@ import com.dan.raster.FileReport;
 import com.dan.raster.Raster;
 import com.dan.raster.RasterLocation;
 
-import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JTable;
-import javax.swing.SwingConstants;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
-import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GridBagLayout;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.datatransfer.StringSelection;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -42,8 +35,6 @@ import java.util.function.Predicate;
  * Bild zeigen lässt.
  */
 final class CoordinateDialog {
-
-    private static final int HITS = 60;
 
     private static final String[] NAMES = {"Links oben", "Rechts oben", "Rechts unten", "Links unten", "Mitte"};
 
@@ -108,7 +99,7 @@ final class CoordinateDialog {
         row(top, 3, label("Genauigkeit", Look.quiet()), accuracy);
         search.setToolTipText("EPSG-Nummer oder Teile des Namens, etwa 25832 oder „Gauss zone 3“");
 
-        style(table);
+        Tables.style(table, 1);
         FScrollPane scroll = new FScrollPane(table);
         scroll.setPreferredSize(new Dimension(820, 190));
         for (JComponent c : new JComponent[] {search, first, second}) {
@@ -168,7 +159,7 @@ final class CoordinateDialog {
                 locate();
             }
         });
-        search.getDocument().addDocumentListener(new Changed(() -> {
+        search.getDocument().addDocumentListener(Dialogs.changed(() -> {
             offer(search.getText());
             if (offered.isEmpty()) {
                 offer("");
@@ -177,29 +168,14 @@ final class CoordinateDialog {
                 choose(offered.get(0));
             }
         }));
-        first.getDocument().addDocumentListener(new Changed(this::locate));
-        second.getDocument().addDocumentListener(new Changed(this::locate));
+        first.getDocument().addDocumentListener(Dialogs.changed(this::locate));
+        second.getDocument().addDocumentListener(Dialogs.changed(this::locate));
     }
 
-    /** Ohne Suchtext die gebräuchlichen Systeme der Gegend, sonst die Treffer, solche für die Gegend zuerst. */
     private void offer(String text) {
-        List<Crs> list = new ArrayList<>();
-        if (text.isBlank()) {
-            list.addAll(centre == null ? List.of(CrsRegistry.wgs84()) : CrsRegistry.suitable(centre[0], centre[1]));
-            list.removeIf(c -> c.getCode() == source.getCode());
-        } else {
-            if (centre != null) {
-                list.addAll(CrsRegistry.search(text, centre[0], centre[1], HITS));
-            }
-            for (Crs c : CrsRegistry.search(text, Double.NaN, Double.NaN, HITS)) {
-                if (list.size() < HITS && !list.contains(c)) {
-                    list.add(c);
-                }
-            }
-        }
-        offered = list;
+        offered = CrsOffer.of(text, centre, source);
         filling = true;
-        targets.setModel(new DefaultComboBoxModel<Object>(list.toArray()));
+        targets.setModel(new DefaultComboBoxModel<Object>(offered.toArray()));
         filling = false;
     }
 
@@ -327,55 +303,5 @@ final class CoordinateDialog {
 
     private static void cell(JPanel panel, int x, int y, JComponent c, double weight) {
         Dialogs.cell(panel, x, y, c, weight);
-    }
-
-    private static void style(JTable table) {
-        table.setShowGrid(false);
-        table.setIntercellSpacing(new Dimension(0, 0));
-        table.setRowHeight(27);
-        table.setBackground(Look.deep());
-        table.setFillsViewportHeight(true);
-        table.getTableHeader().setReorderingAllowed(false);
-        table.getTableHeader().setPreferredSize(new Dimension(0, 28));
-        table.getTableHeader().setDefaultRenderer(new Cell(true));
-        table.setDefaultRenderer(Object.class, new Cell(false));
-    }
-
-    private static final class Cell extends DefaultTableCellRenderer {
-        private static final long serialVersionUID = 1L;
-        private final boolean header;
-
-        Cell(boolean header) {
-            this.header = header;
-        }
-
-        @Override
-        public Component getTableCellRendererComponent(JTable table, Object value, boolean selected, boolean focus, int row, int column) {
-            super.getTableCellRendererComponent(table, value, false, false, row, column);
-            setOpaque(true);
-            setFont(table.getFont().deriveFont(13f));
-            setForeground(header ? Look.GOLD : column == 0 ? Look.quiet() : Look.text());
-            setBackground(header ? Look.deep() : selected ? Look.selected() : Look.row(row));
-            setHorizontalAlignment(column == 0 ? SwingConstants.LEFT : SwingConstants.RIGHT);
-            setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 12));
-            return this;
-        }
-    }
-
-    private record Changed(Runnable action) implements DocumentListener {
-        @Override
-        public void insertUpdate(DocumentEvent e) {
-            action.run();
-        }
-
-        @Override
-        public void removeUpdate(DocumentEvent e) {
-            action.run();
-        }
-
-        @Override
-        public void changedUpdate(DocumentEvent e) {
-            // nur Schrift und Farbe
-        }
     }
 }

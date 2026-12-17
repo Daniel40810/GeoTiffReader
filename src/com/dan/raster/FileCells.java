@@ -88,9 +88,6 @@ record FileCells(GeoTiffFile file, int band) implements Cells {
     }
 
     @Override
-    public boolean mustRepeat() { return false; }
-
-    @Override
     public int rowsPerStep(int cells) {
         int w = file.getWidth();
         // Ein unkomprimierter Streifen lässt sich auch zum Teil lesen

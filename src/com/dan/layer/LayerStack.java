@@ -54,6 +54,10 @@ public final class LayerStack {
         listeners.add(l);
     }
 
+    public void removeListener(Listener l) {
+        listeners.remove(l);
+    }
+
     void fire(Layer layer, Change change) {
         for (Listener l : listeners) {
             l.layersChanged(layer, change);

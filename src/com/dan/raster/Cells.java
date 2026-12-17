@@ -9,7 +9,7 @@ import com.dan.geotiff.GeoTiffFile.CellRow;
 
 /**
  * Woher die Zellen eines Rasters kommen: aus einer Datei ({@link FileCells})
- * oder aus einer Rechnung über ein anderes Raster ({@link AnalysisCells}).
+ * oder aus einer Rechnung über andere Raster ({@link DerivedCells}).
  * Gezählt wird in der Zellfolge der Datei; Zellen ohne Daten sind {@code NaN}.
  */
 interface Cells extends Closeable {
@@ -59,9 +59,9 @@ interface Cells extends Closeable {
      */
     boolean pass(BooleanSupplier cancelled, DoubleConsumer progress, CellRow sink) throws IOException;
 
-    /** {@code true}: Beim letzten {@link #pass} zeigte sich, dass er mit falschen Annahmen begann; er ist zu wiederholen. */
-    boolean mustRepeat();
-
     /** Günstige Zeilenzahl, um ein Raster am Stück durchzulesen, zusammen mindestens {@code cells} Zellen. */
     int rowsPerStep(int cells);
+
+    /** Bricht ab, was in den Quellen einer Rechnung gerade läuft. */
+    default void stop() { }
 }

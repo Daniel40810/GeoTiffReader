@@ -20,6 +20,8 @@ import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 import com.dan.fDialog.FDialog;
 import com.dan.fbutton.FButton;
@@ -117,6 +119,26 @@ final class Dialogs {
         JPanel p = new JPanel(new GridBagLayout());
         p.setOpaque(false);
         return p;
+    }
+
+    /** Ruft {@code action} nach jeder Änderung eines Textes. */
+    static DocumentListener changed(Runnable action) {
+        return new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                action.run();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                action.run();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                // nur Schrift und Farbe
+            }
+        };
     }
 
     // ------------------------------------------------------------------ Dateien

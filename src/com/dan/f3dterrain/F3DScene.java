@@ -115,6 +115,33 @@ public final class F3DScene {
         return Double.NaN;
     }
 
+    /** Wie {@link #groundAt}, aber zwischen den Gitterpunkten gerechnet, damit eine Linie dem Gelände ohne Stufen folgt. */
+    double surfaceAt(double x, double y) {
+        for (Part p : parts) {
+            double[] c = p.place.cell(x, y);
+            double u = c[0] / p.place.getLocation().getWidth() * (p.mesh.getGridWidth() - 1);
+            double v = c[1] / p.place.getLocation().getHeight() * (p.mesh.getGridHeight() - 1);
+            if (u >= 0 && v >= 0 && u <= p.mesh.getGridWidth() - 1 && v <= p.mesh.getGridHeight() - 1) {
+                int i = (int) Math.min(p.mesh.getGridWidth() - 2, u);
+                int j = (int) Math.min(p.mesh.getGridHeight() - 2, v);
+                double sum = 0;
+                double weight = 0;
+                for (int k = 0; k < 4 && i >= 0 && j >= 0; k++) {
+                    float z = p.mesh.getZ(p.mesh.gridIndex(i + (k & 1), j + (k >> 1)));
+                    double g = ((k & 1) == 0 ? 1 - u + i : u - i) * ((k >> 1) == 0 ? 1 - v + j : v - j);
+                    if (z == z) {
+                        sum += g * z;
+                        weight += g;
+                    }
+                }
+                if (weight > 1e-6) {
+                    return metresAt(sum / weight);
+                }
+            }
+        }
+        return Double.NaN;
+    }
+
     double zOf(double metres) { return (metres - heights.zeroMetres) * zScale; }
 
     double metresAt(double z) { return heights.zeroMetres + z / zScale; }

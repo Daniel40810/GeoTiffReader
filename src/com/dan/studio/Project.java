@@ -11,13 +11,19 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.stream.Collectors;
 
+import com.dan.layer.Calculation;
 import com.dan.layer.Layer;
 import com.dan.layer.Style;
 import com.dan.raster.Analysis;
+import com.dan.raster.Crop;
+import com.dan.raster.Resampling;
+import com.dan.raster.Step;
 
 /**
  * Ein Projekt, wie es in der Datei steht: Ebenen, Ansicht und Licht. Die Datei
@@ -32,22 +38,29 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
 
     /** Endung der Projektdateien. */
     public static final String EXTENSION = "gtstudio";
-    /** Fassung 2 kennt Auswertungen und Höhenlinien. Ohne sie bleibt es bei 1, dann öffnet auch ein älteres Programm die Datei. */
-    private static final int VERSION = 2;
+    /**
+     * Fassung 2 kennt Auswertungen und Höhenlinien, Fassung 3 Zuschnitte, andere Gitter und Formeln. Geschrieben wird immer
+     * die kleinste, die genügt; dann öffnet auch ein älteres Programm die Datei, wenn es kann.
+     */
+    private static final int VERSION = 3;
 
     /**
      * @param palette leer: die für neue Dateien übliche
      * @param style    {@code null}: wie die Datei es nahelegt
-     * @param analysis was aus dem Band gerechnet wird, oder {@code null}
+     * @param steps    was der Reihe nach aus dem Band gerechnet wird
      */
-    public record Entry(Layer.Source source, int band, String palette, String name, boolean visible, Style style, Analysis analysis) {
+    public record Entry(Layer.Source source, int band, String palette, String name, boolean visible, Style style, List<Step> steps) {
 
         public Entry(Layer.Source source, int band, String palette, String name, boolean visible, Style style) {
-            this(source, band, palette, name, visible, style, null);
+            this(source, band, palette, name, visible, style, List.of());
         }
 
-        private boolean isNew() {
-            return analysis != null || style != null && (style.mode() == Style.Mode.LINES || !style.lines().equals(Style.Lines.PLAIN));
+        /** Die Fassung, die ein Programm kennen muss, um die Ebene zu verstehen. */
+        private int version() {
+            if (source.kind() == Layer.Kind.FORMULA || !isPlain(steps)) {
+                return 3;
+            }
+            return !steps.isEmpty() || style != null && (style.mode() == Style.Mode.LINES || !style.lines().equals(Style.Lines.PLAIN)) ? 2 : 1;
         }
     }
 
@@ -81,7 +94,7 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
     /** @param folder Ordner, auf den sich Pfade beziehen, oder {@code null} für absolute */
     String toText(Path folder) {
         StringBuilder sb = new StringBuilder("# GeoTIFF Studio, Projekt\n");
-        put(sb, "version", layers.stream().anyMatch(Entry::isNew) ? VERSION : 1);
+        put(sb, "version", layers.stream().mapToInt(Entry::version).max().orElse(1));
         put(sb, "ebenen", layers.size());
         put(sb, "ausgewaehlt", active + 1);
         for (int i = 0; i < layers.size(); i++) {
@@ -89,26 +102,11 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
             String k = "ebene." + (i + 1) + ".";
             sb.append('\n');
             put(sb, k + "name", e.name);
-            switch (e.source.kind()) {
-                case FILE -> {
-                    String near = relative(folder, e.source.file());
-                    if (near != null) {
-                        put(sb, k + "datei", near);
-                    }
-                    put(sb, k + "pfad", e.source.file().getPath());
-                }
-                case BUNDLED -> put(sb, k + "quelle", "beispiel");
-                case ORACLE -> {
-                    put(sb, k + "quelle", "oracle");
-                    put(sb, k + "nummer", e.source.id());
-                }
-            }
+            source(sb, k, e.source, folder);
             put(sb, k + "band", e.band + 1);
             put(sb, k + "palette", e.palette);
             put(sb, k + "sichtbar", e.visible ? "ja" : "nein");
-            if (e.analysis != null) {
-                analysis(sb, k, e.analysis);
-            }
+            steps(sb, k, e.steps);
             if (e.style != null) {
                 style(sb, k, e.style);
             }
@@ -131,6 +129,118 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
         put(sb, "licht.hoehe", light.altitude);
         put(sb, "farbskala.gemeinsam", light.commonRange ? "ja" : "nein");
         return sb.toString();
+    }
+
+    private static void source(StringBuilder sb, String k, Layer.Source s, Path folder) {
+        switch (s.kind()) {
+            case FILE -> {
+                String near = relative(folder, s.file());
+                if (near != null) {
+                    put(sb, k + "datei", near);
+                }
+                put(sb, k + "pfad", s.file().getPath());
+            }
+            case BUNDLED -> put(sb, k + "quelle", "beispiel");
+            case ORACLE -> {
+                put(sb, k + "quelle", "oracle");
+                put(sb, k + "nummer", s.id());
+            }
+            case FORMULA -> {
+                Calculation c = s.calculation();
+                put(sb, k + "quelle", "rechner");
+                put(sb, k + "formel", c.formula());
+                put(sb, k + "einheit", c.unit());
+                put(sb, k + "zellen", c.grid() + 1);
+                put(sb, k + "raster", c.operands().size());
+                for (int i = 0; i < c.operands().size(); i++) {
+                    Calculation.Operand o = c.operands().get(i);
+                    String r = k + "raster." + (i + 1) + ".";
+                    put(sb, r + "name", o.name());
+                    source(sb, r, o.source(), folder);
+                    put(sb, r + "band", o.band() + 1);
+                    steps(sb, r, o.steps());
+                }
+            }
+        }
+    }
+
+    private static Layer.Source calculation(Properties p, String k, Path folder) {
+        List<Calculation.Operand> all = new ArrayList<>();
+        int n = Math.min(whole(p, k + "raster", 0), p.size());
+        for (int i = 1; i <= n; i++) {
+            String r = k + "raster." + i + ".";
+            Layer.Source s = source(p, r, folder);
+            if (s != null) {
+                all.add(new Calculation.Operand(p.getProperty(r + "name", ""), s, Math.max(0, whole(p, r + "band", 1) - 1), steps(p, r)));
+            }
+        }
+        int grid = whole(p, k + "zellen", 1) - 1;
+        return all.isEmpty() ? null : Layer.Source.of(new Calculation(p.getProperty(k + "formel", ""), p.getProperty(k + "einheit", ""),
+                grid >= 0 && grid < all.size() ? grid : 0, all));
+    }
+
+    /** {@code true}: Der Rechenweg besteht höchstens aus einer Auswertung; dafür gibt es eine kürzere Schreibweise. */
+    private static boolean isPlain(List<Step> steps) {
+        return steps.isEmpty() || steps.size() == 1 && steps.get(0) instanceof Analysis;
+    }
+
+    private static void steps(StringBuilder sb, String k, List<Step> steps) {
+        if (isPlain(steps)) {
+            steps.forEach(s -> analysis(sb, k, (Analysis) s));
+            return;
+        }
+        put(sb, k + "schritte", steps.size());
+        for (int i = 0; i < steps.size(); i++) {
+            String n = k + "schritt." + (i + 1) + ".";
+            switch (steps.get(i)) {
+                case Analysis a -> analysis(sb, n, a);
+                case Crop c -> {
+                    put(sb, n + "zuschnitt", c.box() ? "rechteck" : "umriss");
+                    put(sb, n + "system", c.epsg());
+                    put(sb, n + "punkte", Arrays.stream(c.outline()).mapToObj(Double::toString).collect(Collectors.joining(" ")));
+                }
+                case Resampling r -> {
+                    put(sb, n + "gitter", word(r.method()));
+                    put(sb, n + "system", r.epsg());
+                    put(sb, n + "zelle.breite", r.cellWidth());
+                    put(sb, n + "zelle.hoehe", r.cellHeight());
+                }
+            }
+        }
+    }
+
+    private static List<Step> steps(Properties p, String k) {
+        List<Step> out = new ArrayList<>();
+        int n = Math.min(whole(p, k + "schritte", 0), p.size());
+        if (n == 0) {
+            Analysis a = analysis(p, k);
+            return a == null ? List.of() : List.of(a);
+        }
+        for (int i = 1; i <= n; i++) {
+            String s = k + "schritt." + i + ".";
+            Analysis a = analysis(p, s);
+            String cut = p.getProperty(s + "zuschnitt");
+            double[] at = numbers(p.getProperty(s + "punkte", ""));
+            Resampling.Method m = named(Resampling.Method.class, p.getProperty(s + "gitter"), null);
+            if (a != null) {
+                out.add(a);
+            } else if (cut != null && at.length >= 6 && at.length % 2 == 0) {
+                out.add(new Crop(whole(p, s + "system", 0), at, cut.trim().equals("rechteck")));
+            } else if (m != null) {
+                out.add(new Resampling(whole(p, s + "system", 0), number(p, s + "zelle.breite", 0), number(p, s + "zelle.hoehe", 0), m));
+            }
+        }
+        return out;
+    }
+
+    /** Zahlen mit Leerzeichen dazwischen; leer, wenn eine nicht zu lesen ist. */
+    private static double[] numbers(String text) {
+        try {
+            double[] v = text.isBlank() ? new double[0] : Arrays.stream(text.trim().split("\\s+")).mapToDouble(Double::parseDouble).toArray();
+            return Arrays.stream(v).allMatch(Double::isFinite) ? v : new double[0];
+        } catch (NumberFormatException ex) {
+            return new double[0];
+        }
     }
 
     private static void analysis(StringBuilder sb, String k, Analysis a) {
@@ -234,7 +344,9 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
             Map.entry(Analysis.Variant.COMBINED, "mitneigung"), Map.entry(Analysis.Variant.MULTIPLE, "vierlichter"), Map.entry(Analysis.Variant.SOFT, "weich"),
             Map.entry(Analysis.Variant.RANGE, "spannweite"), Map.entry(Analysis.Variant.RILEY, "riley"), Map.entry(Analysis.Variant.WILSON, "wilson"),
             Map.entry(Analysis.Variant.TPI, "tpi"), Map.entry(Analysis.Variant.PROFILE, "fallrichtung"), Map.entry(Analysis.Variant.TANGENT, "quer"),
-            Map.entry(Analysis.Variant.MEAN, "mittel"), Map.entry(Analysis.Gradient.HORN, "horn"), Map.entry(Analysis.Gradient.ZEVENBERGEN_THORNE, "zevenbergen"));
+            Map.entry(Analysis.Variant.MEAN, "mittel"), Map.entry(Analysis.Gradient.HORN, "horn"), Map.entry(Analysis.Gradient.ZEVENBERGEN_THORNE, "zevenbergen"),
+            Map.entry(Resampling.Method.NEAREST, "naechste"), Map.entry(Resampling.Method.BILINEAR, "bilinear"), Map.entry(Resampling.Method.CUBIC, "kubisch"),
+            Map.entry(Resampling.Method.MEAN, "mittel"));
 
     private static String word(Enum<?> e) {
         return WORDS.get(e);
@@ -304,7 +416,7 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
             Layer.Source s = source(p, k, folder);
             if (s != null) {
                 String name = p.getProperty(k + "name", s.title());
-                layers.add(new Entry(s, Math.max(0, whole(p, k + "band", 1) - 1), p.getProperty(k + "palette", ""), name, yes(p, k + "sichtbar", true), style(p, k), analysis(p, k)));
+                layers.add(new Entry(s, Math.max(0, whole(p, k + "band", 1) - 1), p.getProperty(k + "palette", ""), name, yes(p, k + "sichtbar", true), style(p, k), steps(p, k)));
             }
         }
         View view = p.containsKey("ansicht.drehung") ? new View(whole(p, "ansicht.bezug", 1) - 1, (float) number(p, "ansicht.drehung", 45),
@@ -333,6 +445,9 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
             }
             case "oracle" -> {
                 return Layer.Source.oracle(p.getProperty(k + "nummer", ""));
+            }
+            case "rechner" -> {
+                return calculation(p, k, folder);
             }
             default -> { }
         }

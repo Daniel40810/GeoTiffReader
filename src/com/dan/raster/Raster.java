@@ -72,6 +72,8 @@ public final class Raster implements Closeable {
     private volatile boolean complete;
     private volatile boolean closed;
     private volatile boolean stopped;
+    /** Zählt, wie oft {@link #stop} gerufen wurde; was danach beginnt, betrifft es nicht. */
+    private volatile int stops;
     private volatile boolean settled;
     private volatile Page page;
     /** Stichprobe für das erste Bild, bis die Datei durchgelesen ist. */
@@ -146,7 +148,7 @@ public final class Raster implements Closeable {
 
     /** Wie {@link #open}, aber ohne Vorschau: für ein Raster, das nur die Höhen für eine Auswertung liefert. */
     void openForAnalysis() throws IOException {
-        if ((long) width * height <= SMALL_CELLS) {
+        if (!complete && (long) width * height <= SMALL_CELLS) {
             scan(1, null).run();
         }
     }
@@ -236,6 +238,8 @@ public final class Raster implements Closeable {
     /** Bricht ein laufendes {@link #complete} ab; das Raster bleibt mit der Stichprobe benutzbar. */
     public void stop() {
         stopped = true;
+        stops++;
+        cells.stop();
     }
 
     private static <T> T call(Callable<T> task) throws IOException {
@@ -268,9 +272,6 @@ public final class Raster implements Closeable {
             }
             if (!s.run(() -> closed || stopped, progress)) {
                 return null;
-            }
-            if (cells.mustRepeat()) {
-                continue;
             }
             if (sentinel == null && noDataUnknown()) {
                 Float found = s.storedDistribution().guessNoData();
@@ -324,15 +325,8 @@ public final class Raster implements Closeable {
         if (!isNoDataSettled() && !settleNoData(cancelled)) {
             return null;
         }
-        while (true) {
-            BandScan s = new BandScan(cells, sentinel).withDistribution();
-            if (!s.run(cancelled, progress)) {
-                return null;
-            }
-            if (!cells.mustRepeat()) {
-                return s.distribution();
-            }
-        }
+        BandScan s = new BandScan(cells, sentinel).withDistribution();
+        return s.run(cancelled, progress) ? s.distribution() : null;
     }
 
     /** Wert, der ohne Angabe in der Datei als „keine Daten“ erkannt wurde, so wie er dort steht, oder {@code null}. */
@@ -393,11 +387,25 @@ public final class Raster implements Closeable {
         return levels.get(0).memory != null ? (long) cols.length * rows.length : cells.sampleCost(0, cols, rows);
     }
 
-    /** Ein Ausschnitt in voller Auflösung und in der Zellfolge der Datei, die Werte so, wie sie gezeigt werden. */
+    /** Wie mehrere Zellen zu einer werden. */
+    Mix getMix() { return mix; }
+
+    /**
+     * Ein Ausschnitt in voller Auflösung und in der Zellfolge der Datei, die Werte so, wie sie gezeigt werden. Taucht zum
+     * ersten Mal ein Wert auf, der ohne Vermerk „keine Daten“ bedeuten könnte, wird das zuerst geklärt.
+     */
     void readShown(int x, int y, int w, int h, float[] out) throws IOException {
         MemoryLevel m = levels.get(0).memory;
         if (m == null) {
             cells.read(0, x, y, w, h, out);
+            if (!isNoDataSettled() && ValueDistribution.mayHideNoData(out, w * h)) {
+                int before = stops;
+                synchronized (cells) {
+                    if (!isNoDataSettled()) {
+                        settleNoData(() -> closed || stops != before);
+                    }
+                }
+            }
             display(out, w * h);
             return;
         }
@@ -424,6 +432,48 @@ public final class Raster implements Closeable {
             for (int c : cols) {
                 out[i++] = m.values()[rows[r] * width + c];
             }
+        }
+    }
+
+    /** Wie {@link #readShown}, aber mit Norden oben und Westen links. */
+    void readUpright(int x, int y, int w, int h, float[] out) throws IOException {
+        readShown(flipX ? width - x - w : x, flipY ? height - y - h : y, w, h, out);
+        mirror(out, w, h);
+    }
+
+    /** Wie {@link #sampleShown}, aber mit Norden oben und Westen links. */
+    void sampleUpright(int[] cols, int[] rows, float[] out) throws IOException {
+        sampleShown(flipX ? mirror(cols, width) : cols, flipY ? mirror(rows, height) : rows, out);
+        mirror(out, cols.length, rows.length);
+    }
+
+    private static int[] mirror(int[] at, int limit) {
+        int n = at.length;
+        return IntStream.range(0, n).map(i -> limit - 1 - at[n - 1 - i]).toArray();
+    }
+
+    private static void mirror(double[] at, int limit) {
+        for (int a = 0, b = at.length - 1; a <= b; a++, b--) {
+            double t = limit - at[a];
+            at[a] = limit - at[b];
+            at[b] = t;
+        }
+    }
+
+    /** Bringt einen Ausschnitt aus der Zellfolge der Datei nach „Norden oben“. */
+    private void mirror(float[] v, int w, int h) {
+        for (int r = 0; flipX && r < h; r++) {
+            for (int a = r * w, b = a + w - 1; a < b; a++, b--) {
+                float t = v[a];
+                v[a] = v[b];
+                v[b] = t;
+            }
+        }
+        float[] t = new float[flipY ? w : 0];
+        for (int a = 0, b = h - 1; flipY && a < b; a++, b--) {
+            System.arraycopy(v, a * w, t, 0, w);
+            System.arraycopy(v, b * w, v, a * w, w);
+            System.arraycopy(t, 0, v, b * w, w);
         }
     }
 
@@ -741,39 +791,12 @@ public final class Raster implements Closeable {
 
     /** Dreht ein Gitter aus der Zellfolge der Datei nach „Norden oben“. */
     private RasterGrid oriented(double[] cols, double[] rows, float[] values, double stepX, double stepY) {
-        int nx = cols.length;
-        int ny = rows.length;
+        mirror(values, cols.length, rows.length);
         if (flipX) {
-            for (int i = 0; i < nx / 2; i++) {
-                double t = cols[i];
-                cols[i] = cols[nx - 1 - i];
-                cols[nx - 1 - i] = t;
-            }
-            for (int i = 0; i < nx; i++) {
-                cols[i] = width - cols[i];
-            }
-            for (int j = 0; j < ny; j++) {
-                for (int a = j * nx, b = a + nx - 1; a < b; a++, b--) {
-                    float t = values[a];
-                    values[a] = values[b];
-                    values[b] = t;
-                }
-            }
+            mirror(cols, width);
         }
         if (flipY) {
-            for (int j = 0; j < ny / 2; j++) {
-                double t = rows[j];
-                rows[j] = rows[ny - 1 - j];
-                rows[ny - 1 - j] = t;
-                for (int i = 0; i < nx; i++) {
-                    float v = values[j * nx + i];
-                    values[j * nx + i] = values[(ny - 1 - j) * nx + i];
-                    values[(ny - 1 - j) * nx + i] = v;
-                }
-            }
-            for (int j = 0; j < ny; j++) {
-                rows[j] = height - rows[j];
-            }
+            mirror(rows, height);
         }
         return new RasterGrid(cols, rows, values, stepX, stepY);
     }

@@ -33,6 +33,9 @@ public record GroundScale(double[] east, double[] north) {
     /** Meter je Einheit in y-Richtung. */
     public double alongY() { return Math.hypot(east[1], north[1]); }
 
+    /** Quadratmeter am Boden je Flächeneinheit der Karte. */
+    public double area() { return Math.abs(east[0] * north[1] - east[1] * north[0]); }
+
     /** Winkel vom geografischen Norden zur y-Achse in Grad, nach Osten positiv (Meridiankonvergenz). */
     public double convergence() { return Math.toDegrees(Math.atan2(east[1], north[1])); }
 

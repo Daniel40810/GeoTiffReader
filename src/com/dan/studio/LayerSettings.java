@@ -23,6 +23,7 @@ import com.dan.fcombobox.FComboBox;
 import com.dan.flabel.FLabel;
 import com.dan.fslider.FSlider;
 import com.dan.ftextfield.FTextfield;
+import com.dan.layer.Calculation;
 import com.dan.layer.Colouring;
 import com.dan.layer.ElevationClipRange;
 import com.dan.layer.Layer;
@@ -32,9 +33,12 @@ import com.dan.map.Decoration;
 import com.dan.raster.Analysis;
 import com.dan.raster.Appearance;
 import com.dan.raster.CoordinateText;
+import com.dan.raster.Crop;
 import com.dan.raster.FileReport;
 import com.dan.raster.RasterLocation;
 import com.dan.raster.RasterMetadataDTO;
+import com.dan.raster.Resampling;
+import com.dan.raster.Step;
 
 /** Wie die ausgewählte Ebene entsteht und aussieht: Auswertung, Darstellung, Bänder, Palette, Wertebereich, Deckkraft. */
 final class LayerSettings extends JPanel {
@@ -47,6 +51,7 @@ final class LayerSettings extends JPanel {
 
     private final transient Studio studio;
     private final FLabel name = Dialogs.label("", Look.text());
+    private final FLabel path = Dialogs.label("", Look.quiet());
     private final FComboBox variant = new FComboBox();
     private final FComboBox gradient = new FComboBox((Object[]) Analysis.Gradient.values());
     private final FLabel fromLabel = Dialogs.label("", Look.quiet());
@@ -120,7 +125,7 @@ final class LayerSettings extends JPanel {
         low.setToolTipText("Dieser und alle kleineren Werte bekommen die erste Farbe");
         high.setToolTipText("Dieser und alle größeren Werte bekommen die letzte Farbe");
         relief.setToolTipText("Im 3D-Bild werden die Werte zu Höhen; sonst liegt die Ebene als Bild auf dem Gelände");
-        for (JComponent c : new JComponent[] {name, variantRow, gradientRow, fromRow, heightRow, factorRow, modeRow, bandRow, coloursRow, linesRow, paletteRow, classesRow, stretchRow, limits, legend, opacityRow, relief, cell, extent}) {
+        for (JComponent c : new JComponent[] {name, path, variantRow, gradientRow, fromRow, heightRow, factorRow, modeRow, bandRow, coloursRow, linesRow, paletteRow, classesRow, stretchRow, limits, legend, opacityRow, relief, cell, extent}) {
             c.setAlignmentX(Component.LEFT_ALIGNMENT);
             add(c);
             add(Box.createVerticalStrut(c == name ? 8 : 4));
@@ -356,6 +361,10 @@ final class LayerSettings extends JPanel {
             Analysis made = ready ? l.getAnalysis() : null;
             Colouring c = ready ? studio.stage.getColouring(l) : null;
 
+            String way = l == null ? "" : path(l);
+            path.setText(way);
+            path.setToolTipText(way.isEmpty() ? null : explain(l));
+            path.setVisible(!way.isEmpty());
             variantRow.setVisible(made != null);
             gradientRow.setVisible(made != null && made.kind().usesGradient());
             fromRow.setVisible(made != null && made.usesAzimuth());
@@ -447,6 +456,47 @@ final class LayerSettings extends JPanel {
         }
         revalidate();
         repaint();
+    }
+
+    /** Woraus die Ebene entstand, in einer Zeile; leer, wenn sie zeigt, was in der Datei steht. */
+    private static String path(Layer l) {
+        List<String> parts = new ArrayList<>();
+        if (l.getSource().calculation() != null) {
+            parts.add("Formel");
+        }
+        for (Step s : l.getSteps()) {
+            parts.add(switch (s) {
+                case Analysis a -> a.kind().toString();
+                case Crop c -> "Zuschnitt";
+                case Resampling r -> r.epsg() > 0 ? "EPSG:" + r.epsg() : "neue Zellgröße";
+            });
+        }
+        return parts.isEmpty() || parts.size() == 1 && l.getAnalysis() != null ? "" : "Rechenweg: " + String.join(" → ", parts);
+    }
+
+    /** Der Rechenweg ausführlich, für den Hinweis. */
+    private static String explain(Layer l) {
+        StringBuilder sb = new StringBuilder("<html>");
+        Calculation c = l.getSource().calculation();
+        if (c != null) {
+            sb.append(escape(c.formula()));
+            c.operands().forEach(o -> sb.append("<br>").append(escape(o.name())).append(" = ").append(escape(o.source().title())).append(", Band ").append(o.band() + 1));
+        } else {
+            sb.append(escape(l.getSource().title())).append(", Band ").append(l.getBand() + 1);
+        }
+        for (Step s : l.getSteps()) {
+            sb.append("<br>→ ").append(switch (s) {
+                case Analysis a -> a.kind() + ", " + a.variant();
+                case Crop k -> k.box() ? "auf ein Rechteck zugeschnitten" : "auf einen Umriss mit " + k.outline().length / 2 + " Punkten zugeschnitten";
+                case Resampling r -> (r.epsg() > 0 ? "nach EPSG:" + r.epsg() : "im selben System") + (r.cellWidth() > 0 ? ", Zelle " + FileReport.number(r.cellWidth()) : "")
+                        + ", " + r.method();
+            });
+        }
+        return sb.append("</html>").toString();
+    }
+
+    private static String escape(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     /** Stellt einen Regler, außer er wird gerade gezogen. */

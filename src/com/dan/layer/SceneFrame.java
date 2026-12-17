@@ -1,6 +1,5 @@
 package com.dan.layer;
 
-import com.dan.crs.Crs;
 import com.dan.crs.CrsTransform;
 import com.dan.raster.RasterLocation;
 
@@ -80,7 +79,7 @@ public final class SceneFrame {
         private Placement(RasterLocation place) {
             this.place = place;
             same = place == reference;
-            boolean convert = !same && !sameSystem(place, reference);
+            boolean convert = !same && !place.isSameSystem(reference);
             known = !convert || comparable(place, reference);
             convert &= known;
             forth = convert ? place.to(reference.getCrs()) : null;
@@ -133,12 +132,6 @@ public final class SceneFrame {
 
     // ------------------------------------------------------------------ Was zusammen passt
 
-    private static boolean sameSystem(RasterLocation p, RasterLocation q) {
-        Crs s = p.getCrs();
-        Crs t = q.getCrs();
-        return s == t || s != null && t != null && s.getCode() > 0 && s.getCode() == t.getCode();
-    }
-
     private static boolean comparable(RasterLocation p, RasterLocation q) {
         return p.isConvertible() && q.isConvertible();
     }
@@ -158,7 +151,7 @@ public final class SceneFrame {
         if (!pl.isMetric() || !ql.isMetric()) {
             return "nicht beide eine Lage haben";
         }
-        if (!sameSystem(pl, ql) && !comparable(pl, ql)) {
+        if (!pl.isSameSystem(ql) && !comparable(pl, ql)) {
             return "sich ihre Koordinatensysteme nicht ineinander umrechnen lassen";
         }
         SceneFrame f = new SceneFrame(pl);

@@ -12,6 +12,7 @@
 <p align="center">
   <a href="#rundgang">Rundgang</a> ·
   <a href="#-auswertung">Auswertung</a> ·
+  <a href="#-messen-und-zuschneiden">Werkzeuge</a> ·
   <a href="#was-sich-öffnen-lässt">Formate</a> ·
   <a href="#schnellstart">Schnellstart</a> ·
   <a href="#bedienung">Bedienung</a> ·
@@ -22,15 +23,17 @@
 
 **GeoTIFF Studio** öffnet GeoTIFF-Raster jeder gängigen Bauart, gibt Auskunft über ihren Inhalt, rechnet ihre
 Koordinaten in über 6000 Systeme um und zeigt sie als Karte und als maßstäbliches 3D-Gelände, vom Überblick bis zur
-einzelnen Zelle. Aus Höhen rechnet es Hangneigung, Hangrichtung, Schummerung, Rauheit, Krümmung und Höhenlinien. Höhenraster, Luftbilder und Satellitenszenen liegen als Ebenen übereinander oder nebeneinander. Auch
-Raster mit hundert Millionen Zellen erscheinen in rund einer Sekunde. Geschrieben in Java mit Swing, mit eigenem
-TIFF-Leser, ohne Grafikkarte und ohne 3D-Bibliothek.
+einzelnen Zelle. Aus Höhen rechnet es Hangneigung, Hangrichtung, Schummerung, Rauheit, Krümmung und Höhenlinien. Es
+misst Strecken, Flächen und Volumen, zeichnet Höhenprofile, schneidet zu, projiziert um und verrechnet Raster
+miteinander. Höhenraster, Luftbilder und Satellitenszenen liegen als Ebenen übereinander oder nebeneinander. Auch Raster
+mit hundert Millionen Zellen erscheinen in rund einer Sekunde. Geschrieben in Java mit Swing, mit eigenem TIFF-Leser,
+ohne Grafikkarte und ohne 3D-Bibliothek.
 
 Zum Start braucht das Programm nichts außer sich selbst: Ein Beispielraster und eine Höhenpalette sind eingebaut,
 Oracle und GDAL sind optional. Das Programm wächst weiter; Ziel und Fahrplan stehen im [Werkbuch](docs/WERKBUCH.md).
 
 <p align="center">
-  <img src="docs/bilder/studio.png" width="920" alt="Programmfenster mit Karte und 3D-Gelände nebeneinander: Hangneigung und Höhenlinien liegen über dem Höhenmodell einer Bergkette bei Jacksboro, Tennessee; links die Ebenen und die Einstellungen der Auswertung">
+  <img src="docs/bilder/studio.png" width="920" alt="Programmfenster mit Karte und 3D-Gelände einer Bergkette bei Jacksboro, Tennessee; eine gemessene Strecke mit drei Stücken liegt in beiden Ansichten, rechts stehen Länge, Luftlinie und Richtung">
 </p>
 
 ---
@@ -95,6 +98,74 @@ zwischen 350° und 10° auf Süden käme.
   <img src="docs/bilder/statistik.png" width="620" alt="Fenster Statistik und Histogramm einer Hangneigung: Balken von hellgrün bis dunkelviolett, darunter neun Kennzahlen">
 </p>
 
+### 📏 Messen und zuschneiden
+
+Strecke, Fläche oder Rechteck zeichnest du auf der Karte oder direkt ins Gelände: Punkte anklicken, Doppelklick schließt
+ab. Ecken lassen sich danach noch ziehen, die Maße folgen. Gemessen wird auf dem Erdellipsoid, das Ergebnis hängt also
+nicht davon ab, wie stark die Karte verzerrt.
+
+<p align="center">
+  <img src="docs/bilder/messen.png" width="920" alt="Eine Fläche mit fünf Ecken auf der Karte, eine Strecke mit drei Stücken auf dem 3D-Gelände und ein entlang eines Umrisses zugeschnittenes Gelände">
+</p>
+
+**Zuschneiden** macht aus der gezeichneten Fläche einen Ausschnitt als neue Ebene, bei einem Rechteck mit geraden Rändern,
+sonst entlang des Umrisses. Ohne Zeichnung ziehst du zuerst ein Rechteck auf. Das geht mit Höhen, Klassen und
+Luftbildern.
+
+### 📈 Höhenprofil
+
+Der Schnitt durch das Gelände entlang der gemessenen Strecke, in den Farben der Karte. Zeigst du darauf, erscheint die
+Stelle auch in Karte und Gelände. Eine zweite Ebene legt sich als Linie darüber, etwa dasselbe Gelände zu einer anderen
+Zeit.
+
+<p align="center">
+  <img src="docs/bilder/hoehenprofil.png" width="620" alt="Fenster Höhenprofil: ein Schnitt durch mehrere Bergrücken über 25 Kilometer, darunter elf Kennzahlen wie Anstieg, Abstieg und steilstes Stück">
+</p>
+
+### 🧊 Volumen
+
+Wie viel liegt über oder unter einer Bezugsfläche? Das kann eine feste Höhe sein, der tiefste oder höchste Punkt am Rand
+des Umrisses, die schräge Ebene durch den Rand, gut für eine Halde am Hang, oder ein anderes Gelände. Dann heißen die
+Werte **Auftrag** und **Abtrag**. Zellen am Rand zählen mit dem Teil, der innerhalb liegt.
+
+| Testkörper mit Zellen von 0,5 m | Gerechnet | Wirklich |
+| :-- | --: | --: |
+| Quader, 60 × 40 × 12,5 m | 30.000,00 m³ | 30.000,00 m³ |
+| Pyramide, 100 m breit, 30 m hoch | 100.005,00 m³ | 100.000,00 m³ |
+| Kegel, 50 m Radius, 40 m hoch | 104.719,82 m³ | 104.719,76 m³ |
+| Halbkugel, 40 m Radius | 134.044,30 m³ | 134.041,29 m³ |
+| Derselbe Kegel als Halde am Hang | 104.719,83 m³ | 104.719,76 m³ |
+
+### 🧮 Rasterrechner
+
+Jede Ebene bekommt einen Buchstaben, eine Formel macht daraus eine neue. `a3` meint das dritte Band von `a`. Haben die
+Raster verschiedene Zellen oder Koordinatensysteme, rechnet das Programm sie vorher auf ein gemeinsames Gitter um. Was an
+der Formel nicht stimmt, steht gleich darunter.
+
+<p align="center">
+  <img src="docs/bilder/rechner.png" width="920" alt="Unterschied zweier Gelände in Blau und Rot auf dem Relief, nur steile Hänge über 500 Meter als Karte, und dasselbe Gelände mit Zellen von 900 Metern">
+</p>
+
+| Formel | Ergebnis |
+| :-- | :-- |
+| `b - a` | Unterschied zweier Gelände |
+| `(a4 - a3) / (a4 + a3)` | Vegetationsindex aus dem vierten und dritten Band |
+| `wenn(a > 20 und b > 500; b; leer)` | Höhen nur dort, wo es steiler als 20° und höher als 500 m ist |
+| `sonst(a; b)` | `a`, und wo es Lücken hat, `b` |
+| `a * 0,3048` | Fuß in Meter |
+
+Dazu kommen Wurzel, Logarithmen, Winkelfunktionen, Runden, Minimum und Maximum und die Koordinaten `x` und `y`. Ein Komma
+oder ein Punkt trennt die Nachkommastellen, ein Semikolon die Werte einer Funktion.
+
+### 🌐 Umprojizieren und Auflösung ändern
+
+Bringt eine Ebene in jedes der über 6000 Koordinatensysteme, auf größere oder kleinere Zellen oder beides. Zur Wahl stehen
+nächste Zelle, bilinear, kubisch und Mittelwert; Klassen und Farbnummern werden nie gemittelt. Das Fenster zeigt vorher,
+wie groß das neue Raster wird. Die Werte stimmen mit denen von `gdalwarp` überein, bei Höhen bis 460 m auf 2 mm.
+
+> Zuschnitt, neues Gitter und Formel sind wie die Auswertungen Rechenwege. Sie belegen keinen Platz auf der Platte,
+> lassen sich hintereinander schalten und stehen so im Projekt.
+
 ### 🛰️ Luftbild und Satellitenszene
 
 Welche Bänder Rot, Grün und Blau sind, entnimmt das Programm der Datei, auch den Bandnamen von Sentinel-2 sowie Landsat
@@ -146,7 +217,7 @@ nach dem Namen. Die Statuszeile nennt Koordinate, Wert und Zelle unter der Maus;
 System der Datei und Länge und Breite.
 
 <p align="center">
-  <img src="docs/bilder/befehle.png" width="920" alt="Befehlssuche über dem Programmfenster mit Treffern zum Thema Darstellung und ihren Tasten">
+  <img src="docs/bilder/befehle.png" width="920" alt="Befehlssuche über dem Programmfenster mit den Befehlen zum Messen und ihren Tasten">
 </p>
 
 ### 🔭 Vom Überblick bis zur Zelle
@@ -253,11 +324,14 @@ Geprüft wird das im Ordner `test`, in NetBeans mit Umschalt+F6:
   und Speicherbedarf mit 10 000 × 10 000 Zellen
 - **`Phase4Check`:** bedient das ganze Programm unsichtbar: alle Befehle, Ebenen in verschiedenen Koordinatensystemen,
   Wert unter der Maus gegen eine Formel, Projekt und Sitzung, dazu fünf Sekunden zufällige Handgriffe in schneller Folge
+- **`Phase5Check`:** Höhenraster, Luftbild und Satellitenszene Bildpunkt für Bildpunkt gegen die Formel, Karte und Gelände
+  gegeneinander, Maßstab in drei Koordinatensystemen, die Kopplung der Ansichten und die Darstellung im Projekt
 - **`Phase6Check`:** jede Auswertung Zelle für Zelle gegen GDAL, 556 Höhenlinien, Kennzahlen und Histogramme; Ebene, Kugel,
   Walze und Kegel mit bekannter Neigung und Krümmung; 10 000 × 10 000 Zellen mit begrenztem Speicher; dazu die Auswertungen
   im laufenden Programm, im Projekt und im Dauerlauf
-- **`Phase5Check`:** Höhenraster, Luftbild und Satellitenszene Bildpunkt für Bildpunkt gegen die Formel, Karte und Gelände
-  gegeneinander, Maßstab in drei Koordinatensystemen, die Kopplung der Ansichten und die Darstellung im Projekt
+- **`Phase7Check`:** 124 Strecken, Flächen und kürzeste Wege gegen PROJ; Umrechnen und Zuschneiden Zelle für Zelle gegen
+  GDAL; Quader, Pyramide, Kegel, Halbkugel und Halde mit bekanntem Volumen; 18 Formeln und 40 000 Zufallstexte für den
+  Rechner; Messen mit der Maus auf Karte und Gelände, alle Fenster, Projekt und Dauerlauf
 
 ---
 
@@ -324,6 +398,11 @@ java -cp "dist/GeoTiffReader.jar;lib/*" com.dan.f3dterrain.TerrainRenderDemo `
 | ⌨️ `Alt+Umschalt+C`, `T` | Höhenlinien, Statistik und Histogramm |
 | ⌨️ `Alt+Umschalt+V`, `W` | Nächstes Maß, Verfahren wechseln |
 | ⌨️ `Alt+Umschalt+Komma`, `Punkt` | Höhenlinien dichter, weiter auseinander |
+| ⌨️ `Alt+Umschalt+D`, `G`, `Q` | Strecke, Fläche, Rechteck messen |
+| 🖱️ Klick, Doppelklick, rechte Taste beim Messen | Punkt setzen, abschließen; eine Ecke lässt sich auch danach ziehen |
+| ⌨️ `Eingabe`, `Rücktaste`, `Esc` beim Messen | Abschließen, letzten Punkt zurücknehmen, entfernen |
+| ⌨️ `Alt+Umschalt+P`, `O`, `X` | Höhenprofil, Volumen, Zuschneiden |
+| ⌨️ `Alt+Umschalt+Z`, `E` | Umprojizieren und Auflösung ändern, Rasterrechner |
 | ⌨️ `F8`, `Strg+B` | Nächste Palette, nächstes Band |
 | ⌨️ `Alt+Umschalt+1` bis `5` | Darstellung: Farbverlauf, Klassen, Farbbild, Farbtabelle, Höhenlinien |
 | ⌨️ `Strg+Umschalt+R`, `Strg+U` | Nächster Wertebereich, Palette umkehren |
@@ -359,18 +438,18 @@ Programm mit den eingebauten Paletten weiter. GeoRaster lädst und speicherst du
 ## Aufbau
 
 <p align="center">
-  <img src="docs/terrain-pipeline.svg" width="100%" alt="Datenfluss von der Quelle über GeoTiffFile, RasterLocation, AnalysisCells, ElevationClipRange, TerrainMeshBuilder und Colouring zu MapRenderer und F3DRenderer">
+  <img src="docs/terrain-pipeline.svg" width="100%" alt="Datenfluss von der Quelle über GeoTiffFile, RasterLocation, DerivedCells, ElevationClipRange, TerrainMeshBuilder und Colouring zu MapRenderer und F3DRenderer">
 </p>
 
 | Ordner | Inhalt |
 | :-- | :-- |
-| `src/com/dan/studio/` | Anwendung: Fenster, Befehle, Projektdatei, Einstellungen, Symbol |
+| `src/com/dan/studio/` | Anwendung: Fenster, Befehle, Werkzeuge, Projektdatei, Einstellungen, Symbol |
 | `src/com/dan/f3dterrain/` | Gelände: Szene aus mehreren Ebenen, Netz, feinere Ausschnitte, Schummerung, Renderer |
-| `src/com/dan/map/` | Karte: Umrechnung auf ein gemeinsames Maß, Zeichnen im Hintergrund, Höhenlinien, Legende, Maßstab, Nordpfeil |
+| `src/com/dan/map/` | Karte: Umrechnung auf ein gemeinsames Maß, Zeichnen im Hintergrund, Höhenlinien, Messungen, Legende, Maßstab, Nordpfeil |
 | `src/com/dan/layer/` | Ebenen: Liste, Laden im Hintergrund, Darstellung, Farben, gemeinsamer Stand beider Ansichten |
-| `src/com/dan/crs/` | Koordinatensysteme: Register, Projektionen, Umrechnung; nur auf Java aufgebaut |
+| `src/com/dan/crs/` | Koordinatensysteme: Register, Projektionen, Umrechnung, Längen und Flächen auf dem Ellipsoid; nur auf Java aufgebaut |
 | `src/com/dan/geotiff/` | Eigener GeoTIFF-Leser mit Begleitdateien |
-| `src/com/dan/raster/` | Raster öffnen, Übersichten und Ausschnitte, Auswertungen, Statistik, Dateiauskunft, GeoRaster in Oracle |
+| `src/com/dan/raster/` | Raster öffnen, Übersichten und Ausschnitte, Auswertungen, Zuschnitt, Umrechnen, Formeln, Volumen, Statistik, Dateiauskunft, GeoRaster in Oracle |
 | `test/` | Prüfläufe und Testdateien |
 | `tools/` | Skripte, die Register und Prüfdaten aus PROJ und GDAL erzeugen |
 | `oracle/` | Prozeduren für GeoRaster-Export und -Import |
@@ -396,6 +475,10 @@ Aktiv ist „Kachel“ (links). Den Entwurf wechselst du mit `DEFAULT` in
 - **Überlappende Höhen:** Formen zwei Ebenen an derselben Stelle das Gelände, ist im Gelände die höhere Fläche zu sehen,
   auf der Karte dagegen die Ebene, die in der Liste oben steht.
 - **Luftbild über die Höhen hinaus:** Im Gelände endet ein Bild dort, wo das Höhenraster endet; die Karte zeigt es ganz.
+- **Gemessen wird waagerecht:** Längen und Flächen gelten auf der Höhe des Ellipsoids. In 1000 m Höhe ist eine Strecke
+  in Wirklichkeit um 0,016 % länger. Das Höhenprofil nennt zusätzlich den Weg über das Gelände.
+- **Ergebnisse als Datei:** Ausschnitte, neue Gitter und Formeln leben im Projekt; als GeoTIFF herausschreiben lassen sie
+  sich mit der nächsten Phase.
 - **Ein einziger Datenblock:** Steckt ein großes Raster komprimiert in einem einzigen Streifen, muss er vor dem ersten
   Bild ganz entpackt werden. Solche Dateien brauchen länger und mehr Speicher.
 - **Sehr große Raster:** Über zwei Milliarden Zellen werden nur dann ganz durchgelesen, wenn die Datei keine Übersichten

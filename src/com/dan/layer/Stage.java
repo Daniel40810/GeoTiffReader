@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import javax.swing.SwingUtilities;
@@ -14,6 +15,7 @@ import com.dan.fdal.color.PaletteDTO;
 import com.dan.raster.Analysis;
 import com.dan.raster.Raster;
 import com.dan.raster.RasterLocation;
+import com.dan.raster.RasterMetadataDTO;
 
 /**
  * Was Karte und 3D-Bild gemeinsam haben: das Maß, in dem alle Ebenen liegen,
@@ -65,6 +67,8 @@ public final class Stage {
     /** Die Raster, die zuletzt zu sehen waren. */
     private final Set<Raster> shown = Collections.newSetFromMap(new IdentityHashMap<>());
     private boolean shownScaled;
+    /** Was gleich zu sehen ist, setzt das Bisherige fort. */
+    private boolean goesOn;
     private ViewState wanted;
     private boolean queued;
 
@@ -134,6 +138,7 @@ public final class Stage {
             shown.clear();
         } else {
             choose(visible);
+            goesOn = false;
             suggested = suggest();
             shown.clear();
             visible.forEach(l -> shown.add(l.getRaster()));
@@ -158,11 +163,11 @@ public final class Stage {
             next = visible.contains(stack.getActive()) ? stack.getActive() : visible.get(0);
         }
         RasterLocation place = next.getRaster().getMetadata().getLocation();
-        boolean goesOn = shownScaled == isScaled() && visible.stream().anyMatch(l -> shown.contains(l.getRaster()));
+        boolean same = shownScaled == isScaled() && (goesOn || visible.stream().anyMatch(l -> shown.contains(l.getRaster())));
         if (next != reference || !frame.getReference().isSameAs(place)) {
             reference = next;
             frame = new SceneFrame(place);
-            if (!goesOn) {
+            if (!same) {
                 exaggeration = suggest(); // etwas ganz anderes als bisher: mit seinem eigenen Vorschlag und ganz im Bild beginnen
                 views.forEach(View::fitWhenShown);
             }
@@ -171,6 +176,11 @@ public final class Stage {
             exaggeration = next == wanted.reference && wanted.exaggeration > 0 ? wanted.exaggeration : exaggeration;
             wanted = null;
         }
+    }
+
+    /** Die nächste Änderung ersetzt eine Ebene durch eine, die aus ihr entstand: Blick und Überhöhung bleiben. */
+    public void keepView() {
+        goesOn = true;
     }
 
     /** Passt alle Ansichten ein, bis alle Ebenen geöffnet sind. */
@@ -222,8 +232,9 @@ public final class Stage {
 
     /** {@code true}: Diese Ebene liegt im 3D-Bild glatt, weil ihre Werte Farben, Klassen oder das Ergebnis einer Auswertung sind. */
     public static boolean isFlat(Layer l) {
+        RasterMetadataDTO m = l.getRaster().getMetadata();
         return l.getStyle().mode() == Style.Mode.PICTURE || l.getStyle().isCategories()
-                || (l.getRaster().getMetadata().getAppearance().greyImage() || l.getRaster().getMetadata().getAnalysis() != null) && !l.isRelief();
+                || (m.getAppearance().greyImage() || m.getAnalysis() != null || m.isFormula()) && !l.isRelief();
     }
 
     public float getExaggeration() { return exaggeration; }
@@ -335,7 +346,7 @@ public final class Stage {
         ElevationClipRange r = Colouring.rangeFor(l.getStyle(), l.getRaster(), l.getRange());
         if (commonRange && l.isVisible() && shares(l)) {
             for (Layer o : stack.getVisible()) {
-                if (o != l && shares(o) && o.isRelief() == l.isRelief() && measures(o) == measures(l) && o.getRaster().getMetadata().getUnit().equals(l.getRaster().getMetadata().getUnit())) {
+                if (o != l && shares(o) && o.isRelief() == l.isRelief() && Objects.equals(measures(o), measures(l)) && o.getRaster().getMetadata().getUnit().equals(l.getRaster().getMetadata().getUnit())) {
                     r = r.union(o.getRange());
                 }
             }
@@ -346,7 +357,7 @@ public final class Stage {
     /** Was die Ebene misst; {@code null} = die Werte der Datei. Vergleichbar ist nur Gleiches mit Gleichem. */
     private static Object measures(Layer l) {
         Analysis a = l.getRaster().getMetadata().getAnalysis();
-        return a == null ? null : a.variant();
+        return a != null ? a.variant() : l.getSource().calculation();
     }
 
     /** Eigene Grenzen, Farbbilder, einzelne Klassen und Höhenlinien haben in der gemeinsamen Skala nichts zu suchen. */

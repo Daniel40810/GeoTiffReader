@@ -13,7 +13,7 @@ import java.util.List;
  * @param altitude Höhe des Lichts über dem Horizont, 0 bis 90
  * @param factor   Überhöhung für die Schummerung, 1 = maßstäblich
  */
-public record Analysis(Kind kind, Variant variant, Gradient gradient, int azimuth, int altitude, float factor) {
+public record Analysis(Kind kind, Variant variant, Gradient gradient, int azimuth, int altitude, float factor) implements Step {
 
     public enum Kind {
         SLOPE("Hangneigung", Variant.DEGREES, Variant.PERCENT),

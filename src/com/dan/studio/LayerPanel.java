@@ -239,7 +239,7 @@ final class LayerPanel extends JPanel {
         JPopupMenu menu = new JPopupMenu();
         menu.setBackground(Look.surface());
         menu.setBorder(BorderFactory.createLineBorder(Look.line()));
-        for (String group : new String[] {"Ebene", "Auswertung"}) {
+        for (String group : new String[] {"Ebene", "Auswertung", "Werkzeuge"}) {
             if (menu.getComponentCount() > 0) {
                 menu.add(new Line());
             }
@@ -317,13 +317,13 @@ final class LayerPanel extends JPanel {
     /** Zweite Zeile: was die Ebene ist oder warum sie nicht zu sehen ist. */
     static String describe(Layer l) {
         if (l.getState() == Layer.State.LOADING) {
-            return l.getAnalysis() == null ? "wird geöffnet …" : "wird gerechnet …";
+            return l.isDerived() ? "wird gerechnet …" : "wird geöffnet …";
         }
         if (l.getState() == Layer.State.FAILED) {
             return l.getError();
         }
         if (l.getProgress() < 1) {
-            return (l.getAnalysis() == null ? "wird gelesen, " : "wird gerechnet, ") + (int) (l.getProgress() * 100) + " %";
+            return (l.isDerived() ? "wird gerechnet, " : "wird gelesen, ") + (int) (l.getProgress() * 100) + " %";
         }
         Analysis a = l.getAnalysis();
         if (a != null) {

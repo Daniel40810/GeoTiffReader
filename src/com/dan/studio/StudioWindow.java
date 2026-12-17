@@ -39,6 +39,7 @@ import com.dan.layer.Layer;
 import com.dan.layer.LayerLoader;
 import com.dan.layer.LayerStack;
 import com.dan.layer.Prober.Probe;
+import com.dan.layer.Sketch;
 import com.dan.steuerhaus.Befehle;
 import com.dan.steuerhaus.Einstellungen;
 import com.dan.steuerhaus.thema.Faerber;
@@ -75,7 +76,7 @@ public final class StudioWindow {
     private final JPanel north = new JPanel(new BorderLayout());
     private final JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 3));
     private final Dock[] docks = {left, right, bottom};
-    private final Shortcuts shortcuts = new Shortcuts(frame);
+    private final Shortcuts shortcuts;
     private Befehle commands;
     private Menueleiste menu;
     private Befehlspalette palette;
@@ -84,6 +85,7 @@ public final class StudioWindow {
 
     public StudioWindow(Studio studio) {
         this.studio = studio;
+        shortcuts = new Shortcuts(frame, c -> c == studio.map || c == studio.canvas);
         Einstellungen raw = studio.settings.raw();
         Thema.zu(raw.text("thema", "")).anwenden();
         applyGdalFolder();
@@ -102,6 +104,7 @@ public final class StudioWindow {
         oracle = new OracleActions(frame, studio);
         left.abschnitt(new Abschnitt("ebenen", "Ebenen", layerPanel));
         left.abschnitt(new Abschnitt("ebene", "Ausgewählte Ebene", layerSettings));
+        right.abschnitt(new Abschnitt("messen", "Messen", new MeasurePanel(studio, () -> commands)));
         right.abschnitt(new Abschnitt("ueberhoehung", "Überhöhung", display.heights));
         right.abschnitt(new Abschnitt("licht", "Licht", display.light));
         right.abschnitt(new Abschnitt("farbskala", "Farbskala", display.colours));
@@ -117,7 +120,8 @@ public final class StudioWindow {
         }
 
         for (StudioIcon[] group : new StudioIcon[][] {{StudioIcon.OPEN, StudioIcon.PROJECT, StudioIcon.PICTURE}, {StudioIcon.MAP, StudioIcon.OBLIQUE, StudioIcon.BOTH}, {StudioIcon.FIT, StudioIcon.TOP},
-            {StudioIcon.SLOPE, StudioIcon.CONTOURS, StudioIcon.HISTOGRAM}, {StudioIcon.COORDINATES, StudioIcon.INFO}, {StudioIcon.COMMANDS}}) {
+            {StudioIcon.SLOPE, StudioIcon.CONTOURS, StudioIcon.HISTOGRAM}, {StudioIcon.RULER, StudioIcon.AREA, StudioIcon.PROFILE, StudioIcon.CROP, StudioIcon.GRID, StudioIcon.CALCULATOR},
+            {StudioIcon.COORDINATES, StudioIcon.INFO}, {StudioIcon.COMMANDS}}) {
             if (toolbar.getComponentCount() > 0) {
                 toolbar.add(new Divider());
             }
@@ -134,6 +138,12 @@ public final class StudioWindow {
                     case SLOPE -> "analysis.slope";
                     case CONTOURS -> "analysis.contours";
                     case HISTOGRAM -> "analysis.statistics";
+                    case RULER -> "measure.line";
+                    case AREA -> "measure.area";
+                    case PROFILE -> "tool.profile";
+                    case CROP -> "tool.crop";
+                    case GRID -> "tool.resample";
+                    case CALCULATOR -> "tool.calculator";
                     case COORDINATES -> "tool.coordinates";
                     case INFO -> "layer.info";
                     default -> "palette";
@@ -189,6 +199,7 @@ public final class StudioWindow {
             layerSettings.sync();
         });
         studio.prober.setListener(this::probe);
+        studio.setToolListener(toolbar::repaint);
         status.setStyle(studio.settings.getCoordinates());
         status.setClick(this::nextCoordinateStyle);
         frame.setDefaultCloseOperation(FFrame.DO_NOTHING_ON_CLOSE);
@@ -218,6 +229,7 @@ public final class StudioWindow {
             palette.dispose();
         }
         palette = new Befehlspalette(frame, commands);
+        CommandRow.install(palette);
         shortcuts.use(commands);
     }
 
@@ -260,12 +272,12 @@ public final class StudioWindow {
         if (reading.isEmpty()) {
             status.setProgress("", 1);
             if (opening > 0) {
-                boolean files = studio.layers.getLayers().stream().anyMatch(l -> l.getState() == Layer.State.LOADING && l.getAnalysis() == null);
+                boolean files = studio.layers.getLayers().stream().anyMatch(l -> l.getState() == Layer.State.LOADING && !l.isDerived());
                 status.setMessage(!files ? "Wird gerechnet …" : opening == 1 ? "Datei wird geöffnet …" : opening + " Dateien werden geöffnet …", Studio.Tone.INFO);
             }
         } else {
             double sum = reading.stream().mapToDouble(Layer::getProgress).sum() / reading.size();
-            status.setProgress(reading.size() == 1 ? "„" + reading.get(0) + (reading.get(0).getAnalysis() == null ? "“ wird gelesen" : "“ wird gerechnet") : reading.size() + " Ebenen werden gelesen", sum);
+            status.setProgress(reading.size() == 1 ? "„" + reading.get(0) + (reading.get(0).isDerived() ? "“ wird gerechnet" : "“ wird gelesen") : reading.size() + " Ebenen werden gelesen", sum);
         }
     }
 
@@ -400,7 +412,7 @@ public final class StudioWindow {
         studio.setMode(m);
         views.setMode(m);
         studio.settings.setMode(m);
-        (m.hasMap() ? studio.map : studio.canvas).requestFocusInWindow();
+        focusView();
         toolbar.repaint();
     }
 
@@ -433,6 +445,44 @@ public final class StudioWindow {
     void showStatistics() {
         Layer l = studio.layers.getActive();
         StatisticsDialog.show(frame, l, studio.stage.getColouring(l));
+    }
+
+    /** Gibt den Ansichten die Tastatur, damit Eingabe, Esc und Rücktaste beim Messen wirken. */
+    void focusView() {
+        (studio.getMode().hasMap() ? studio.map : studio.canvas).requestFocusInWindow();
+    }
+
+    void copyMeasurement() {
+        Sketch s = studio.drawing.getSketch();
+        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(MeasurePanel.table(s)), null);
+        message("Messung kopiert", Studio.Tone.SUCCESS);
+    }
+
+    /** Gibt es noch keine Strecke, wird zuerst eine gezeichnet. */
+    void showProfile() {
+        if (studio.finished(false) != null) {
+            ProfileDialog.show(frame, studio);
+        } else {
+            studio.measure(Sketch.Kind.LINE, this::showProfile);
+            focusView();
+        }
+    }
+
+    void showVolume() {
+        if (studio.finished(true) != null) {
+            VolumeDialog.show(frame, studio);
+        } else {
+            studio.measure(Sketch.Kind.AREA, this::showVolume);
+            focusView();
+        }
+    }
+
+    void showResampling() {
+        ResampleDialog.show(frame, studio, studio.layers.getActive());
+    }
+
+    void showCalculator() {
+        CalculatorDialog.show(frame, studio);
     }
 
     void showCoordinates() {

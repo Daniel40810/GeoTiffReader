@@ -125,6 +125,93 @@ enum StudioIcon implements FIcon {
             }
         }
     },
+    RULER {
+        @Override
+        void draw(Graphics2D g, float d) {
+            body(g, path(d, .08, .70, .70, .08, .92, .30, .30, .92), d);
+            g.setColor(FIconPaint.INK);
+            g.setStroke(stroke(d, .05));
+            for (int i = 0; i < 5; i++) {
+                double x = .20 + i * .113;
+                double y = .58 - i * .113;
+                double l = i % 2 == 0 ? .13 : .08;
+                g.draw(open(d, x, y, x + l, y + l));
+            }
+        }
+    },
+    AREA {
+        @Override
+        void draw(Graphics2D g, float d) {
+            body(g, path(d, .14, .34, .52, .12, .88, .40, .72, .86, .24, .78), d);
+            g.setColor(FIconPaint.INK);
+            double[] p = {.14, .34, .52, .12, .88, .40, .72, .86, .24, .78};
+            for (int i = 0; i < p.length; i += 2) {
+                g.fill(new Ellipse2D.Double(d * (p[i] - .07), d * (p[i + 1] - .07), d * .14, d * .14));
+            }
+        }
+    },
+    BOX {
+        @Override
+        void draw(Graphics2D g, float d) {
+            body(g, round(d, .14, .24, .72, .52, .03), d);
+            g.setColor(FIconPaint.INK);
+            for (int i = 0; i < 4; i++) {
+                g.fill(new Ellipse2D.Double(d * ((i & 1) == 0 ? .08 : .78), d * (i < 2 ? .18 : .68), d * .14, d * .14));
+            }
+        }
+    },
+    PROFILE {
+        @Override
+        void draw(Graphics2D g, float d) {
+            body(g, path(d, .08, .84, .08, .62, .28, .34, .42, .52, .62, .18, .92, .60, .92, .84), d);
+            g.setColor(FIconPaint.INK);
+            g.setStroke(stroke(d, .05));
+            g.draw(open(d, .62, .30, .62, .76));
+            g.draw(open(d, .28, .46, .28, .76));
+        }
+    },
+    VOLUME {
+        @Override
+        void draw(Graphics2D g, float d) {
+            body(g, path(d, .50, .10, .88, .30, .88, .70, .50, .90, .12, .70, .12, .30), d);
+            g.setColor(FIconPaint.INK);
+            g.setStroke(stroke(d, .05));
+            g.draw(open(d, .18, .33, .50, .50, .82, .33));
+            g.draw(open(d, .50, .50, .50, .84));
+        }
+    },
+    CROP {
+        @Override
+        void draw(Graphics2D g, float d) {
+            Area frame = new Area(path(d, .22, .06, .34, .06, .34, .66, .94, .66, .94, .78, .22, .78));
+            frame.add(new Area(path(d, .06, .22, .78, .22, .78, .94, .66, .94, .66, .34, .06, .34)));
+            body(g, frame, d);
+        }
+    },
+    GRID {
+        @Override
+        void draw(Graphics2D g, float d) {
+            body(g, round(d, .12, .12, .76, .76, .06), d);
+            g.setColor(FIconPaint.INK);
+            g.setStroke(stroke(d, .05));
+            g.draw(new Arc2D.Float(d * -.20f, d * .30f, d * 1.1f, d * 1.1f, 25, 62, Arc2D.OPEN));
+            g.draw(new Arc2D.Float(d * -.35f, d * .55f, d * 1.1f, d * 1.1f, 20, 60, Arc2D.OPEN));
+            g.draw(open(d, .38, .18, .46, .82));
+            g.draw(open(d, .62, .18, .76, .78));
+        }
+    },
+    CALCULATOR {
+        @Override
+        void draw(Graphics2D g, float d) {
+            body(g, round(d, .18, .08, .64, .84, .10), d);
+            g.setColor(FIconPaint.DARK_HOLE);
+            g.fill(round(d, .28, .18, .44, .18, .04));
+            g.setColor(FIconPaint.INK);
+            for (int i = 0; i < 9; i++) {
+                g.fill(round(d, .28 + .165 * (i % 3), .46 + .145 * (i / 3), .11, .09, .02));
+            }
+        }
+    },
     COORDINATES {
         @Override
         void draw(Graphics2D g, float d) {

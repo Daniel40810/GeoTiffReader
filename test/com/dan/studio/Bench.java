@@ -55,6 +55,9 @@ abstract class Bench {
         dir = Files.createTempDirectory(name + "_");
         try {
             all.run();
+        } catch (Exception | Error ex) { // sonst liefe Java weiter, weil das Fenster noch da ist
+            ex.printStackTrace();
+            report("Der Prüflauf kam bis zum Ende", ex.toString());
         } finally {
             ui(() -> {
                 if (studio != null) {
@@ -143,6 +146,19 @@ abstract class Bench {
             return studio.layers.getLayers().stream().noneMatch(l -> l.isLoading() || l.getProgress() < 1) && studio.stage.isUpToDate()
                     && terrain && (!studio.getMode().hasMap() || studio.map.isUpToDate());
         });
+    }
+
+    /** Worauf {@link #settled} noch warten würde. */
+    static String unrest() throws Exception {
+        StringBuilder sb = new StringBuilder();
+        ui(() -> {
+            F3DScene s = studio.canvas.getScene();
+            sb.append("öffnet ").append(names(studio.layers.getLayers().stream().filter(Layer::isLoading).toList()));
+            sb.append("; liest ").append(names(studio.layers.getLayers().stream().filter(l -> l.getProgress() < 1).toList()));
+            sb.append("; Gelände ").append(s == null ? "leer" : s.getParts().stream().map(F3DScene.Part::layer).toList()).append(" statt ").append(studio.stage.getCarriers());
+            sb.append(", Szene ").append(studio.scene.isUpToDate()).append(", Bild ").append(studio.canvas.isUpToDate()).append(", Karte ").append(studio.map.isUpToDate());
+        });
+        return sb.toString();
     }
 
     /** Eine der Testdateien. */

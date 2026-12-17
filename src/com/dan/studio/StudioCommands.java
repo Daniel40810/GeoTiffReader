@@ -8,6 +8,7 @@ import java.util.function.UnaryOperator;
 
 import com.dan.f3dterrain.F3DTerrainCanvas;
 import com.dan.layer.Layer;
+import com.dan.layer.Sketch;
 import com.dan.layer.Stage;
 import com.dan.layer.Style;
 import com.dan.raster.Analysis;
@@ -75,7 +76,7 @@ final class StudioCommands {
         add("image.copy", "Datei", "Bild kopieren", "ctrl shift C", window::copyImage).wenn(visible);
         add("oracle.load", "Datei/Oracle", "GeoRaster laden …", "ctrl L", () -> window.oracle.load());
         add("oracle.save", "Datei/Oracle", "Ebene als GeoRaster speichern …", "ctrl shift L", () -> window.oracle.save(active()))
-                .wenn(() -> ready.getAsBoolean() && active().getFile() != null && active().getAnalysis() == null);
+                .wenn(() -> ready.getAsBoolean() && active().getFile() != null && !active().isDerived());
         add("app.settings", "Datei", "Einstellungen …", "ctrl COMMA", window::showSettings);
         add("app.exit", "Datei", "Beenden", "ctrl Q", window::exit);
     }
@@ -122,7 +123,7 @@ final class StudioCommands {
         add("layer.duplicate", "Ebene", "Duplizieren", "ctrl D", () -> studio.duplicate(active())).wenn(any)
                 .hilfe("Dieselbe Datei noch einmal, etwa für ein anderes Band");
         add("layer.reload", "Ebene", "Neu laden", "F5", () -> studio.loader.load(active())).wenn(any);
-        add("layer.relink", "Ebene", "Andere Datei zuordnen …", "ctrl shift F", window::relink).wenn(any).hilfe("Name, Platz und Palette bleiben");
+        add("layer.relink", "Ebene", "Andere Datei zuordnen …", "ctrl shift F", window::relink).wenn(() -> any.getAsBoolean() && active().getSource().kind() != Layer.Kind.FORMULA).hilfe("Name, Platz und Palette bleiben");
         add("layer.remove", "Ebene", "Entfernen", "DELETE", () -> studio.layers.remove(active())).wenn(any).hilfe("Die Datei bleibt unverändert");
     }
 
@@ -313,6 +314,32 @@ final class StudioCommands {
     // ------------------------------------------------------------------ Werkzeuge, Hilfe
 
     private void tools() {
+        String measure = "Werkzeuge/Messen";
+        Sketch.Kind[] kinds = Sketch.Kind.values();
+        String[] keys = {"alt shift D", "alt shift G", "alt shift Q"};
+        String[] hints = {"Länge eines Weges auf dem Erdellipsoid", "Fläche und Umfang eines Umrisses", "Fläche und Seiten eines Rechtecks"};
+        for (Sketch.Kind k : kinds) {
+            add("measure." + k.name().toLowerCase(Locale.ROOT), measure, k + " messen", keys[k.ordinal()], () -> {
+                studio.measure(k, null);
+                window.focusView();
+            }).wenn(visible).schalter(() -> studio.drawing.isActive() && studio.drawing.getKind() == k).hilfe(hints[k.ordinal()]);
+        }
+        add("measure.undo", measure, "Letzten Punkt zurücknehmen", "BACK_SPACE", studio.drawing::undo).wenn(studio.drawing::canUndo);
+        add("measure.finish", measure, "Messung abschließen", "ENTER", studio.drawing::finish).wenn(studio.drawing::canFinish);
+        add("measure.copy", measure, "Messung kopieren", "alt shift Y", window::copyMeasurement).wenn(() -> studio.finished(false) != null || studio.finished(true) != null)
+                .hilfe("Maße und Eckpunkte als Text");
+        add("measure.clear", measure, "Messung entfernen", "ESCAPE", studio.drawing::clear).wenn(() -> studio.drawing.isActive() || studio.drawing.getSketch() != null);
+        BooleanSupplier values = () -> visible.getAsBoolean() && Studio.canAnalyse(active());
+        add("tool.profile", "Werkzeuge", "Höhenprofil …", "alt shift P", window::showProfile).wenn(values).hilfe("Werte entlang einer Strecke, auch zweier Ebenen im Vergleich");
+        add("tool.volume", "Werkzeuge", "Volumen …", "alt shift O", window::showVolume).wenn(values).hilfe("Rauminhalt über und unter einer Höhe, einer Ebene oder einem anderen Gelände");
+        add("tool.crop", "Werkzeuge", "Zuschneiden", "alt shift X", () -> {
+            studio.crop();
+            window.focusView();
+        }).wenn(() -> visible.getAsBoolean() && ready.getAsBoolean()).hilfe("Auf die gemessene Fläche; ohne eine wird zuerst ein Rechteck aufgezogen");
+        add("tool.resample", "Werkzeuge", "Umprojizieren und Auflösung ändern …", "alt shift Z", window::showResampling).wenn(ready)
+                .hilfe("In ein anderes Koordinatensystem oder auf andere Zellen bringen");
+        add("tool.calculator", "Werkzeuge", "Rasterrechner …", "alt shift E", window::showCalculator)
+                .wenn(() -> studio.layers.getLayers().stream().anyMatch(l -> l.isReady())).hilfe("Mit einer Formel aus mehreren Ebenen eine neue rechnen");
         add("tool.coordinates", "Werkzeuge", "Koordinaten …", "ctrl G", window::showCoordinates)
                 .wenn(() -> ready.getAsBoolean() && active().getRaster().getMetadata().getLocation().isConvertible())
                 .hilfe("Ecken umrechnen, einen Punkt nachschlagen und im Bild zeigen");

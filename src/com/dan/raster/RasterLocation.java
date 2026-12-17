@@ -3,6 +3,7 @@ package com.dan.raster;
 import com.dan.crs.Crs;
 import com.dan.crs.CrsRegistry;
 import com.dan.crs.CrsTransform;
+import com.dan.crs.Geodesy;
 import com.dan.crs.GroundScale;
 import com.dan.geotiff.GeoReference;
 
@@ -66,6 +67,25 @@ public final class RasterLocation {
         return new RasterLocation(width, height, t, crs, basis, ground(t, width / 2.0, height / 2.0, crs));
     }
 
+    /**
+     * Ein Gitter mit Norden oben.
+     *
+     * @param crs        {@code null}, wenn unbekannt
+     * @param x          Koordinate der linken oberen Ecke
+     * @param cellWidth  Größe einer Zelle in den Einheiten des Systems
+     */
+    static RasterLocation grid(Crs crs, Basis basis, double x, double y, double cellWidth, double cellHeight, int width, int height) {
+        double[] t = {x, cellWidth, 0, y, 0, -cellHeight};
+        return new RasterLocation(width, height, t, crs, basis, basis == Basis.NONE ? new double[] {cellWidth, 0, 0, -cellHeight} : ground(t, width / 2.0, height / 2.0, crs));
+    }
+
+    /** Dieselben Zellen, aber nur die eines Ausschnitts. */
+    RasterLocation window(int col, int row, int w, int h) {
+        double[] p = toMap(col, row);
+        double[] t = {p[0], transform[1], transform[2], p[1], transform[4], transform[5]};
+        return new RasterLocation(w, h, t, crs, basis, basis == Basis.NONE ? ground : ground(t, w / 2.0, h / 2.0, crs));
+    }
+
     /** Alle Ecken im Bereich von Länge und Breite und Zellen kleiner als ein Grad: dann sind es wohl Grad. */
     private static boolean looksLikeDegrees(double[] t, int w, int h) {
         for (int i = 0; i < 4; i++) {
@@ -102,7 +122,12 @@ public final class RasterLocation {
     /** {@code true}: Beide Raster haben dieselben Zellen am selben Ort, etwa zwei Bänder einer Datei. */
     public boolean isSameAs(RasterLocation o) {
         return o == this || width == o.width && height == o.height && java.util.Arrays.equals(transform, o.transform) && basis == o.basis
-                && (crs == o.crs || crs != null && o.crs != null && crs.getCode() > 0 && crs.getCode() == o.crs.getCode());
+                && isSameSystem(o);
+    }
+
+    /** {@code true}: Koordinaten beider Raster meinen dasselbe. */
+    public boolean isSameSystem(RasterLocation o) {
+        return crs == o.crs || crs != null && o.crs != null && crs.getCode() > 0 && crs.getCode() == o.crs.getCode();
     }
 
     public int getWidth() { return width; }
@@ -148,6 +173,21 @@ public final class RasterLocation {
         return basis == Basis.NONE ? ground.clone() : ground(transform, col, row, crs);
     }
 
+    /** Fläche der Zelle an einer Stelle des Rasters in Quadratmetern, auf dem Ellipsoid; ohne Lage 1. */
+    double cellArea(double col, double row) {
+        double det = Math.abs(transform[1] * transform[5] - transform[2] * transform[4]);
+        if (basis == Basis.NONE) {
+            return 1;
+        }
+        double unit = crs == null ? 1 : crs.getMetresPerUnit();
+        if (isConvertible()) {
+            double[] p = toMap(col, row);
+            double a = crs.groundScale(p[0], p[1]).area();
+            return Double.isFinite(a) && a > 0 ? det * a : Double.NaN;
+        }
+        return det * unit * unit;
+    }
+
     /** Breite einer Zelle am Boden in Metern. */
     public double getCellWidth() { return Math.hypot(ground[0], ground[2]); }
 
@@ -158,6 +198,44 @@ public final class RasterLocation {
     public double getGroundWidth() { return getCellWidth() * width; }
 
     public double getGroundHeight() { return getCellHeight() * height; }
+
+    /**
+     * Länge eines in der Karte gezeichneten Linienzugs in Metern, auf dem Ellipsoid; ohne Lage in Zellen.
+     *
+     * @param xy Koordinaten im System des Rasters, abwechselnd x und y
+     */
+    public double length(double... xy) {
+        if (isConvertible()) {
+            return Geodesy.length(crs, xy);
+        }
+        return xy.length < 4 ? 0 : distances(xy)[xy.length / 2 - 1];
+    }
+
+    /** Entfernung jedes Punktes vom ersten entlang des Linienzugs, für dicht liegende Punkte; siehe {@link #length}. */
+    public double[] distances(double... xy) {
+        if (isConvertible()) {
+            return Geodesy.distances(crs, xy);
+        }
+        double unit = crs == null ? 1 : crs.getMetresPerUnit();
+        double[] out = new double[xy.length / 2];
+        for (int i = 1; i < out.length; i++) {
+            out[i] = out[i - 1] + Math.hypot(xy[2 * i] - xy[2 * i - 2], xy[2 * i + 1] - xy[2 * i - 1]) * unit;
+        }
+        return out;
+    }
+
+    /** Fläche innerhalb eines Umrisses in Quadratmetern, siehe {@link #length}; die letzte Seite führt zum ersten Punkt zurück. */
+    public double area(double... xy) {
+        if (isConvertible()) {
+            return Geodesy.area(crs, xy);
+        }
+        double sum = 0;
+        for (int i = 0, n = xy.length; i < n; i += 2) {
+            sum += (xy[i] - xy[0]) * (xy[(i + 3) % n] - xy[1]) - (xy[(i + 2) % n] - xy[0]) * (xy[i + 1] - xy[1]);
+        }
+        double unit = crs == null ? 1 : crs.getMetresPerUnit();
+        return Math.abs(sum) / 2 * unit * unit;
+    }
 
     /** Umschließendes Rechteck: minX, minY, maxX, maxY. */
     public double[] getExtent() {

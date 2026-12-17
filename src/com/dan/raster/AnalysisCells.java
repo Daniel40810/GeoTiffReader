@@ -11,26 +11,17 @@ import com.dan.geotiff.GeoTiffFile.CellRow;
 import com.dan.raster.Analysis.Gradient;
 
 /**
- * Das Ergebnis einer Auswertung als Raster. Es liegt nirgends fertig vor:
- * Jeder Ausschnitt wird aus den Höhen gerechnet, wenn er gebraucht wird, immer
- * in voller Auflösung. Dadurch braucht eine Auswertung weder Platz auf der
- * Platte noch mehr Arbeitsspeicher als eine Datei.
+ * Das Ergebnis einer Auswertung als Raster, in der Zellfolge der Höhen.
  * <p>
  * Am Rand des Rasters werden die fehlenden Nachbarn geradlinig ergänzt, neben
  * Löchern gilt die Höhe der Zelle selbst, beides wie in GDAL mit
  * {@code -compute_edges}. Eine Krümmung braucht alle acht Nachbarn.
  */
-final class AnalysisCells implements Cells {
+final class AnalysisCells extends DerivedCells {
 
-    /** So viele Zellen gehen mindestens auf einmal durch. */
-    private static final int STEP_CELLS = 4 << 20;
     /** Zeilen, die ein Thread am Stück rechnet. */
     private static final int CHUNK = 16;
 
-    private Raster source;
-    private boolean repeat;
-    private final int width;
-    private final int height;
     private final int[] block;
     private final Analysis analysis;
     private final CellGround ground;
@@ -45,11 +36,9 @@ final class AnalysisCells implements Cells {
     private final double side;
 
     AnalysisCells(Raster source, Analysis analysis) {
-        this.source = source;
+        super(source.getWidth(), source.getHeight(), source);
         this.analysis = analysis;
         complete = analysis.kind() == Analysis.Kind.CURVATURE;
-        width = source.getWidth();
-        height = source.getHeight();
         block = source.getBlockSize();
         ground = new CellGround(source.getMetadata().getLocation(), source.isFlippedX(), source.isFlippedY());
         double m = source.getMetadata().getMetresPerValue();
@@ -62,49 +51,17 @@ final class AnalysisCells implements Cells {
         lightZ = Math.sin(h);
     }
 
-    private Raster source() throws IOException {
-        Raster s = source;
-        if (s == null) {
-            throw new IOException("Das Raster ist geschlossen");
-        }
-        return s;
-    }
-
-    @Override
-    public int getLevelCount() { return 1; }
-
-    @Override
-    public int getWidth(int level) { return width; }
-
-    @Override
-    public int getHeight(int level) { return height; }
-
     @Override
     public int[] getBlockSize(int level) { return block.clone(); }
 
     @Override
-    public double getScale() { return 1; }
-
-    @Override
-    public double getOffset() { return 0; }
-
-    @Override
-    public boolean isNoDataKnown() { return true; }
-
-    @Override
     public boolean isWhole() { return analysis.kind() == Analysis.Kind.HILLSHADE; }
-
-    @Override
-    public boolean isDirect() {
-        Raster s = source;
-        return s != null && s.isDirect();
-    }
 
     // ------------------------------------------------------------------ Ausschnitte
 
     @Override
-    public void read(int level, int x, int y, int w, int h, float[] out) throws IOException {
-        scan(level, x, y, w, h, (cx, cy, v, n) -> {
+    void compute(int x, int y, int w, int h, float[] out) throws IOException {
+        scan(0, x, y, w, h, (cx, cy, v, n) -> {
             int o = cy * w + cx;
             for (int i = 0; i < n; i++) {
                 out[o + i] = (float) v[i];
@@ -120,7 +77,7 @@ final class AnalysisCells implements Cells {
         int zw = Math.min(width, Math.max(x + w + 1, 2)) - zx;
         int zh = Math.min(height, Math.max(y + h + 1, 2)) - zy;
         float[] z = new float[Math.multiplyExact(zw, zh)];
-        source().readShown(zx, zy, zw, zh, z);
+        source(0).readShown(zx, zy, zw, zh, z);
         compute(new Window(z, zx, zy, zw), x, y, w, h, 0, sink);
     }
 
@@ -133,7 +90,7 @@ final class AnalysisCells implements Cells {
      */
     @Override
     public boolean pass(BooleanSupplier cancelled, DoubleConsumer progress, CellRow sink) throws IOException {
-        Raster s = source();
+        Raster s = source(0);
         int step = s.rowsPerStep(STEP_CELLS);
         float[] z = new float[Math.multiplyExact(width, Math.min(height, step + 2))];
         float[] next = step >= height ? z : new float[Math.multiplyExact(width, step)];
@@ -144,14 +101,8 @@ final class AnalysisCells implements Cells {
             }
             int n = Math.min(step, height - y);
             s.readShown(0, y, width, n, next);
-            if (!s.isNoDataSettled() && ValueDistribution.mayHideNoData(next, n * width)) {
-                if (!s.settleNoData(cancelled)) {
-                    return false;
-                }
-                repeat = s.getGuessedNoData() != null;
-                if (repeat) {
-                    return true;
-                }
+            if (cancelled.getAsBoolean()) {
+                return false;
             }
             if (next != z) {
                 System.arraycopy(next, 0, z, kept * width, n * width);
@@ -176,15 +127,8 @@ final class AnalysisCells implements Cells {
     }
 
     @Override
-    public boolean mustRepeat() {
-        boolean r = repeat;
-        repeat = false;
-        return r;
-    }
-
-    @Override
     public int rowsPerStep(int cells) {
-        Raster s = source;
+        Raster s = first();
         return s == null ? height : s.rowsPerStep(cells);
     }
 
@@ -255,7 +199,7 @@ final class AnalysisCells implements Cells {
         int[] allCols = around(cols, width);
         int[] allRows = around(rows, height);
         float[] z = new float[Math.multiplyExact(allCols.length, allRows.length)];
-        source().sampleShown(allCols, allRows, z);
+        source(0).sampleShown(allCols, allRows, z);
         IntStream.range(0, rows.length).parallel().forEach(j -> {
             float[][] near = new float[3][3];
             double[] one = new double[1];
@@ -301,8 +245,7 @@ final class AnalysisCells implements Cells {
 
     @Override
     public long sampleCost(int level, int[] cols, int[] rows) {
-        Raster s = source;
-        return s == null ? 0 : s.sampleCost(around(cols, width), around(rows, height));
+        return super.sampleCost(level, around(cols, width), around(rows, height));
     }
 
     // ------------------------------------------------------------------ Formeln
@@ -455,17 +398,5 @@ final class AnalysisCells implements Cells {
             case TANGENT -> -(t * t * ee - 2 * p * t * en + p * p * nn) / (s * root);
             default -> -((1 + t * t) * ee - 2 * p * t * en + (1 + p * p) * nn) / (2 * root * root * root);
         };
-    }
-
-    // ------------------------------------------------------------------ Ende
-
-    /** Gibt auch die Höhen frei; was schon gerechnet im Speicher steht, bleibt benutzbar. */
-    @Override
-    public void close() throws IOException {
-        Raster s = source;
-        source = null;
-        if (s != null) {
-            s.close();
-        }
     }
 }

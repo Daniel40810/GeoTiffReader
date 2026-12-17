@@ -6,6 +6,7 @@ import com.dan.fdal.color.ColorDTO;
 import com.dan.fdal.color.ConnectionProvider;
 import com.dan.fdal.color.PaletteDTO;
 import com.dan.raster.Analysis;
+import com.dan.raster.Raster;
 
 import java.awt.Color;
 import java.sql.Connection;
@@ -63,6 +64,11 @@ public final class Palettes {
             case ASPECT -> DIRECTION + SUFFIX;
             case POSITION, CURVATURE -> DEVIATION + SUFFIX;
         };
+    }
+
+    /** Die Palette, die sich bei diesem Raster anbietet, oder {@code null} für die übliche. */
+    static String nameFor(Raster r) {
+        return r.getMetadata().getAppearance().greyImage() ? GREY_NAME : ElevationClipRange.isTwoSided(r) ? DEVIATION + SUFFIX : null;
     }
 
     private Palettes() { }

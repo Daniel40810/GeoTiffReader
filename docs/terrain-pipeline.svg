@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" role="img" aria-labelledby="t d" xmlns:c2pa="http://c2pa.org/manifest">
   <title id="t">GeoTIFF Studio – Datenfluss</title>
-  <desc id="d">Mitgeliefertes Raster, GeoTIFF-Datei oder Oracle GeoRaster laufen durch GeoTiffFile, RasterLocation, ElevationClipRange und TerrainMeshBuilder; Auswertungen rechnet AnalysisCells dazwischen aus den Höhen; mit den Farben aus Colouring zeichnet MapRenderer die Karte und F3DRenderer das Gelände für Fenster und PNG. Luftbilder und Klassen legt F3DRenderer als Kartenbild auf das Gelände.</desc>
+  <desc id="d">Mitgeliefertes Raster, GeoTIFF-Datei oder Oracle GeoRaster laufen durch GeoTiffFile, RasterLocation, ElevationClipRange und TerrainMeshBuilder; Auswertungen, Zuschnitte, andere Gitter und Formeln rechnet DerivedCells dazwischen; mit den Farben aus Colouring zeichnet MapRenderer die Karte und F3DRenderer das Gelände für Fenster und PNG. Luftbilder und Klassen legt F3DRenderer als Kartenbild auf das Gelände.</desc>
   <defs>
     <linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#22344B"/><stop offset="1" stop-color="#0E1723"/></linearGradient>
     <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F1D58A"/><stop offset="1" stop-color="#A8772A"/></linearGradient>
@@ -39,8 +39,8 @@
     <text x="375" y="222" fill="#B9C8D8" font-size="14">Zellwerte, NoData, Lage</text>
     <rect x="345" y="261" width="230" height="68" rx="13" fill="#3C7743" fill-opacity=".42" stroke="#6FB06A" stroke-width="2"/>
     <rect x="357" y="275" width="5" height="40" rx="2.5" fill="#6FB06A"/>
-    <text x="375" y="291" fill="#F3F6FA" font-size="18" font-weight="600">AnalysisCells</text>
-    <text x="375" y="313" fill="#B9C8D8" font-size="14">Auswertung auf Wunsch</text>
+    <text x="375" y="291" fill="#F3F6FA" font-size="18" font-weight="600">DerivedCells</text>
+    <text x="375" y="313" fill="#B9C8D8" font-size="14">Auswertung, Schnitt, Formel</text>
     <rect x="345" y="352" width="230" height="68" rx="13" fill="#3C7743" fill-opacity=".42" stroke="#6FB06A" stroke-width="2"/>
     <rect x="357" y="366" width="5" height="40" rx="2.5" fill="#6FB06A"/>
     <text x="375" y="382" fill="#F3F6FA" font-size="18" font-weight="600">ElevationClipRange</text>

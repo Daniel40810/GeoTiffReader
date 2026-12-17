@@ -24,11 +24,13 @@ import com.dan.geotiff.GeoTiffFile;
 import com.dan.raster.Analysis;
 import com.dan.raster.Appearance;
 import com.dan.raster.BundledRaster;
+import com.dan.raster.Formula;
 import com.dan.raster.OracleRasterTerrainDAO;
 import com.dan.raster.Picture;
 import com.dan.raster.Raster;
 import com.dan.raster.RasterLoader;
 import com.dan.raster.RasterTerrainException;
+import com.dan.raster.Step;
 import com.dan.raster.TerrainDevConfig;
 
 /**
@@ -82,7 +84,7 @@ public final class LayerLoader {
         Layer.Source source = layer.source;
         int band = layer.band;
         Style style = layer.style;
-        Analysis analysis = layer.analysis;
+        List<Step> steps = layer.steps;
         boolean first = layer.raster == null;
         if (first) {
             layer.state = Layer.State.LOADING;
@@ -94,7 +96,7 @@ public final class LayerLoader {
         }
         openers.execute(() -> {
             try {
-                Opened o = open(source, band, style, analysis);
+                Opened o = open(source, band, style, steps);
                 SwingUtilities.invokeLater(() -> {
                     if (number != layer.request || !stack.contains(layer)) {
                         LayerStack.close(o.raster);
@@ -127,51 +129,88 @@ public final class LayerLoader {
         });
     }
 
-    private static Opened open(Layer.Source source, int band, Style wanted, Analysis analysis) throws Exception {
+    private static Opened open(Layer.Source source, int band, Style wanted, List<Step> steps) throws Exception {
+        File file = file(source);
+        Analysis analysis = steps.stream().filter(Analysis.class::isInstance).map(Analysis.class::cast).findFirst().orElse(null);
+        Raster raster;
+        Picture picture = null;
+        Style style = wanted;
+        if (analysis != null || file == null) {
+            if (style == null || style.mode() == Style.Mode.PICTURE || style.mode() == Style.Mode.TABLE || analysis == null && style.isCategories()) {
+                style = keep(Style.PLAIN, wanted);
+            }
+            raster = file != null ? RasterLoader.load(file.toPath(), Math.min(band, bandCount(file) - 1), false, steps) : raster(source, band, false, steps);
+            return new Opened(raster, null, ElevationClipRange.forDisplay(raster), file, style, values(raster, style),
+                    analysis != null ? Palettes.nameFor(analysis) : Palettes.nameFor(raster));
+        }
+        Appearance look;
+        int bands;
+        try (GeoTiffFile f = GeoTiffFile.open(file.toPath())) {
+            look = Appearance.of(f);
+            bands = f.getBandCount();
+        }
+        if (style == null || style.mode() == Style.Mode.PICTURE && Math.max(style.red(), Math.max(style.green(), style.blue())) >= bands
+                || style.mode() == Style.Mode.TABLE && look.colourTable() == null) {
+            style = keep(Style.suggest(look), wanted);
+        }
+        if (style.mode() == Style.Mode.PICTURE) {
+            picture = Picture.open(file.toPath(), style.bands(), steps);
+            raster = picture.getBand(0);
+        } else {
+            raster = RasterLoader.load(file.toPath(), Math.min(band, bands - 1), style.isCategories(), steps);
+        }
+        return new Opened(raster, picture, ElevationClipRange.forDisplay(raster), file, style, values(raster, style), Palettes.nameFor(raster));
+    }
+
+    /** Die Datei, aus der gelesen wird, oder {@code null}, wenn es keine gibt. */
+    private static File file(Layer.Source source) throws RasterTerrainException, IOException {
         File file = switch (source.kind()) {
             case FILE -> source.file();
             case BUNDLED -> BundledRaster.asFile();
-            case ORACLE -> null;
+            case ORACLE, FORMULA -> null;
         };
         if (file != null && !file.isFile()) {
             throw new IOException("Die Datei gibt es nicht: " + file);
         }
-        Raster raster = null;
-        Picture picture = null;
-        Style style = wanted;
-        if (analysis != null) {
-            if (style == null || style.mode() == Style.Mode.PICTURE || style.mode() == Style.Mode.TABLE) {
-                style = keep(Style.PLAIN, wanted);
-            }
-            raster = file != null ? RasterLoader.load(file.toPath(), Math.min(band, bandCount(file) - 1), analysis)
-                    : RasterLoader.analyse(new OracleRasterTerrainDAO(TerrainDevConfig::openConnection).loadFromOracle(source.id()), analysis);
-            return new Opened(raster, null, ElevationClipRange.forDisplay(raster), file, style, values(raster, style), Palettes.nameFor(analysis));
-        }
+        return file;
+    }
+
+    /** Ein einzelnes Raster, am Ende seines Rechenwegs; eines aus einer Datei ist nur dazu da, dass aus ihm gerechnet wird. */
+    private static Raster raster(Layer.Source source, int band, boolean categories, List<Step> steps) throws RasterTerrainException, IOException {
+        File file = file(source);
         if (file != null) {
-            Appearance look;
-            int bands;
-            try (GeoTiffFile f = GeoTiffFile.open(file.toPath())) {
-                look = Appearance.of(f);
-                bands = f.getBandCount();
-            }
-            if (style == null || style.mode() == Style.Mode.PICTURE && Math.max(style.red(), Math.max(style.green(), style.blue())) >= bands
-                    || style.mode() == Style.Mode.TABLE && look.colourTable() == null) {
-                style = keep(Style.suggest(look), wanted);
-            }
-            if (style.mode() == Style.Mode.PICTURE) {
-                picture = Picture.open(file.toPath(), style.bands());
-                raster = picture.getBand(0);
-            } else {
-                raster = RasterLoader.load(file.toPath(), Math.min(band, bands - 1), style.isCategories());
-            }
-        } else {
-            raster = new OracleRasterTerrainDAO(TerrainDevConfig::openConnection).loadFromOracle(source.id());
-            if (style == null || style.mode() == Style.Mode.PICTURE || style.isCategories()) {
-                style = keep(Style.PLAIN, wanted);
-            }
+            return RasterLoader.source(file.toPath(), Math.min(band, bandCount(file) - 1), categories, steps);
         }
-        boolean grey = raster.getMetadata().getAppearance().greyImage();
-        return new Opened(raster, picture, ElevationClipRange.forDisplay(raster), file, style, values(raster, style), grey ? Palettes.GREY_NAME : null);
+        if (source.kind() == Layer.Kind.ORACLE) {
+            return RasterLoader.derive(new OracleRasterTerrainDAO(TerrainDevConfig::openConnection).loadFromOracle(source.id()), steps);
+        }
+        Calculation c = source.calculation();
+        Formula formula = Formula.parse(c.formula());
+        List<String> given = c.operands().stream().map(Calculation.Operand::name).toList();
+        if (given.size() < formula.getNames().size() || !given.subList(0, formula.getNames().size()).equals(formula.getNames())) {
+            throw new IOException("Zur Formel „" + formula + "“ fehlen Raster");
+        }
+        List<Raster> in = new ArrayList<>();
+        try {
+            for (Calculation.Operand o : c.operands()) {
+                in.add(raster(o.source(), o.band(), categories(o), o.steps()));
+            }
+        } catch (RasterTerrainException | IOException | RuntimeException | Error ex) {
+            in.forEach(LayerStack::close);
+            throw ex;
+        }
+        return RasterLoader.derive(RasterLoader.calculate(formula, in, c.grid(), c.unit()), steps);
+    }
+
+    /** {@code true}: Zwischen den Werten gibt es keine Mittelwerte, weil es Farbnummern sind. */
+    private static boolean categories(Calculation.Operand o) throws RasterTerrainException, IOException {
+        File file = file(o.source());
+        if (file == null) {
+            return false;
+        }
+        try (GeoTiffFile f = GeoTiffFile.open(file.toPath())) {
+            return Appearance.of(f).colourTable() != null;
+        }
     }
 
     private static int bandCount(File file) throws IOException {
@@ -288,11 +327,12 @@ public final class LayerLoader {
 
     /** Rechnet die Auswertung anders; das bisherige Ergebnis bleibt stehen, bis das neue da ist. */
     public void setAnalysis(Layer layer, Analysis analysis) {
-        if (layer.analysis == null || analysis == null || layer.analysis.equals(analysis)) {
+        Analysis before = layer.getAnalysis();
+        if (before == null || analysis == null || before.equals(analysis)) {
             return; // aus Werten wird keine Auswertung und umgekehrt, dafür gibt es eine eigene Ebene
         }
-        boolean other = layer.analysis.variant() != analysis.variant();
-        layer.analysis = analysis;
+        boolean other = before.variant() != analysis.variant();
+        layer.steps = layer.steps.stream().map(s -> s == before ? analysis : s).toList();
         if (other && layer.getStyle().stretch() == Style.Stretch.MANUAL) {
             layer.style = layer.style.withStretch(Style.Stretch.AUTO); // Grenzen in Grad sagen in Prozent nichts
         }

@@ -10,13 +10,15 @@ Programme. Die mitgelieferte Datei ist nur ein Beispiel; nichts im Programm darf
 
 ## Woran sich „Goldstandard“ misst
 
-| Maßstab | Ziel | Zu Beginn | Nach Phase 6 |
+| Maßstab | Ziel | Zu Beginn | Nach Phase 7 |
 |---|---|---|---|
 | **Lesen** | alle Testvarianten zellgenau wie GDAL | 15 von 30 | **30 von 30**, erweitert 102 von 102 |
 | **Koordinatensystem** | EPSG-Nummer erkannt, Koordinate auf 1/10 Zelle genau | EPSG in 0 von 30, Lage in 3 Varianten falsch | **6278 Systeme** gerechnet, Abweichung von PROJ unter 1 mm; Lage in allen Dateien richtig |
 | **Große Dateien** | 10 000 × 10 000 Zellen: erstes Bild unter 1 s, höchstens 1 GB Speicher | 10 bis 12 s bis zum ersten Bild, bis 1,2 GB | **0,5 bis 0,7 s** bis zum ersten Bild bei frisch gestartetem Java, 0,05 bis 0,5 s im laufenden Programm; höchstens **0,6 GB**, mit vier solchen Dateien nacheinander 0,7 GB, auch bei Farbbildern mit drei Bändern |
 | **Darstellen** | Höhenraster, Luftbild und Satellitenszene in den richtigen Farben an der richtigen Stelle | ein Band, nur 3D | **jeder Bildpunkt** der Karte stimmt mit der Formel überein, höchstens 2 von 255 Stufen Abweichung; Karte und Gelände decken sich |
 | **Rechnen** | Slope, Aspect und Co. wie GDAL, Abweichung unter 0,01° | nicht vorhanden | **14 Auswertungen** Zelle für Zelle gleich: Neigung auf 0,004°, Richtung auf 0,0001°, Schummerung auf eine von 255 Stufen; 10 000 × 10 000 Zellen: erstes Bild nach 0,7 bis 1,0 s, ganz gerechnet nach 5 bis 7 s auf zwei Prozessorkernen |
+| **Messen** | Testkörper mit bekannten Maßen auf 0,1 % genau | nicht vorhanden | Längen auf **1,5 Milliardstel**, Flächen auf 5 Milliardstel wie PROJ; Volumen von Quader, Pyramide, Kegel, Halbkugel und Halde auf **0,005 %** |
+| **Umrechnen** | Umprojizieren und Zuschneiden wie GDAL | nicht vorhanden | jede Zelle wie in `gdalwarp`, bei Höhen bis 460 m auf 2 mm; 10 000 × 10 000 Zellen: erstes Bild nach rund 1 s, ganz gerechnet nach 3 bis 7 s |
 | **Schreiben** | GDAL und QGIS lesen jede exportierte Datei fehlerfrei | nur PNG ohne Lage | unverändert |
 | **Bedienung** | nichts friert ein, lange Vorgänge abbrechbar, jede Funktion über Menü und Taste | drei Knöpfe, kein Menü | **jede Funktion** über Menü, Taste und Befehlssuche; alles Langsame läuft im Hintergrund, das Lesen großer Dateien lässt sich anhalten |
 
@@ -138,17 +140,41 @@ Farbe er haben muss. Den Unterbau, das Programm ohne Bildschirm, teilt sich der 
 - In den vier Ecken wird nach beiden Seiten ergänzt. Eine schiefe Ebene hat dadurch überall dieselbe Neigung.
 - In Sattelfeldern entscheidet die Höhe der Mitte, welche Höhenlinien zusammengehören; GDAL verbindet immer gleich.
 
+## Prüfreihe Werkzeuge
+
+`test/com/dan/studio/Phase7Check.java`, in NetBeans mit Umschalt+F6, Dauer 45 bis 150 Sekunden, braucht vorübergehend rund
+300 MB im Ordner für Zwischendateien. Sollwerte von PROJ 9 und GDAL 3.12 in `test/daten/werkzeuge`, erzeugt mit
+`tools/pruefdaten_werkzeuge.py`. Den Unterbau teilt sich der Lauf mit Phase 4 bis 6.
+
+| Gruppe | Umfang |
+|---|---|
+| Längen, Flächen, kürzeste Wege gegen PROJ | 124 Messungen in 13 Systemen, vom Garten bis zur Antarktis und um die halbe Erde, auch um den Pol |
+| Umrechnen gegen GDAL | 11 Gitter, vier Verfahren, 263 000 Zellen, mit Lücken und aus einem gedrehten Raster |
+| Zuschneiden gegen GDAL | 9 Umrisse, 56 700 Zellen |
+| Rasterrechner | 18 Formeln gegen Java, 14 typische Fehler mit verständlicher Meldung, 40 000 Zufallstexte, fehlende Werte, Einheiten, Raster mit verschiedenen Zellen |
+| Körper | Quader, Pyramide, Kegel, Halbkugel, Grube, Rampe, Halde am Hang; Auftrag und Abtrag, auch gegen ein Gelände in einem anderen System; ein Streifen von 10° bis 70° Nord |
+| Höhenprofil | Rampe mit Knick, Kegel, Lücken, dieselbe Strecke durch zwei Koordinatensysteme |
+| Große Raster | Lücken ohne Vermerk auf jedem Rechenweg; 10 000 × 10 000 Zellen mit höchstens 768 MB |
+| Im Programm | Zeichnen mit der Maus auf Karte und Gelände, Höhenprofil, Volumen, Zuschnitt, Umprojizieren und Rechner in ihren Fenstern, Projekt, 25 verfälschte Projekte, Dauerlauf |
+
+**Wo das Ergebnis bewusst von GDAL abweicht:**
+
+- Wie stark sich Zellen vergrößern, misst das Programm in der Mitte des Rasters. GDAL nimmt das Verhältnis der
+  Ausdehnungen; bei gedrehten Rastern zeichnet es dadurch weicher als nötig. Für den Vergleich ist ihm das Maß vorgegeben.
+- Fehlen dem kubischen Verfahren zu viele Nachbarn, rechnet es dort bilinear statt Ausreißer zu erzeugen.
+- Hangrichtungen drehen sich beim Umprojizieren mit Gitternord; GDAL ließe die Zahlen stehen.
+
 ## Aufbau
 
 | Schicht | Aufgabe | Kennt |
 |---|---|---|
-| **Koordinaten** (`com.dan.crs`) | Register, Projektionen, Wechsel des Bezugssystems | nur Java |
+| **Koordinaten** (`com.dan.crs`) | Register, Projektionen, Wechsel des Bezugssystems, Längen und Flächen auf dem Ellipsoid | nur Java |
 | **GeoTIFF** (`com.dan.geotiff`) | Dateien und Begleitdateien lesen, später schreiben | Koordinaten |
-| **Raster** (`com.dan.raster`) | Öffnen, Übersichten und Ausschnitte, Lage und Maße am Boden, Auswertungen, Höhenlinien, Statistik | GeoTIFF, Koordinaten |
-| **Ebenen** (`com.dan.layer`) | Liste der geöffneten Raster, Laden im Hintergrund, Darstellung und Farben, gemeinsamer Stand beider Ansichten (`Stage`) | Raster |
-| **Karte** (`com.dan.map`) | Ebenen von oben gezeichnet, umgerechnet auf ein gemeinsames Maß; Legende, Maßstab, Nordpfeil | Ebenen, Swing |
+| **Raster** (`com.dan.raster`) | Öffnen, Übersichten und Ausschnitte, Lage und Maße am Boden, Rechenwege (Auswertung, Zuschnitt, neues Gitter, Formel), Höhenlinien, Profil, Volumen, Statistik | GeoTIFF, Koordinaten |
+| **Ebenen** (`com.dan.layer`) | Liste der geöffneten Raster, Laden im Hintergrund, Darstellung und Farben, gemeinsamer Stand beider Ansichten (`Stage`), Zeichnung (`Drawing`) | Raster |
+| **Karte** (`com.dan.map`) | Ebenen von oben gezeichnet, umgerechnet auf ein gemeinsames Maß; Zeichnen mit der Maus, Legende, Maßstab, Nordpfeil | Ebenen, Swing |
 | **Gelände** (`com.dan.f3dterrain`) | Szene aus allen sichtbaren Ebenen, Netz, Licht, Bild; die Karte dient als Auflage | Karte, Ebenen, Swing |
-| **Anwendung** (`com.dan.studio`) | Fenster, Befehle, Projekt, Einstellungen, später Werkzeuge und Export | alles darunter, FStyle, Steuerhaus |
+| **Anwendung** (`com.dan.studio`) | Fenster, Befehle, Werkzeuge, Projekt, Einstellungen, später Export | alles darunter, FStyle, Steuerhaus |
 
 Die drei unteren Schichten kommen ohne Oberfläche aus. Dadurch lassen sie sich automatisch prüfen und später auch in
 Oracle_Developer verwenden.
@@ -202,9 +228,12 @@ Jede Phase ist eine eigene Lieferung, die das Programm lauffähig hinterlässt, 
   Paletten für Steilheit und Himmelsrichtung; Auswertungen im Menü der rechten Maustaste
 - **Fertig, wenn** die Werte mit GDAL übereinstimmen
 
-### Phase 7: Werkzeuge
+### Phase 7: Werkzeuge (erledigt 17.12.2026)
 - Strecke und Fläche messen, Höhenprofil, Zuschneiden (Rechteck und Polygon), Rasterrechner, Volumen
 - Umprojizieren und Auflösung ändern
+- Dazugekommen: Messen auch im Gelände, Ecken nachträglich ziehen; Profil zweier Ebenen im Vergleich; Auftrag und Abtrag
+  zwischen zwei Geländen; Formeln nachträglich ändern; alles auch für Luftbilder und hintereinander; die Befehlssuche
+  nennt die Tasten beim deutschen Namen
 - **Fertig, wenn** Testkörper mit bekannten Maßen die richtigen Werte liefern
 
 ### Phase 8: Export
@@ -271,8 +300,22 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
 - **Höhenlinien sind eine Darstellung** der Höhen und entstehen für den sichtbaren Ausschnitt. Wird es zu eng, bleibt nur jede
   vierte oder fünfte, dann jede achte oder zehnte und so weiter.
 - **Krümmung** nach Evans (Fläche zweiten Grades durch neun Zellen), als Kehrwert des Radius in 1/m; gewölbt ist positiv.
-- **Projektdateien** mit Auswertungen oder Höhenlinien tragen die Fassung 2. Ohne sie bleibt es bei 1, dann öffnet sie auch
-  das Programm aus Phase 5.
+- **Projektdateien** tragen die kleinste Fassung, die genügt: 3 mit Zuschnitten, neuen Gittern oder Formeln, 2 mit
+  Auswertungen oder Höhenlinien, sonst 1. So öffnet auch ein älteres Programm, was es verstehen kann.
+- **Zuschnitt, neues Gitter und Formel sind Rechenwege** wie die Auswertungen. Sie lassen sich hintereinander schalten; der
+  Rechenweg steht links unter dem Namen der Ebene. Als Datei herausschreiben kann man jedes Ergebnis ab Phase 8.
+- **Eine Formel hängt nicht an den Ebenen**, aus denen sie entstand, sondern an deren Dateien. Die Ebenen dürfen danach
+  verschwinden oder sich ändern.
+- **Gemessen wird, was gezeichnet ist:** die in der Karte gerade Linie, ihre Länge auf dem Ellipsoid. Der kürzeste Weg über
+  die Erde steht als „Luftlinie“ daneben.
+- **Volumen:** Jede Zelle ist eine Säule über ihrer wahren Fläche am Boden, am Rand zählt der Teil innerhalb des Umrisses.
+- **Wer zuschneidet oder umprojiziert, sieht danach nur das Neue:** Die alte Ebene wird ausgeblendet, nicht entfernt. Ein
+  Zuschnitt läge sonst unsichtbar auf dem Ganzen.
+- **Im neuen Koordinatensystem** liegen die Gitterlinien auf Vielfachen der Zellgröße. Zwei mit denselben Angaben umgerechnete
+  Raster passen dadurch Zelle auf Zelle. Im selben System bleibt die linke obere Ecke, wo sie war.
+- **Das Ergebnis einer Formel formt das Gelände nicht von selbst.** Meist ist es ein Unterschied oder ein Index. Wo es Höhen
+  sind, genügt ein Haken bei „Formt das Gelände“.
+- **Messungen stehen nicht im Projekt.** Sie sind Handgriffe, kein Inhalt; kopieren lassen sie sich mit allen Punkten.
 - **LERC, WebP und andere seltene Verfahren** laufen über ein installiertes GDAL oder QGIS, alles Gängige ist eingebaut.
 
 ## Stand
@@ -287,3 +330,4 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
 | 17.12.2026 | **Phase 4:** neues Programmfenster mit Menü, Tasten und Befehlssuche, Ebenen in einer gemeinsamen Szene, Koordinate und Wert unter der Maus, Projekt und Sitzung, Ziehen und Ablegen |
 | 17.12.2026 | **Phase 5:** Karte neben dem Gelände, beide gekoppelt; Farbbilder, Klassen und Farbtabellen, Deckkraft, Legende, Maßstab, Nordpfeil; Luftbild und Satellitenszene auf dem Gelände |
 | 17.12.2026 | **Phase 6:** Hangneigung, Hangrichtung, Schummerung, Rauheit, Lageindex und Krümmung als eigene Ebenen; Höhenlinien auf Karte und Gelände; Statistik und Histogramm |
+| 17.12.2026 | **Phase 7:** Messen auf Karte und Gelände, Höhenprofil, Volumen, Zuschneiden, Rasterrechner, Umprojizieren und neue Zellgröße |

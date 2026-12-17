@@ -77,6 +77,41 @@ public final class Picture implements Closeable {
         }
     }
 
+    /** Wie {@link #open(Path, int[])}, aber jedes Band geht denselben Rechenweg. */
+    public static Picture open(Path path, int[] colours, List<? extends Step> steps) throws IOException {
+        if (steps.isEmpty()) {
+            return open(path, colours);
+        }
+        int alpha;
+        try (GeoTiffFile file = GeoTiffFile.open(path)) {
+            alpha = Appearance.of(file).alphaBand();
+        }
+        int[] wanted = Arrays.copyOf(colours, alpha < 0 ? 3 : 4);
+        if (alpha >= 0) {
+            wanted[3] = alpha;
+        }
+        int share = (int) Arrays.stream(wanted).distinct().count();
+        Raster[] bands = new Raster[wanted.length];
+        List<Raster> own = new ArrayList<>();
+        try {
+            for (int i = 0; i < wanted.length; i++) {
+                for (int k = 0; k < i; k++) {
+                    bands[i] = wanted[k] == wanted[i] ? bands[k] : bands[i];
+                }
+                if (bands[i] == null) {
+                    bands[i] = RasterLoader.load(path, wanted[i], false, steps, share, own.isEmpty() ? null : own.get(0));
+                    own.add(bands[i]);
+                }
+            }
+            return new Picture(bands, own);
+        } catch (IOException | RuntimeException | Error ex) {
+            for (Raster r : own) {
+                r.close();
+            }
+            throw ex;
+        }
+    }
+
     /** @param i 0 = Rot, 1 = Grün, 2 = Blau */
     public Raster getBand(int i) {
         return bands[i];

@@ -23,9 +23,13 @@ import java.util.function.Consumer;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
+import com.dan.layer.Drawing;
 import com.dan.layer.Exaggeration;
+import com.dan.layer.SceneFrame;
 import com.dan.layer.Stage;
 import com.dan.map.Marks;
+import com.dan.map.Pen;
+import com.dan.map.SketchPainter;
 
 /**
  * Zeigt eine {@link F3DScene} und lässt sie drehen, verschieben und zoomen.
@@ -96,6 +100,24 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
     private double cellSize = 1;
     private double finestCell = Double.NaN;
 
+    private final transient Pen pen = new Pen(this, new Pen.Paper() {
+        @Override
+        public double[] modelAt(int x, int y) {
+            F3DFrame f = front;
+            F3DFrame.Hit h = f == null || scene == null ? null : f.at(x * f.width / Math.max(1, getWidth()), y * f.height / Math.max(1, getHeight()));
+            return h == null ? null : new double[] {h.x(), h.y()};
+        }
+
+        @Override
+        public SketchPainter.Screen screen() {
+            return onScreen(front, getWidth(), getHeight());
+        }
+
+        @Override
+        public SceneFrame frame() {
+            return scene == null || front == null ? null : scene.getFrame();
+        }
+    });
     private transient Runnable viewListener = () -> { };
     private transient Consumer<Boolean> moved = byUser -> { };
     private transient Runnable fitAction = this::fitView;
@@ -200,6 +222,11 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
     public void markDirty() {
         renderDirty = true;
         repaint();
+    }
+
+    /** Zeigt diese Zeichnung und lässt sie mit der Maus entstehen. */
+    public void setDrawing(Drawing d) {
+        pen.use(d);
     }
 
     // ------------------------------------------------------------------ Blick
@@ -398,6 +425,10 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
         MouseAdapter mouse = new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
+                requestFocusInWindow();
+                if (pen.pressed(e)) {
+                    return;
+                }
                 dragging = true;
                 panning = !SwingUtilities.isLeftMouseButton(e) || e.isShiftDown();
                 coarse = fullRenderMillis > SLOW_MILLIS;
@@ -406,12 +437,11 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
                 if (panning) {
                     setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
                 }
-                requestFocusInWindow();
             }
 
             @Override
             public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e) && !pen.isBusy()) {
                     fitAction.run();
                 }
             }
@@ -420,11 +450,17 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
             public void mouseReleased(MouseEvent e) {
                 dragging = false;
                 setCursor(null);
+                pen.released(e);
                 markDirty(); // noch einmal in voller Auflösung
             }
 
             @Override
             public void mouseDragged(MouseEvent e) {
+                if (pen.dragged(e)) {
+                    pointer = e.getPoint();
+                    reportPointer();
+                    return;
+                }
                 int dx = e.getX() - lastMouseX;
                 int dy = e.getY() - lastMouseY;
                 lastMouseX = e.getX();
@@ -439,12 +475,14 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
 
             @Override
             public void mouseMoved(MouseEvent e) {
+                pen.moved(e);
                 pointer = e.getPoint();
                 reportPointer();
             }
 
             @Override
             public void mouseExited(MouseEvent e) {
+                pen.exited();
                 if (!dragging) {
                     pointer = null;
                     reportPointer();
@@ -514,13 +552,15 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
         }
         int w = Math.max(1, getWidth());
         int h = Math.max(1, getHeight());
-        BufferedImage snapshot = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        F3DFrame frame = new F3DFrame(w, h);
+        BufferedImage snapshot = frame.image;
         F3DViewMatrix view = viewMatrix.copy();
         view.setScreenCenter(w / 2, h / 2);
-        renderer.render(snapshot, scene, view);
+        renderer.render(frame, scene, view);
         Graphics2D g = snapshot.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        SketchPainter.paint(g, new Dimension(w, h), pen.getSketch(), frame.scene.getFrame(), onScreen(frame, w, h), false, getFont().deriveFont(12f));
         decorator.accept(g, new Dimension(w, h));
         g.dispose();
         return snapshot;
@@ -544,6 +584,9 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
                     g2.drawImage(front.image, 0, 0, getWidth(), getHeight(), null);
                 }
             }
+            if (front != null && front.scene == scene) {
+                SketchPainter.paint(g2, getSize(), pen.getSketch(), scene.getFrame(), onScreen(front, getWidth(), getHeight()), false, getFont().deriveFont(12f));
+            }
             if (twin != null && front != null) {
                 Point p = toScreen(twin);
                 Marks.twin(g2, p.x, p.y);
@@ -561,6 +604,25 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
         } finally {
             g2.dispose();
         }
+    }
+
+    /** Stellen auf dem Gelände in einem fertigen Bild, das auf diese Größe gebracht wird. */
+    private static SketchPainter.Screen onScreen(F3DFrame f, int w, int h) {
+        double slack = 8 / f.view.getScale() + SceneFrame.MODEL_SIZE / 500; // das Netz im Bild ist feiner als das, aus dem die Höhe kommt
+        return (x, y, out) -> {
+            double metres = f.scene.surfaceAt(x, y);
+            if (metres != metres) {
+                out[0] = Double.NaN;
+                return false;
+            }
+            double[] p = f.view.project(x, y, metres, f.scene);
+            out[0] = p[0] * w / f.width;
+            out[1] = p[1] * h / f.height;
+            int px = (int) p[0];
+            int py = (int) p[1];
+            boolean outside = px < 0 || py < 0 || px >= f.width || py >= f.height || f.owner[py * f.width + px] == 0;
+            return outside || p[2] >= f.depth[py * f.width + px] - slack;
+        };
     }
 
     private Point toScreen(double[] at) {

@@ -53,7 +53,10 @@ public final class ElevationClipRange {
             return between(0, 360, raster);
         }
         ElevationClipRange middle = computePercentile(raster, 2, 98);
-        if (analysis != null && analysis.kind().isSigned()) {
+        if (isTwoSided(raster)) {
+            middle = computePercentile(raster, 0.1, 99.9); // was sich geändert hat, ist meist nur ein kleiner Teil
+        }
+        if (analysis != null && analysis.kind().isSigned() || isTwoSided(raster)) {
             float most = Math.max(Math.abs(middle.clipMin), Math.abs(middle.clipMax));
             return most > 0 ? between(-most, most, raster) : middle;
         }
@@ -66,6 +69,16 @@ public final class ElevationClipRange {
         ValueDistribution d = raster.getDistribution();
         ElevationClipRange full = new ElevationClipRange(d.descend(middle.clipMin, gap), d.climb(middle.clipMax, gap), middle.rawMin, middle.rawMax);
         return full.looksLikeElevation(raster) ? full : middle;
+    }
+
+    /** {@code true}: Das Ergebnis einer Formel reicht nach beiden Seiten der Null ähnlich weit, etwa der Unterschied zweier Gelände. */
+    static boolean isTwoSided(Raster raster) {
+        if (!raster.getMetadata().isFormula() || raster.getDistribution().getCount() == 0) {
+            return false;
+        }
+        double low = -raster.getDistribution().percentile(0.1);
+        double high = raster.getDistribution().percentile(99.9);
+        return low > 0 && high > 0 && Math.min(low, high) > 0.1 * Math.max(low, high);
     }
 
     /** Feste Grenzen. */

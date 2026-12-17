@@ -1,40 +1,49 @@
 package com.dan.layer;
 
 import java.io.File;
+import java.util.List;
 
 import com.dan.fdal.color.PaletteDTO;
 import com.dan.raster.Analysis;
 import com.dan.raster.Appearance;
+import com.dan.raster.Crop;
 import com.dan.raster.Picture;
 import com.dan.raster.Raster;
+import com.dan.raster.Resampling;
+import com.dan.raster.Step;
 
 /**
- * Eine Ebene: ein Band einer Rasterdatei oder eine Auswertung davon, mit Name,
- * Sichtbarkeit und Farben.
+ * Eine Ebene: ein Band einer Rasterdatei oder was auf einem Rechenweg daraus
+ * geworden ist, mit Name, Sichtbarkeit und Farben.
  * Geändert wird sie nur über {@link LayerStack} und {@link LayerLoader}, damit
  * alle Ansichten davon erfahren; gelesen im Oberflächen-Thread.
  */
 public final class Layer {
 
     /** Wo das Raster herkommt. */
-    public enum Kind { FILE, BUNDLED, ORACLE }
+    public enum Kind { FILE, BUNDLED, ORACLE, FORMULA }
 
     /**
-     * @param file die Datei; {@code null} beim Beispielraster und bei Oracle
-     * @param id   Nummer des GeoRasters in Oracle, sonst leer
+     * @param file        die Datei; {@code null}, wenn das Raster woanders herkommt
+     * @param id          Nummer des GeoRasters in Oracle, sonst leer
+     * @param calculation die Formel mit ihren Rastern, oder {@code null}
      */
-    public record Source(Kind kind, File file, String id) {
+    public record Source(Kind kind, File file, String id, Calculation calculation) {
 
         public static Source of(File file) {
-            return new Source(Kind.FILE, file.getAbsoluteFile(), "");
+            return new Source(Kind.FILE, file.getAbsoluteFile(), "", null);
         }
 
         public static Source bundled() {
-            return new Source(Kind.BUNDLED, null, "");
+            return new Source(Kind.BUNDLED, null, "", null);
         }
 
         public static Source oracle(String rid) {
-            return new Source(Kind.ORACLE, null, rid);
+            return new Source(Kind.ORACLE, null, rid, null);
+        }
+
+        public static Source of(Calculation c) {
+            return new Source(Kind.FORMULA, null, "", c);
         }
 
         /** Name ohne Ordner und Endung. */
@@ -43,9 +52,10 @@ public final class Layer {
                 case FILE -> file.getName();
                 case BUNDLED -> com.dan.raster.TerrainDevConfig.DEFAULT_TIFF_RESOURCE;
                 case ORACLE -> "GeoRaster " + id;
+                case FORMULA -> calculation.formula().length() > 48 ? calculation.formula().substring(0, 47).strip() + "…" : calculation.formula();
             };
             int dot = n.lastIndexOf('.');
-            return dot > 0 && kind != Kind.ORACLE ? n.substring(0, dot) : n;
+            return dot > 0 && (kind == Kind.FILE || kind == Kind.BUNDLED) ? n.substring(0, dot) : n;
         }
     }
 
@@ -54,8 +64,8 @@ public final class Layer {
     Source source;
     String name;
     int band;
-    /** Was aus dem Band gerechnet wird, oder {@code null}, wenn die Werte selbst zu sehen sind. */
-    Analysis analysis;
+    /** Was der Reihe nach aus dem Band gerechnet wird; leer, wenn es selbst zu sehen ist. Höchstens ein Schritt ist eine Auswertung. */
+    List<Step> steps;
     boolean visible = true;
     /** {@code null}, bis die Datei geöffnet ist und ihre eigene Vorgabe gilt. */
     Style style;
@@ -84,22 +94,29 @@ public final class Layer {
      * @param style       {@code null}: wie die Datei es nahelegt
      */
     public Layer(Source source, int band, String paletteName, Style style) {
-        this(source, band, paletteName, style, null);
+        this(source, band, paletteName, style, List.of());
     }
 
-    /** @param analysis {@code null}: die Werte der Datei selbst */
-    public Layer(Source source, int band, String paletteName, Style style, Analysis analysis) {
+    /** @param steps der Rechenweg, leer für die Werte der Datei selbst */
+    public Layer(Source source, int band, String paletteName, Style style, List<Step> steps) {
         this.source = source;
         this.band = band;
         this.paletteName = paletteName;
         this.style = style;
-        this.analysis = analysis;
+        this.steps = List.copyOf(steps);
         this.name = title();
     }
 
     /** Der Name, solange der Benutzer keinen anderen vergibt. */
     String title() {
-        return analysis == null ? source.title() : analysis.kind() + " · " + source.title();
+        if (steps.isEmpty()) {
+            return source.title();
+        }
+        return switch (steps.get(steps.size() - 1)) {
+            case Analysis a -> a.kind().toString();
+            case Crop c -> "Ausschnitt";
+            case Resampling r -> r.epsg() > 0 ? "EPSG:" + r.epsg() : "Neue Zellgröße";
+        } + " · " + source.title();
     }
 
     public Source getSource() { return source; }
@@ -108,8 +125,16 @@ public final class Layer {
 
     public int getBand() { return band; }
 
-    /** Was aus dem Band gerechnet wird, oder {@code null}. */
-    public Analysis getAnalysis() { return analysis; }
+    /** Der Rechenweg vom Band bis zu dem, was zu sehen ist. */
+    public List<Step> getSteps() { return steps; }
+
+    /** Die Auswertung auf dem Rechenweg, oder {@code null}, wenn die Werte selbst zu sehen sind. */
+    public Analysis getAnalysis() {
+        return steps.stream().filter(Analysis.class::isInstance).map(Analysis.class::cast).findFirst().orElse(null);
+    }
+
+    /** {@code true}: Was zu sehen ist, steht so in keiner Datei. */
+    public boolean isDerived() { return !steps.isEmpty() || source.kind() == Kind.FORMULA; }
 
     public boolean isVisible() { return visible; }
 
@@ -163,7 +188,8 @@ public final class Layer {
             return false;
         }
         Appearance a = raster.getMetadata().getAppearance();
-        return getStyle().relief() != null ? getStyle().relief() : hasScale() && !a.greyImage() && a.colourBands() == null && !isLines();
+        return getStyle().relief() != null ? getStyle().relief() : hasScale() && !a.greyImage() && a.colourBands() == null && !isLines()
+                && source.kind() != Kind.FORMULA; // meist ein Unterschied oder ein Index; ob es Höhen sind, weiß nur, wer die Formel schrieb
     }
 
     /** {@code true}: Zu sehen sind nur Höhenlinien, dazwischen ist die Ebene durchsichtig. */
