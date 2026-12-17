@@ -5,9 +5,9 @@ package com.dan.f3dterrain;
  * Gitter über das ganze Raster und dahinter, wenn vorhanden, die Ecken eines
  * feineren Ausschnitts.
  * <p>
- * Modellkoordinaten: X nach Osten, Y nach Norden, Z nach oben, alle im selben
- * Maßstab ({@link #getUnitsPerMetre}). Der Nullpunkt liegt in der Mitte des
- * Rasters. Die Netzzeile {@code gy} zählt wie im Raster von Norden nach Süden.
+ * Modellkoordinaten: X nach Osten, Y nach Norden, Z nach oben, im Maß der
+ * Szene ({@link SceneFrame}). Die Netzzeile {@code gy} zählt wie im Raster von
+ * Norden nach Süden.
  */
 public final class F3DMeshNode {
 
@@ -20,20 +20,18 @@ public final class F3DMeshNode {
     private final float[] vertexRawElevation;
     /** Je Dreieck drei Ecken, hintereinander. */
     private final int[] triangleIndices;
-    private final double unitsPerMetre;
-    private final float exaggeration;
-    private final boolean scaled;
-    private final float zeroValue;
-    private final double zScale;
+    /** So viele Einträge gehören zum Gelände, dahinter folgen Schürzen am Rand. */
+    private final int surface;
+    /** Zu jeder unteren Ecke der Schürzen die obere; sie stehen in dieser Folge am Ende der Ecken. */
+    private final int[] hems;
     private final double stepX;
     private final double stepY;
     private final float averageZ;
-    private final float minZ;
-    private final float maxZ;
+    /** Kleinste und größte Koordinaten: x, y, z, x, y, z. */
+    private final float[] bounds;
 
     F3DMeshNode(int gridWidth, int gridHeight, float[] vertexX, float[] vertexY, float[] vertexZ, float[] vertexRawElevation,
-                int[] triangleIndices, double unitsPerMetre, float exaggeration, boolean scaled, float zeroValue, double zScale,
-                double stepX, double stepY) {
+                int[] triangleIndices, int surface, int[] hems, double stepX, double stepY) {
         this.gridWidth = gridWidth;
         this.gridHeight = gridHeight;
         this.vertexX = vertexX;
@@ -41,58 +39,46 @@ public final class F3DMeshNode {
         this.vertexZ = vertexZ;
         this.vertexRawElevation = vertexRawElevation;
         this.triangleIndices = triangleIndices;
-        this.unitsPerMetre = unitsPerMetre;
-        this.exaggeration = exaggeration;
-        this.scaled = scaled;
-        this.zeroValue = zeroValue;
-        this.zScale = zScale;
+        this.surface = surface;
+        this.hems = hems;
         this.stepX = stepX;
         this.stepY = stepY;
         double sum = 0;
         int n = 0;
-        float lo = Float.POSITIVE_INFINITY;
-        float hi = Float.NEGATIVE_INFINITY;
+        float inf = Float.POSITIVE_INFINITY;
+        float[] b = {inf, inf, inf, -inf, -inf, -inf};
         for (int i = 0; i < gridWidth * gridHeight; i++) {
             float z = vertexZ[i];
             if (!Float.isNaN(z)) {
                 sum += z;
                 n++;
-                lo = Math.min(lo, z);
-                hi = Math.max(hi, z);
+                float[] v = {vertexX[i], vertexY[i], z};
+                for (int k = 0; k < 3; k++) {
+                    b[k] = Math.min(b[k], v[k]);
+                    b[k + 3] = Math.max(b[k + 3], v[k]);
+                }
             }
         }
         averageZ = n == 0 ? 0 : (float) (sum / n);
-        minZ = n == 0 ? 0 : lo;
-        maxZ = n == 0 ? 0 : hi;
+        bounds = n == 0 ? new float[6] : b;
     }
 
     public int getGridWidth() { return gridWidth; }
     public int getGridHeight() { return gridHeight; }
     public int getVertexCount() { return vertexX.length; }
-    public int getTriangleCount() { return triangleIndices.length / 3; }
+    /** Dreiecke des Geländes, ohne Schürzen. */
+    public int getTriangleCount() { return surface / 3; }
     public float getX(int vertex) { return vertexX[vertex]; }
     public float getY(int vertex) { return vertexY[vertex]; }
     public float getZ(int vertex) { return vertexZ[vertex]; }
     public float getRawElevation(int vertex) { return vertexRawElevation[vertex]; }
-    /** Mittlere Höhe im Modell; um sie dreht sich die Ansicht. */
     public float getAverageZ() { return averageZ; }
-    public float getMinZ() { return minZ; }
-    public float getMaxZ() { return maxZ; }
-    /** Modelleinheiten je Meter am Boden. */
-    public double getUnitsPerMetre() { return unitsPerMetre; }
-    /** Überhöhung, mit der das Netz gebaut ist. */
-    public float getExaggeration() { return exaggeration; }
-
-    /** {@code false}: Die Werte sind keine Höhen, oder die Größe der Zellen ist unbekannt; die Überhöhung sagt dann nichts. */
-    public boolean isScaled() { return scaled; }
+    public float getMinZ() { return bounds[2]; }
+    public float getMaxZ() { return bounds[5]; }
+    float[] getBounds() { return bounds; }
 
     /** Ecken des Gitters über das ganze Raster; sie stehen vorn. */
     int getBaseCount() { return gridWidth * gridHeight; }
-
-    /** Höhe im Modell zu einem Wert des Rasters. */
-    double zOf(double value) { return (value - zeroValue) * zScale; }
-
-    double valueAt(double z) { return zeroValue + z / zScale; }
 
     /** Zellen des Rasters je Masche, im feinsten Teil des Netzes. */
     public double getStepX() { return stepX; }
@@ -106,7 +92,10 @@ public final class F3DMeshNode {
         outIndices3[2] = triangleIndices[base + 2];
     }
 
+    /** Alle Dreiecke, auch die der Schürzen. */
     int[] triangles() { return triangleIndices; }
+
+    int[] getHems() { return hems; }
 
     /** Ecke an einer Stelle des Netzes. */
     public int gridIndex(int gx, int gy) {
@@ -115,6 +104,6 @@ public final class F3DMeshNode {
 
     @Override
     public String toString() {
-        return "F3DMeshNode{" + gridWidth + "x" + gridHeight + ", " + getTriangleCount() + " Dreiecke, Überhöhung " + exaggeration + '}';
+        return "F3DMeshNode{" + gridWidth + "x" + gridHeight + ", " + getTriangleCount() + " Dreiecke}";
     }
 }

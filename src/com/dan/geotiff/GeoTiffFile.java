@@ -25,6 +25,9 @@ import java.util.Set;
  */
 public final class GeoTiffFile implements Closeable {
 
+    /** Übliche Endungen, ohne Punkt. */
+    public static final java.util.List<String> EXTENSIONS = java.util.List.of("tif", "tiff", "gtiff", "btf", "tf8");
+
     private static final int T_DESCRIPTION = 270;
     private static final int T_SOFTWARE = 305;
     private static final int T_DATETIME = 306;

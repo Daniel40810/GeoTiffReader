@@ -20,7 +20,7 @@
     <rect x="48" y="170" width="230" height="68" rx="13" fill="#125C60" fill-opacity=".42" stroke="#23A39D" stroke-width="2"/>
     <rect x="60" y="184" width="5" height="40" rx="2.5" fill="#23A39D"/>
     <text x="78" y="200" fill="#F3F6FA" font-size="18" font-weight="600">GeoTIFF-Datei</text>
-    <text x="78" y="222" fill="#B9C8D8" font-size="14">„Datei öffnen“</text>
+    <text x="78" y="222" fill="#B9C8D8" font-size="14">öffnen oder hineinziehen</text>
     <rect x="48" y="258" width="230" height="68" rx="13" fill="#7E1E2A" fill-opacity=".42" stroke="#C8404A" stroke-width="2"/>
     <rect x="60" y="272" width="5" height="40" rx="2.5" fill="#C8404A"/>
     <text x="78" y="288" fill="#F3F6FA" font-size="18" font-weight="600">Oracle GeoRaster</text>
@@ -44,7 +44,7 @@
     <rect x="634" y="170" width="230" height="68" rx="13" fill="#AD8A3F" fill-opacity=".42" stroke="#EBD08A" stroke-width="2"/>
     <rect x="646" y="184" width="5" height="40" rx="2.5" fill="#EBD08A"/>
     <text x="664" y="200" fill="#F3F6FA" font-size="18" font-weight="600">TerrainMeshBuilder</text>
-    <text x="664" y="222" fill="#B9C8D8" font-size="14">Netz in echten Maßen</text>
+    <text x="664" y="222" fill="#B9C8D8" font-size="14">ein Netz je Ebene</text>
     <rect x="634" y="382" width="230" height="68" rx="13" fill="#AD8A3F" fill-opacity=".42" stroke="#EBD08A" stroke-width="2"/>
     <rect x="646" y="396" width="5" height="40" rx="2.5" fill="#EBD08A"/>
     <text x="664" y="412" fill="#F3F6FA" font-size="18" font-weight="600">F3DColorizer</text>
@@ -56,7 +56,7 @@
     <rect x="923" y="296" width="230" height="68" rx="13" fill="#9A5526" fill-opacity=".42" stroke="#DE9150" stroke-width="2"/>
     <rect x="935" y="310" width="5" height="40" rx="2.5" fill="#DE9150"/>
     <text x="953" y="326" fill="#F3F6FA" font-size="18" font-weight="600">Fenster und PNG</text>
-    <text x="953" y="348" fill="#B9C8D8" font-size="14">drehen, zoomen, sichern</text>
+    <text x="953" y="348" fill="#B9C8D8" font-size="14">alle Ebenen in einem Bild</text>
     <path d="M278 116H300Q312 116 312 128V192Q312 204 322 204H341" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
     <path d="M278 204H341" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
     <path d="M278 292H300Q312 292 312 280V216Q312 204 322 204H341" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>

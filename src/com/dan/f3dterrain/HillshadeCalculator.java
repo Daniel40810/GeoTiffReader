@@ -24,7 +24,7 @@ final class HillshadeCalculator {
         this.mesh = mesh;
         normals = new float[3 * mesh.getVertexCount()];
         int[] v = mesh.triangles();
-        for (int t = 0; t < v.length; t += 3) {
+        for (int t = 0; t < 3 * mesh.getTriangleCount(); t += 3) {
             int a = v[t];
             int b = v[t + 1];
             int c = v[t + 2];
@@ -43,6 +43,11 @@ final class HillshadeCalculator {
                 normals[at + 1] += ny;
                 normals[at + 2] += nz;
             }
+        }
+        int[] hems = mesh.getHems();
+        int first = mesh.getVertexCount() - hems.length;
+        for (int i = 0; i < hems.length; i++) {
+            System.arraycopy(normals, 3 * hems[i], normals, 3 * (first + i), 3); // Schürzen so hell wie die Kante darüber
         }
         IntStream.range(0, mesh.getVertexCount()).parallel().forEach(i -> {
             float x = normals[3 * i];

@@ -45,6 +45,16 @@ public final class CoordinateText {
         return format(p[0], crs) + u + " Ost, " + format(p[1], crs) + u + " Nord";
     }
 
+    /** Länge und Breite in Grad, Minuten und Sekunden, die Breite vorn: 54°19'24,5\"N  10°07'12,0\"O. */
+    public static String dms(double lon, double lat) {
+        return dms(lat, 'N', 'S') + "  " + dms(lon, 'O', 'W');
+    }
+
+    private static String dms(double v, char positive, char negative) {
+        long tenths = Math.round(Math.abs(v) * 36000);
+        return String.format(Locale.GERMANY, "%d°%02d'%04.1f\"%c", tenths / 36000, tenths / 600 % 60, tenths % 600 / 10.0, v < 0 ? negative : positive);
+    }
+
     /** Entfernung mit passender Einheit: „18,2 m“, „24,8 km“. */
     public static String distance(double metres) {
         return Math.abs(metres) >= 10000 ? plain(metres / 1000) + " km" : plain(metres) + " m";

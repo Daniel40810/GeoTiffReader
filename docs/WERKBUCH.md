@@ -10,14 +10,14 @@ Programme. Die mitgelieferte Datei ist nur ein Beispiel; nichts im Programm darf
 
 ## Woran sich „Goldstandard“ misst
 
-| Maßstab | Ziel | Zu Beginn | Nach Phase 3 |
+| Maßstab | Ziel | Zu Beginn | Nach Phase 4 |
 |---|---|---|---|
 | **Lesen** | alle Testvarianten zellgenau wie GDAL | 15 von 30 | **30 von 30**, erweitert 102 von 102 |
 | **Koordinatensystem** | EPSG-Nummer erkannt, Koordinate auf 1/10 Zelle genau | EPSG in 0 von 30, Lage in 3 Varianten falsch | **6278 Systeme** gerechnet, Abweichung von PROJ unter 1 mm; Lage in allen Dateien richtig |
-| **Große Dateien** | 10 000 × 10 000 Zellen: erstes Bild unter 1 s, höchstens 1 GB Speicher | 10 bis 12 s bis zum ersten Bild, bis 1,2 GB | **0,5 bis 0,7 s** bis zum ersten Bild bei frisch gestartetem Java, 0,05 bis 0,5 s im laufenden Programm; höchstens **0,6 GB** |
+| **Große Dateien** | 10 000 × 10 000 Zellen: erstes Bild unter 1 s, höchstens 1 GB Speicher | 10 bis 12 s bis zum ersten Bild, bis 1,2 GB | **0,5 bis 0,7 s** bis zum ersten Bild bei frisch gestartetem Java, 0,05 bis 0,5 s im laufenden Programm; höchstens **0,6 GB**, mit vier solchen Dateien zugleich 0,7 GB |
 | **Rechnen** | Slope, Aspect und Co. wie GDAL, Abweichung unter 0,01° | nicht vorhanden | unverändert |
 | **Schreiben** | GDAL und QGIS lesen jede exportierte Datei fehlerfrei | nur PNG ohne Lage | unverändert |
-| **Bedienung** | nichts friert ein, lange Vorgänge abbrechbar, jede Funktion über Menü und Taste | drei Knöpfe, kein Menü | dazu Dateiauskunft, Koordinaten, Bandauswahl, Verschieben; Lesen läuft im Hintergrund und bricht ab, sobald es überflüssig wird |
+| **Bedienung** | nichts friert ein, lange Vorgänge abbrechbar, jede Funktion über Menü und Taste | drei Knöpfe, kein Menü | **jede Funktion** über Menü, Taste und Befehlssuche; alles Langsame läuft im Hintergrund, das Lesen großer Dateien lässt sich anhalten |
 
 ## Prüfreihe Lesen
 
@@ -79,6 +79,22 @@ Gemessen auf zwei Prozessorkernen, Java jedes Mal frisch gestartet, die Datei sc
 Die letzte Spalte stammt von Dateien derselben Größe und Bauart aus GDAL. Das ganze Programm mit Fenster belegte nach
 vier solchen Dateien hintereinander, samt Zoomen und Drehen, 0,5 GB, vorher schon die einzelne Datei bis zu 1,5 GB.
 
+## Prüfreihe Oberfläche
+
+`test/com/dan/studio/Phase4Check.java`, in NetBeans mit Umschalt+F6, Dauer 15 bis 45 Sekunden. Der Lauf bedient das echte
+Programm mit Fenster, Menü und Szene, ohne es auf den Bildschirm zu bringen; Einstellungen und Dateien liegen in einem
+vorübergehenden Ordner. Die eigenen Einstellungen und die Zwischenablage bleiben unberührt.
+
+| Gruppe | Umfang |
+|---|---|
+| Projektdatei und Einstellungen | hin und zurück mit Sonderzeichen, umgezogene Ordner, 3000 beschädigte Projektdateien, unzulässige Dateinamen |
+| Befehle | jeder Menüpunkt hat eine Taste, keine ist doppelt; alle ohne Fenster nacheinander ausgeführt |
+| Mehrere Ebenen | vier Kacheln in zwei Koordinatensystemen, gemeinsame Ecke auf unter 1 cm; Wert unter der Maus an 600 Stellen gegen die Formel |
+| Was nicht zusammenpasst | weit entfernt, keine Höhen, ohne Lage: eine Ebene weicht, mit Begründung |
+| Liste und Dateien | Duplikate, Umordnen, fehlende Datei, neu zuordnen, Ziehen und Ablegen |
+| Projekt und Sitzung | Ebenen, Farben und Blick nach dem Öffnen und nach einem Neustart; 80 beschädigte Projekte im laufenden Programm |
+| Dauerlauf | fünf Sekunden zufällige Handgriffe in schneller Folge; danach zeigt die Szene genau die sichtbaren Ebenen |
+
 ## Aufbau
 
 | Schicht | Aufgabe | Kennt |
@@ -86,8 +102,9 @@ vier solchen Dateien hintereinander, samt Zoomen und Drehen, 0,5 GB, vorher scho
 | **Koordinaten** (`com.dan.crs`) | Register, Projektionen, Wechsel des Bezugssystems | nur Java |
 | **GeoTIFF** (`com.dan.geotiff`) | Dateien und Begleitdateien lesen, später schreiben | Koordinaten |
 | **Raster** (`com.dan.raster`) | Öffnen, Übersichten und Ausschnitte, Lage und Maße am Boden, Statistik, Auswertungen | GeoTIFF, Koordinaten |
-| **Ansichten** | Karte (2D) und Gelände (3D) | Raster, Swing |
-| **Anwendung** | Menü, Ebenen, Werkzeuge, Export, Oracle | alles darunter, FStyle, ab Phase 4 Steuerhaus |
+| **Ebenen** (`com.dan.layer`) | Liste der geöffneten Raster, Laden im Hintergrund, Paletten, Wertebereich | Raster |
+| **Ansichten** (`com.dan.f3dterrain`, ab Phase 5 auch die Karte) | Szene aus allen sichtbaren Ebenen, Netz, Licht, Bild | Ebenen, Swing |
+| **Anwendung** (`com.dan.studio`) | Fenster, Befehle, Projekt, Einstellungen, später Werkzeuge und Export | alles darunter, FStyle, Steuerhaus |
 
 Die drei unteren Schichten kommen ohne Oberfläche aus. Dadurch lassen sie sich automatisch prüfen und später auch in
 Oracle_Developer verwenden.
@@ -119,9 +136,11 @@ Jede Phase ist eine eigene Lieferung, die das Programm lauffähig hinterlässt, 
 - Dazugekommen: weiche Schummerung statt einer Farbe je Dreieck, Fortschritt in Statuszeile und Dateiauskunft
 - **Fertig, wenn** die Ziele der Tabelle oben erreicht sind
 
-### Phase 4: Oberfläche
+### Phase 4: Oberfläche (erledigt 17.12.2026)
 - Menü, Befehlspalette, Tastenkürzel, Statuszeile mit Koordinate und Zellwert, Andockbereiche
 - Ebenenliste, zuletzt geöffnete Dateien, Ziehen und Ablegen, Einstellungen, Projektdatei
+- Dazugekommen: mehrere Ebenen in einem 3D-Bild, auch aus verschiedenen Koordinatensystemen; letzte Sitzung beim Start;
+  sieben eingebaute Paletten; Stelle aus „Koordinaten“ im Gelände zeigen; zweites Aussehen „Nautik“
 - **Fertig, wenn** jede Funktion über Menü und Taste erreichbar ist
 
 ### Phase 5: Kartenansicht
@@ -159,8 +178,8 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
 
 ## Entschieden
 
-- **Oberfläche:** `FStyle.jar` und der Kern von `Steuerhaus.jar`, wie in Oracle_Developer. `FStyle.jar` ist seit Phase 1
-  eingebunden, die Kopien der F-Komponenten im Quellbaum sind entfallen; Steuerhaus kommt mit dem Menü in Phase 4.
+- **Oberfläche:** `FStyle.jar` und der Kern von `Steuerhaus.jar`, wie in Oracle_Developer. Aus Steuerhaus kommen
+  Befehlsregister, Menü, Befehlssuche, Andockbereiche, Einstellungen und Farbthemen. Beide liegen als Kopie in `lib/`.
 - **Name:** „GeoTIFF Studio“. Projekt und Repository heißen weiter GeoTiffReader.
 - **Java 21**, weil `FStyle.jar` dafür gebaut ist.
 - **Koordinatensysteme ohne fremde Bibliothek:** Das Verzeichnis `src/com/dan/crs/epsg.txt` ist aus dem EPSG-Register
@@ -171,7 +190,15 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
 - **Höhen werden nicht abgeschnitten.** Die Darstellung reicht vom tiefsten bis zum höchsten Punkt; nur weit abgesetzte
   Einzelwerte und Werte, die keine Höhen sind, werden begrenzt.
 - **Kein Kachel-Zwischenspeicher:** Ein Ausschnitt ist in wenigen Millisekunden gelesen, das Betriebssystem hält die
-  Datei ohnehin vor. Was im Speicher steht, bleibt dadurch klein und vorhersehbar: höchstens 45 Millionen Zellen, rund 180 MB.
+  Datei ohnehin vor. Was im Speicher steht, bleibt dadurch klein und vorhersehbar:
+  je Ebene höchstens 45 Millionen Zellen, rund 180 MB.
+- **Was gemeinsam zu sehen ist:** Ebenen teilen sich eine Szene, wenn beide eine Lage haben, beide Höhen in Metern
+  enthalten und sie höchstens fünf Längen des größeren Rasters auseinanderliegen. Sonst weicht die bisherige, und das
+  Programm nennt den Grund. Eine Ebene gibt das Maß der Szene vor, die übrigen werden auf ihr System umgerechnet.
+- **Überhöhung und Licht** gelten für die ganze Szene, Palette und Band für die einzelne Ebene. Die Farbskala ist
+  gemeinsam, damit gleiche Höhen gleich aussehen; das lässt sich abschalten.
+- **Einstellungen und Sitzung** liegen in `%APPDATA%\GeoTiffStudio`, Projektdateien sind lesbarer Text mit relativen und
+  absoluten Pfaden. Rückgefragt wird nur bei geänderten Projekten; ohne Projekt gilt die Sitzung.
 - **Einstellungen für Java:** `-XX:+UseSerialGC -Xms128m` stehen in `build.xml` (für die `.exe`) und in
   `nbproject/project.properties` (für Run). Ohne sie reserviert Java auf einem Rechner mit 64 GB gleich 1 GB und mehr,
   ohne es zu brauchen. Eine feste Obergrenze gibt es nicht, damit auch ungewöhnlich gebaute Dateien aufgehen.
@@ -186,3 +213,4 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
 | 17.12.2026 | **Phase 1:** eigener Leser, NoData und Masken, Bandauswahl, Dateiauskunft, `FStyle.jar`, neuer Name |
 | 17.12.2026 | **Phase 2:** Koordinatensysteme und Umrechnung, Begleitdateien, Maße am Boden, maßstäbliches 3D-Bild, Fenster „Koordinaten“, Start maximiert |
 | 17.12.2026 | **Phase 3:** große Dateien ohne Wartezeit, Verschieben und Zoom bis zur Zelle, weiche Schummerung, kleiner Speicherbedarf |
+| 17.12.2026 | **Phase 4:** neues Programmfenster mit Menü, Tasten und Befehlssuche, Ebenen in einer gemeinsamen Szene, Koordinate und Wert unter der Maus, Projekt und Sitzung, Ziehen und Ablegen |

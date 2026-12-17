@@ -1,5 +1,7 @@
 package com.dan.f3dterrain;
 
+import java.util.List;
+
 /**
  * Blick auf das Gelände: Drehung, Neigung, Zoom, Blickpunkt und die Abbildung
  * auf das Bild.
@@ -30,8 +32,8 @@ public final class F3DViewMatrix {
 
     private double targetX;
     private double targetY;
-    /** Höhe des Blickpunkts als Wert des Rasters, damit er bei anderer Überhöhung am Gelände bleibt; NaN = mittlere Höhe. */
-    private double targetValue = Double.NaN;
+    /** Höhe des Blickpunkts in Metern, damit er bei anderer Überhöhung am Gelände bleibt; NaN = mittlere Höhe. */
+    private double targetMetres = Double.NaN;
 
     public F3DViewMatrix() { }
 
@@ -47,14 +49,14 @@ public final class F3DViewMatrix {
         v.screenCenterY = screenCenterY;
         v.targetX = targetX;
         v.targetY = targetY;
-        v.targetValue = targetValue;
+        v.targetMetres = targetMetres;
         return v;
     }
 
     /** {@code true}: Beide zeigen dasselbe Bild. */
     boolean sameAs(F3DViewMatrix o) {
         return yawDegrees == o.yawDegrees && pitchDegrees == o.pitchDegrees && zoom == o.zoom && targetX == o.targetX && targetY == o.targetY
-                && Double.compare(targetValue, o.targetValue) == 0;
+                && Double.compare(targetMetres, o.targetMetres) == 0;
     }
 
     public void setYawDegrees(float yaw) {
@@ -110,34 +112,49 @@ public final class F3DViewMatrix {
 
     // ------------------------------------------------------------------ Einpassen
 
-    /** Blickpunkt in die Mitte des Rasters, Zoom 1. */
-    void centre() {
-        zoom = 1f;
-        targetX = 0;
-        targetY = 0;
-        targetValue = Double.NaN;
-    }
-
-    /** Wie weit das Netz mit der jetzigen Drehung und Neigung von der Mitte nach der Seite und nach oben reicht, in Modelleinheiten. */
-    float[] reach(F3DMeshNode mesh) {
-        double[] m = rotation();
-        double x = 0;
-        double y = 0;
-        for (int i = 0; i < mesh.getBaseCount(); i++) {
-            float z = mesh.getZ(i);
-            if (!Float.isNaN(z)) {
-                double y1 = mesh.getX(i) * m[1] + mesh.getY(i) * m[0];
-                x = Math.max(x, Math.abs(mesh.getX(i) * m[0] - mesh.getY(i) * m[1]));
-                y = Math.max(y, Math.abs(y1 * m[2] + (z - mesh.getAverageZ()) * m[3]));
+    /** Blickpunkt in die Mitte dieser Netze, Zoom 1. */
+    void centre(List<F3DMeshNode> meshes) {
+        float inf = Float.POSITIVE_INFINITY;
+        float[] b = {inf, inf, -inf, -inf};
+        for (F3DMeshNode m : meshes) {
+            if (m.getTriangleCount() > 0) {
+                b[0] = Math.min(b[0], m.getBounds()[0]);
+                b[1] = Math.min(b[1], m.getBounds()[1]);
+                b[2] = Math.max(b[2], m.getBounds()[3]);
+                b[3] = Math.max(b[3], m.getBounds()[4]);
             }
         }
-        return new float[] {(float) x, (float) y};
+        zoom = 1f;
+        targetX = b[0] > b[2] ? 0 : (b[0] + b[2]) / 2;
+        targetY = b[0] > b[2] ? 0 : (b[1] + b[3]) / 2;
+        targetMetres = Double.NaN;
     }
 
-    /** Passt das Netz mit etwas Rand in ein Bild dieser Größe ein. */
-    public void fitTo(F3DMeshNode mesh, int width, int height) {
-        centre();
-        fitScale = scaleFor(reach(mesh), width, height);
+    /** Wie weit die Netze mit der jetzigen Drehung und Neigung vom Blickpunkt nach der Seite und nach oben reichen, in Modelleinheiten. */
+    float[] reach(List<F3DMeshNode> meshes, F3DScene scene) {
+        double[] m = rotation();
+        double tz = targetZ(scene);
+        double across = 0;
+        double up = 0;
+        for (F3DMeshNode mesh : meshes) {
+            for (int i = 0; i < mesh.getBaseCount(); i++) {
+                float z = mesh.getZ(i);
+                if (!Float.isNaN(z)) {
+                    double x = mesh.getX(i) - targetX;
+                    double y = mesh.getY(i) - targetY;
+                    across = Math.max(across, Math.abs(x * m[0] - y * m[1]));
+                    up = Math.max(up, Math.abs((x * m[1] + y * m[0]) * m[2] + (z - tz) * m[3]));
+                }
+            }
+        }
+        return new float[] {(float) across, (float) up};
+    }
+
+    /** Passt die ganze Szene mit etwas Rand in ein Bild dieser Größe ein. */
+    public void fitTo(F3DScene scene, int width, int height) {
+        List<F3DMeshNode> all = scene.getParts().stream().map(F3DScene.Part::mesh).toList();
+        centre(all);
+        fitScale = scaleFor(reach(all, scene), width, height);
     }
 
     static float scaleFor(float[] reach, int width, int height) {
@@ -148,16 +165,16 @@ public final class F3DViewMatrix {
     // ------------------------------------------------------------------ Verschieben
 
     /** Verschiebt das Gelände um so viele Bildpunkte. */
-    void pan(double dx, double dy, F3DMeshNode mesh) {
-        move(-dx / getScale(), dy / getScale(), 0, mesh);
+    void pan(double dx, double dy, F3DScene scene) {
+        move(-dx / getScale(), dy / getScale(), 0, scene);
     }
 
     /** Zoomt so, dass die Stelle {@code (x, y)} des Bildes stehen bleibt; gezählt von der Bildmitte, y nach unten. */
-    void zoomAt(float factor, double x, double y, F3DMeshNode mesh) {
+    void zoomAt(float factor, double x, double y, F3DScene scene) {
         double before = 1 / getScale();
         zoomBy(factor);
         double d = before - 1 / getScale();
-        move(x * d, -y * d, 0, mesh);
+        move(x * d, -y * d, 0, scene);
     }
 
     /**
@@ -166,25 +183,46 @@ public final class F3DViewMatrix {
      *
      * @param depth Tiefe der Oberfläche dort, wie {@link #projectAll} sie liefert
      */
-    void anchor(float depth, F3DMeshNode mesh) {
-        move(0, 0, depth, mesh);
+    void anchor(float depth, F3DScene scene) {
+        move(0, 0, depth, scene);
     }
 
     /** Bewegt den Blickpunkt im Bild nach rechts und nach oben und auf die Kamera zu. */
-    private void move(double right, double up, double nearer, F3DMeshNode mesh) {
+    private void move(double right, double up, double nearer, F3DScene scene) {
         double[] m = rotation();
-        double z = targetZ(mesh) + up * m[3] + nearer * m[2];
+        double z = targetZ(scene) + up * m[3] + nearer * m[2];
         double ahead = up * m[2] - nearer * m[3];
-        targetX += right * m[0] + ahead * m[1];
-        targetY += -right * m[1] + ahead * m[0];
-        double limit = TerrainMeshBuilder.MODEL_SIZE * 0.75;
-        targetX = Math.max(-limit, Math.min(limit, targetX));
-        targetY = Math.max(-limit, Math.min(limit, targetY));
-        targetValue = mesh.valueAt(z);
+        lookAt(targetX + right * m[0] + ahead * m[1], targetY - right * m[1] + ahead * m[0], scene.metresAt(z), scene);
     }
 
-    private double targetZ(F3DMeshNode mesh) {
-        return Double.isNaN(targetValue) ? mesh.getAverageZ() : mesh.zOf(targetValue);
+    /** Setzt den Blickpunkt auf eine Stelle des Modells, aber nicht weit neben das Gelände. */
+    void lookAt(double x, double y, double metres, F3DScene scene) {
+        double[] b = scene.getBounds();
+        if (!scene.isEmpty()) {
+            double margin = Math.max(b[3] - b[0], b[4] - b[1]) / 4;
+            targetX = Math.max(b[0] - margin, Math.min(b[3] + margin, x));
+            targetY = Math.max(b[1] - margin, Math.min(b[4] + margin, y));
+            targetMetres = metres;
+        }
+    }
+
+    /** Rechnet Blickpunkt und Maßstab um, wenn eine andere Ebene das Maß der Szene vorgibt; das Bild bleibt stehen. */
+    void transfer(SceneFrame from, F3DScene to) {
+        double[] p = from.toMap(targetX, targetY);
+        SceneFrame.Placement old = to.getFrame().place(from.getReference());
+        double[] cell = from.getReference().toCell(p[0], p[1]);
+        double[] at = new double[2];
+        old.model(cell[0], cell[1], at);
+        fitScale *= (float) (from.getUnitsPerMetre() / to.getFrame().getUnitsPerMetre());
+        lookAt(Double.isFinite(at[0]) ? at[0] : 0, Double.isFinite(at[1]) ? at[1] : 0, targetMetres, to);
+    }
+
+    double[] getTarget() { return new double[] {targetX, targetY}; }
+
+    double getTargetMetres() { return targetMetres; }
+
+    private double targetZ(F3DScene scene) {
+        return Double.isNaN(targetMetres) ? scene.getAverageZ() : scene.zOf(targetMetres);
     }
 
     // ------------------------------------------------------------------ Abbildung
@@ -197,14 +235,14 @@ public final class F3DViewMatrix {
     }
 
     /**
-     * Bildkoordinaten aller Ecken.
+     * Bildkoordinaten aller Ecken eines Netzes der Szene.
      *
      * @param sz Tiefe, größer = näher an der Kamera; 0 liegt auf der Höhe des Blickpunkts
      */
-    void projectAll(F3DMeshNode mesh, float[] sx, float[] sy, float[] sz) {
+    void projectAll(F3DMeshNode mesh, F3DScene scene, float[] sx, float[] sy, float[] sz) {
         double[] m = rotation();
         double scale = getScale();
-        double tz = targetZ(mesh);
+        double tz = targetZ(scene);
         int n = mesh.getVertexCount();
         for (int i = 0; i < n; i++) {
             double x = mesh.getX(i) - targetX;
@@ -215,6 +253,15 @@ public final class F3DViewMatrix {
             sy[i] = (float) (screenCenterY - (y1 * m[2] + z * m[3]) * scale);
             sz[i] = (float) (z * m[2] - y1 * m[3]);
         }
+    }
+
+    /** Bildpunkt einer einzelnen Stelle des Modells. */
+    double[] project(double x, double y, double metres, F3DScene scene) {
+        double[] m = rotation();
+        double dx = x - targetX;
+        double dy = y - targetY;
+        double dz = scene.zOf(metres) - targetZ(scene);
+        return new double[] {screenCenterX + (dx * m[0] - dy * m[1]) * getScale(), screenCenterY - ((dx * m[1] + dy * m[0]) * m[2] + dz * m[3]) * getScale()};
     }
 
     /**

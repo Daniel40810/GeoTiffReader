@@ -98,6 +98,12 @@ public final class RasterLocation {
         return new double[] {t[1] * sx, t[2] * sx, t[4] * sy, t[5] * sy};
     }
 
+    /** {@code true}: Beide Raster haben dieselben Zellen am selben Ort, etwa zwei Bänder einer Datei. */
+    public boolean isSameAs(RasterLocation o) {
+        return o == this || width == o.width && height == o.height && java.util.Arrays.equals(transform, o.transform) && basis == o.basis
+                && (crs == o.crs || crs != null && o.crs != null && crs.getCode() > 0 && crs.getCode() == o.crs.getCode());
+    }
+
     public int getWidth() { return width; }
 
     public int getHeight() { return height; }

@@ -4,7 +4,6 @@ import java.io.IOException;
 
 import com.dan.raster.Raster;
 import com.dan.raster.RasterGrid;
-import com.dan.raster.RasterLocation;
 
 /**
  * Bestimmt, welcher Teil des Rasters im Fenster zu sehen ist, und holt ihn in
@@ -30,31 +29,23 @@ final class TerrainDetail {
     /**
      * Der Teil des Rasters, der zu sehen ist, oder {@code null}, wenn keiner.
      *
-     * @param points Modell-X und Modell-Y sichtbarer Stellen, wie {@link F3DRenderer} sie liefert
+     * @param points Modell-X und Modell-Y sichtbarer Stellen, wie {@link F3DFrame#visible} sie liefert
      */
-    static Window visible(float[] points, F3DMeshNode mesh, Raster raster) {
-        RasterLocation place = raster.getMetadata().getLocation();
-        double scale = mesh.getUnitsPerMetre();
-        double a = place.getEastPerColumn() * scale;
-        double b = place.getEastPerRow() * scale;
-        double c = place.getNorthPerColumn() * scale;
-        double d = place.getNorthPerRow() * scale;
-        double det = a * d - b * c;
+    static Window visible(float[] points, SceneFrame.Placement place, Raster raster) {
         double c0 = Double.MAX_VALUE;
         double r0 = Double.MAX_VALUE;
         double c1 = -Double.MAX_VALUE;
         double r1 = -Double.MAX_VALUE;
         for (int i = 0; i < points.length; i += 2) {
-            double col = (points[i] * d - points[i + 1] * b) / det;
-            double row = (points[i + 1] * a - points[i] * c) / det;
-            c0 = Math.min(c0, col);
-            r0 = Math.min(r0, row);
-            c1 = Math.max(c1, col);
-            r1 = Math.max(r1, row);
+            double[] cell = place.cell(points[i], points[i + 1]);
+            if (Double.isFinite(cell[0] + cell[1])) {
+                c0 = Math.min(c0, cell[0]);
+                r0 = Math.min(r0, cell[1]);
+                c1 = Math.max(c1, cell[0]);
+                r1 = Math.max(r1, cell[1]);
+            }
         }
-        double w = raster.getWidth() / 2.0;
-        double h = raster.getHeight() / 2.0;
-        return clip(c0 + w, r0 + h, c1 + w, r1 + h, raster);
+        return clip(c0, r0, c1, r1, raster);
     }
 
     private static Window clip(double c0, double r0, double c1, double r1, Raster raster) {

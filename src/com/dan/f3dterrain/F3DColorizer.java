@@ -2,6 +2,7 @@ package com.dan.f3dterrain;
 
 import com.dan.fdal.color.ColorDTO;
 import com.dan.fdal.color.PaletteDTO;
+import com.dan.layer.ElevationClipRange;
 
 import java.awt.Color;
 

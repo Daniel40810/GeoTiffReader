@@ -1,6 +1,5 @@
 package com.dan.f3dterrain;
 
-import java.awt.image.BufferedImage;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -14,6 +13,8 @@ import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.IntStream;
 
+import com.dan.layer.ElevationClipRange;
+import com.dan.layer.Palettes;
 import com.dan.raster.Raster;
 import com.dan.raster.RasterGrid;
 import com.dan.raster.RasterLoader;
@@ -339,49 +340,48 @@ public final class Phase3Check {
             r.complete(null);
             ElevationClipRange clip = ElevationClipRange.forDisplay(r);
             RasterGrid base = r.overview(TerrainMeshBuilder.DEFAULT_VERTEX_BUDGET);
-            F3DMeshNode mesh = TerrainMeshBuilder.build(r, clip, 1, base, null);
-            F3DColorizer colours = new F3DColorizer(TerrainPalettes.builtIn(), clip);
+            F3DScene scene = F3DScene.of(r, clip, Palettes.builtIn(), 1, base, null);
+            F3DMeshNode mesh = scene.getParts().get(0).mesh();
+            SceneFrame.Placement place = scene.getParts().get(0).place();
             F3DRenderer renderer = new F3DRenderer();
-            BufferedImage image = new BufferedImage(1200, 800, BufferedImage.TYPE_INT_ARGB);
             F3DViewMatrix v = new F3DViewMatrix();
             v.setYawDegrees(30);
             v.setPitchDegrees(50);
-            v.fitTo(mesh, 1200, 800);
+            v.fitTo(scene, 1200, 800);
             v.setScreenCenter(600, 400);
             v.setMaxZoom(1000);
-            renderer.render(image, mesh, v, colours);
             v.setZoom(12);
 
             int vertex = base.width() * (base.height() / 3) + base.width() / 4;
-            float[] before = project(v, mesh, vertex);
-            v.pan(137, -61, mesh);
-            float[] after = project(v, mesh, vertex);
+            float[] before = project(v, scene, vertex);
+            v.pan(137, -61, scene);
+            float[] after = project(v, scene, vertex);
             report("Verschieben bewegt das Gelände mit der Maus", Math.hypot(after[0] - before[0] - 137, after[1] - before[1] + 61) < 0.05 ? "" : "daneben");
-            v.zoomAt(1.5f, after[0] - 600, after[1] - 400, mesh);
-            float[] zoomed = project(v, mesh, vertex);
+            v.zoomAt(1.5f, after[0] - 600, after[1] - 400, scene);
+            float[] zoomed = project(v, scene, vertex);
             report("Beim Zoomen bleibt die Stelle unter dem Mauszeiger stehen", Math.hypot(zoomed[0] - after[0], zoomed[1] - after[1]) < 0.05 ? "" : "wandert");
 
-            v.fitTo(mesh, 1200, 800);
+            v.fitTo(scene, 1200, 800);
             v.setZoom(9);
-            int[] one = picture(renderer, image, mesh, v, colours);
-            v.anchor(renderer.render(image, mesh, v, colours).middle(), mesh);
-            F3DRenderer.Surface seen = renderer.render(image, mesh, v, colours);
-            int[] two = picture(renderer, image, mesh, v, colours);
-            long changed = IntStream.range(0, one.length).filter(i -> far(one[i], two[i])).count();
+            F3DFrame one = picture(renderer, scene, v);
+            v.anchor(one.middle(), scene);
+            F3DFrame two = picture(renderer, scene, v);
+            int[] p = one.image.getRGB(0, 0, 1200, 800, null, 0, 1200);
+            int[] q = two.image.getRGB(0, 0, 1200, 800, null, 0, 1200);
+            long changed = IntStream.range(0, p.length).filter(i -> far(p[i], q[i])).count();
             report("Der Drehpunkt springt auf das Gelände, ohne dass sich das Bild ändert",
-                    Math.abs(seen.middle()) < 1e-3 && changed < one.length / 500 ? "" : changed + " Bildpunkte, Tiefe " + seen.middle());
+                    Math.abs(two.middle()) < 1e-3 && changed < p.length / 500 ? "" : changed + " Bildpunkte, Tiefe " + two.middle());
 
-            TerrainDetail.Window window = TerrainDetail.withMargin(TerrainDetail.visible(seen.points(), mesh, r), r, 200_000);
+            TerrainDetail.Window window = TerrainDetail.withMargin(TerrainDetail.visible(two.visible()[0], place, r), r, 200_000);
             RasterGrid detail = TerrainDetail.load(r, base, window, 200_000);
             report("Beim Heranzoomen wird das Netz feiner: Maschen von " + step(base) + " statt " + step(detail),
                     detail != null && detail.stepX() < base.stepX() ? "" : "nicht feiner");
-            F3DMeshNode fine = TerrainMeshBuilder.build(r, clip, 1, base, detail);
-            report("Grobes und feines Netz schließen aneinander an, ohne sich zu überdecken", seam(fine, mesh, base, detail));
+            F3DScene fine = F3DScene.of(r, clip, Palettes.builtIn(), 1, base, detail);
+            report("Grobes und feines Netz schließen aneinander an, ohne sich zu überdecken", seam(fine.getParts().get(0).mesh(), mesh, detail));
             report("Das feine Netz deckt das ganze Bild", TerrainDetail.suffices(detail, window,
-                    TerrainDetail.visible(renderer.render(image, fine, v, colours).points(), fine, r), r, 200_000) ? "" : "Ausschnitt zu klein");
+                    TerrainDetail.visible(picture(renderer, fine, v).visible()[0], place, r), r, 200_000) ? "" : "Ausschnitt zu klein");
             v.setZoom(1000);
-            seen = renderer.render(image, mesh, v, colours);
-            window = TerrainDetail.withMargin(TerrainDetail.visible(seen.points(), mesh, r), r, 200_000);
+            window = TerrainDetail.withMargin(TerrainDetail.visible(picture(renderer, scene, v).visible()[0], place, r), r, 200_000);
             detail = TerrainDetail.load(r, base, window, 200_000);
             report("Ganz nah ist jede Zelle eine Ecke", detail != null && detail.isFullResolution() ? "" : "Schritt " + step(detail));
         }
@@ -391,16 +391,17 @@ public final class Phase3Check {
         return g == null ? "–" : Math.round(g.stepX()) + " × " + Math.round(g.stepY()) + " Zellen";
     }
 
-    private static float[] project(F3DViewMatrix v, F3DMeshNode mesh, int vertex) {
-        int n = mesh.getVertexCount();
-        float[][] s = new float[3][n];
-        v.projectAll(mesh, s[0], s[1], s[2]);
+    private static float[] project(F3DViewMatrix v, F3DScene scene, int vertex) {
+        F3DMeshNode mesh = scene.getParts().get(0).mesh();
+        float[][] s = new float[3][mesh.getVertexCount()];
+        v.projectAll(mesh, scene, s[0], s[1], s[2]);
         return new float[] {s[0][vertex], s[1][vertex]};
     }
 
-    private static int[] picture(F3DRenderer renderer, BufferedImage image, F3DMeshNode mesh, F3DViewMatrix v, F3DColorizer colours) {
-        renderer.render(image, mesh, v, colours);
-        return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+    private static F3DFrame picture(F3DRenderer renderer, F3DScene scene, F3DViewMatrix v) {
+        F3DFrame f = new F3DFrame(1200, 800);
+        renderer.render(f, scene, v.copy());
+        return f;
     }
 
     private static boolean far(int a, int b) {
@@ -408,7 +409,7 @@ public final class Phase3Check {
     }
 
     /** Von oben gesehen müssen die Dreiecke zusammen genau die Fläche des Rasters haben, keines darf verkehrt herum liegen. */
-    private static String seam(F3DMeshNode fine, F3DMeshNode coarse, RasterGrid base, RasterGrid detail) {
+    private static String seam(F3DMeshNode fine, F3DMeshNode coarse, RasterGrid detail) {
         double area = 0;
         int[] t = new int[3];
         for (int i = 0; i < fine.getTriangleCount(); i++) {
@@ -473,12 +474,12 @@ public final class Phase3Check {
     private static void measure(Path file) throws IOException {
         long t = System.nanoTime();
         Raster raster = RasterLoader.load(file, 0);
-        RasterLoaderWorker.Result r = RasterLoaderWorker.Result.of(raster, CompletableFuture.completedFuture(TerrainPalettes.builtIn()), "", null);
+        ElevationClipRange range = ElevationClipRange.forDisplay(raster);
+        F3DScene scene = F3DScene.of(raster, range, Palettes.builtIn(), Exaggeration.suggest(raster, range));
         F3DViewMatrix v = new F3DViewMatrix();
-        v.fitTo(r.mesh(), 1600, 900);
+        v.fitTo(scene, 1600, 900);
         v.setScreenCenter(800, 450);
-        BufferedImage image = new BufferedImage(1600, 900, BufferedImage.TYPE_INT_ARGB);
-        new F3DRenderer().render(image, r.mesh(), v, r.colorizer());
+        new F3DRenderer().render(new F3DFrame(1600, 900), scene, v);
         double first = (System.nanoTime() - t) / 1e9;
         raster.complete(null);
         double all = (System.nanoTime() - t) / 1e9;

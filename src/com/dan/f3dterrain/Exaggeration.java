@@ -4,9 +4,8 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 
+import com.dan.layer.ElevationClipRange;
 import com.dan.raster.Raster;
-import com.dan.raster.RasterLocation;
-import com.dan.raster.RasterMetadataDTO;
 
 /**
  * Die Überhöhung: 1 heißt maßstäblich, das Gelände steht dann so im Bild, wie
@@ -23,35 +22,18 @@ public final class Exaggeration {
 
     private Exaggeration() { }
 
-    /** Unterschied zwischen unterer und oberer Grenze der Darstellung, geteilt durch die längere Seite des Rasters. */
-    static double relief(Raster raster, ElevationClipRange clip) {
-        RasterMetadataDTO meta = raster.getMetadata();
-        RasterLocation place = meta.getLocation();
-        return (double) (clip.getClipMax() - clip.getClipMin()) * TerrainMeshBuilder.metresPerValue(meta)
-                / Math.max(place.getGroundWidth(), place.getGroundHeight());
-    }
-
     /**
-     * {@code false}: Die Werte sind vermutlich keine Höhen – sie haben eine andere Einheit, oder ihr Unterschied wäre
-     * größer als das ganze Raster lang ist.
+     * Ein glatter Faktor, mit dem das Relief gut zu erkennen ist; Höhen werden nie unter 1 gestaucht.
+     *
+     * @param relief  Höhenunterschied geteilt durch die längere Seite
+     * @param heights die Werte sind Höhen in Metern
      */
-    public static boolean looksLikeElevation(Raster raster, ElevationClipRange clip) {
-        return !Double.isNaN(raster.getMetadata().getMetresPerValue()) && relief(raster, clip) < 1.5;
-    }
-
-    /** {@code true}: Breite, Tiefe und Höhe sind in Metern bekannt, ein Faktor 1 ist wirklich maßstäblich. */
-    public static boolean hasScale(Raster raster, ElevationClipRange clip) {
-        return raster.getMetadata().getLocation().isMetric() && looksLikeElevation(raster, clip);
-    }
-
-    /** Ein glatter Faktor, mit dem das Relief gut zu erkennen ist; Höhen werden nie unter 1 gestaucht. */
-    public static float suggest(Raster raster, ElevationClipRange clip) {
-        double r = relief(raster, clip);
-        if (!(r > 0) || Double.isInfinite(r) || clip.getRawMax() <= clip.getRawMin()) {
+    public static float suggest(double relief, boolean heights) {
+        if (!(relief > 0) || Double.isInfinite(relief)) {
             return 1;
         }
-        double f = Math.min(1e6, TARGET_RELIEF / r);
-        if (f < 1 && looksLikeElevation(raster, clip)) {
+        double f = Math.min(1e6, TARGET_RELIEF / relief);
+        if (f < 1 && heights) {
             return 1;
         }
         double power = Math.pow(10, Math.floor(Math.log10(f)));
@@ -64,18 +46,22 @@ public final class Exaggeration {
         return (float) (best * power);
     }
 
+    public static float suggest(Raster raster, ElevationClipRange clip) {
+        return clip.getRawMax() <= clip.getRawMin() ? 1 : suggest(clip.relief(raster), clip.looksLikeElevation(raster));
+    }
+
     /** Kleinster und größter Reglerwert: Vorschlag und 1 liegen immer dazwischen, mit einer Zehnerpotenz Luft. */
-    static int[] sliderRange(float suggested) {
+    public static int[] sliderRange(float suggested) {
         return new int[] {(int) Math.floor(STEPS * (Math.min(0, Math.log10(suggested)) - 1)),
             (int) Math.ceil(STEPS * (Math.max(0, Math.log10(suggested)) + 1))};
     }
 
-    static int toSlider(float exaggeration) {
+    public static int toSlider(float exaggeration) {
         return (int) Math.round(STEPS * Math.log10(exaggeration));
     }
 
     /** Auf zwei gültige Stellen gerundet. */
-    static float fromSlider(int value) {
+    public static float fromSlider(int value) {
         double f = Math.pow(10, value / (double) STEPS);
         double unit = Math.pow(10, Math.floor(Math.log10(f)) - 1);
         return (float) (Math.round(f / unit) * unit);

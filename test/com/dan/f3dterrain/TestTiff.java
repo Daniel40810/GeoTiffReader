@@ -15,14 +15,14 @@ import java.util.stream.IntStream;
 import java.util.zip.Deflater;
 
 /**
- * Schreibt GeoTIFFs für {@link Phase3Check}: beliebig groß, in Kacheln oder
+ * Schreibt GeoTIFFs für die Prüfläufe: beliebig groß, in Kacheln oder
  * Streifen, mit oder ohne Kompression und Übersichten. Die Werte kommen aus
  * einer Formel, deshalb lässt sich jede gelesene Zelle nachrechnen.
  */
-final class TestTiff {
+public final class TestTiff {
 
     /** Wert der Zelle, so wie er in der Datei steht; gezählt von links oben. */
-    interface Cells {
+    public interface Cells {
         double at(int x, int y);
     }
 
@@ -41,21 +41,26 @@ final class TestTiff {
     Double noData;
     double scale = 1;
     double offset;
-    /** Zellgröße in Metern nach Osten und Norden. */
-    double cellX = 1;
-    double cellY = 1;
+    /** Zellgröße nach Osten und Norden, in der Einheit des Koordinatensystems. */
+    public double cellX = 1;
+    public double cellY = 1;
+    /** Nordwestecke. */
+    public double west = 500_000;
+    public double north = 6_000_000;
+    /** 0 = keine Lage; sonst ETRS89 / UTM 32N, ein anderes System aus Metern oder 4326 für Länge und Breite. */
+    public int epsg = 25832;
     boolean southUp;
 
     private FileChannel out;
     private long end;
 
-    TestTiff(int width, int height, Cells cells) {
+    public TestTiff(int width, int height, Cells cells) {
         this.width = width;
         this.height = height;
         this.cells = cells;
     }
 
-    void write(Path file) throws IOException {
+    public void write(Path file) throws IOException {
         try (FileChannel ch = FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
             out = ch;
             end = 8;
@@ -181,16 +186,15 @@ final class TestTiff {
         if (noData != null) {
             t.put(42113, text(noData == Math.rint(noData) ? String.valueOf(noData.longValue()) : noData.toString()));
         }
-        if (!overview) {
-            double x0 = 500_000;
-            double y0 = 6_000_000;
+        if (!overview && epsg != 0) {
             if (southUp) {
-                t.put(34264, doubles(cellX, 0, 0, x0, 0, cellY, 0, y0, 0, 0, 0, 0, 0, 0, 0, 1));
+                t.put(34264, doubles(cellX, 0, 0, west, 0, cellY, 0, north, 0, 0, 0, 0, 0, 0, 0, 1));
             } else {
                 t.put(33550, doubles(cellX, cellY, 0));
-                t.put(33922, doubles(0, 0, 0, x0, y0, 0));
+                t.put(33922, doubles(0, 0, 0, west, north, 0));
             }
-            t.put(34735, shorts(1, 1, 0, 3, 1024, 0, 1, 1, 1025, 0, 1, 1, 3072, 0, 1, 25832)); // ETRS89 / UTM 32N
+            boolean degrees = epsg == 4326;
+            t.put(34735, shorts(1, 1, 0, 3, 1024, 0, 1, degrees ? 2 : 1, 1025, 0, 1, 1, degrees ? 2048 : 3072, 0, 1, epsg));
             if (scale != 1 || offset != 0) {
                 t.put(42112, text("<GDALMetadata><Item name=\"OFFSET\" sample=\"0\" role=\"offset\">" + offset
                         + "</Item><Item name=\"SCALE\" sample=\"0\" role=\"scale\">" + scale + "</Item></GDALMetadata>"));

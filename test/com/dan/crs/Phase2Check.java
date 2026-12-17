@@ -15,10 +15,11 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.zip.GZIPInputStream;
 
-import com.dan.f3dterrain.ElevationClipRange;
 import com.dan.f3dterrain.Exaggeration;
 import com.dan.f3dterrain.F3DMeshNode;
-import com.dan.f3dterrain.TerrainMeshBuilder;
+import com.dan.f3dterrain.F3DScene;
+import com.dan.layer.ElevationClipRange;
+import com.dan.layer.Palettes;
 import com.dan.geotiff.GeoTiffFile;
 import com.dan.raster.CoordinateText;
 import com.dan.raster.Raster;
@@ -232,8 +233,9 @@ public final class Phase2Check {
     private static String mesh(Raster raster, String name) throws IOException {
         RasterLocation place = raster.getMetadata().getLocation();
         ElevationClipRange clip = ElevationClipRange.exact(raster);
-        F3DMeshNode m = TerrainMeshBuilder.build(raster, clip, 1f);
-        double s = m.getUnitsPerMetre();
+        F3DScene scene = F3DScene.of(raster, clip, Palettes.builtIn(), 1f);
+        F3DMeshNode m = scene.getParts().get(0).mesh();
+        double s = scene.getFrame().getUnitsPerMetre();
         int w = m.getGridWidth();
         int h = m.getGridHeight();
         int a = m.gridIndex(0, 0);
@@ -242,8 +244,8 @@ public final class Phase2Check {
         double width = Math.hypot(m.getX(b) - m.getX(a), m.getY(b) - m.getY(a)) / s;
         double height = Math.hypot(m.getX(c) - m.getX(a), m.getY(c) - m.getY(a)) / s;
         double relief = (m.getMaxZ() - m.getMinZ()) / s;
-        double wantWidth = place.getCellWidth() * (w - 1);
-        double wantHeight = place.getCellHeight() * (h - 1);
+        double wantWidth = place.getGroundWidth();
+        double wantHeight = place.getGroundHeight();
         double wantRelief = clip.getClipMax() - clip.getClipMin();
         if (Math.abs(width / wantWidth - 1) > 1e-4 || Math.abs(height / wantHeight - 1) > 1e-4 || Math.abs(relief / wantRelief - 1) > 1e-3) {
             return "Netz " + width + " × " + height + " × " + relief + " statt " + wantWidth + " × " + wantHeight + " × " + wantRelief;
@@ -273,8 +275,8 @@ public final class Phase2Check {
     private static void exaggeration(Path dir) throws IOException {
         Raster r = RasterLoader.load(dir.resolve("utm32.tif"), 0);
         ElevationClipRange clip = ElevationClipRange.forDisplay(r);
-        F3DMeshNode one = TerrainMeshBuilder.build(r, clip, 1f);
-        F3DMeshNode five = TerrainMeshBuilder.build(r, clip, 5f);
+        F3DMeshNode one = F3DScene.of(r, clip, Palettes.builtIn(), 1f).getParts().get(0).mesh();
+        F3DMeshNode five = F3DScene.of(r, clip, Palettes.builtIn(), 5f).getParts().get(0).mesh();
         float ratio = (five.getMaxZ() - five.getMinZ()) / (one.getMaxZ() - one.getMinZ());
         report("Überhöhung 5 macht die Höhen fünfmal so hoch", Math.abs(ratio - 5) < 1e-4 ? "" : "Faktor " + ratio);
         report("Der höchste Punkt wird nicht abgeschnitten", clip.getClipMax() == clip.getRawMax() ? "" : clip.toString());

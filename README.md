@@ -21,19 +21,47 @@
 
 **GeoTIFF Studio** öffnet GeoTIFF-Raster jeder gängigen Bauart, gibt Auskunft über ihren Inhalt, rechnet ihre
 Koordinaten in über 6000 Systeme um und zeigt sie maßstäblich als farbiges 3D-Gelände, vom Überblick bis zur einzelnen
-Zelle. Auch Raster mit hundert Millionen Zellen erscheinen in weniger als einer Sekunde. Geschrieben in Java mit Swing,
-mit eigenem TIFF-Leser, ohne Grafikkarte und ohne 3D-Bibliothek.
+Zelle. Mehrere Dateien liegen als Ebenen übereinander oder nebeneinander. Auch Raster mit hundert Millionen Zellen
+erscheinen in weniger als einer Sekunde. Geschrieben in Java mit Swing, mit eigenem TIFF-Leser, ohne Grafikkarte und ohne
+3D-Bibliothek.
 
 Zum Start braucht das Programm nichts außer sich selbst: Ein Beispielraster und eine Höhenpalette sind eingebaut,
 Oracle und GDAL sind optional. Das Programm wächst weiter; Ziel und Fahrplan stehen im [Werkbuch](docs/WERKBUCH.md).
 
 <p align="center">
-  <img src="docs/bilder/studio.png" width="920" alt="Programmfenster mit dem Höhenmodell des Mount St. Helens, links Palette, Überhöhung und Licht">
+  <img src="docs/bilder/studio.png" width="920" alt="Programmfenster mit dem Höhenmodell des Mount St. Helens: links Ebenen und Palette, rechts Überhöhung und Licht, unten Koordinate und Höhe unter der Maus">
 </p>
 
 ---
 
 ## Rundgang
+
+### 🗂️ Ebenen
+
+Jede Datei wird zu einer Ebene mit eigener Palette und eigenem Band. Kacheln schließen nahtlos aneinander an, auch wenn
+sie in verschiedenen Koordinatensystemen liegen. Mit gemeinsamer Farbskala bedeutet dieselbe Farbe überall dieselbe Höhe.
+Passen zwei Ebenen nicht in ein Bild, weil sie weit auseinanderliegen oder eine keine Höhen enthält, blendet das Programm
+eine davon aus und sagt, warum.
+
+<p align="center">
+  <img src="docs/bilder/ebenen.png" width="920" alt="Vier Kacheln als ein Gelände, mit vier verschiedenen Paletten und mit einer ausgeblendeten Kachel">
+</p>
+
+### 🧷 Projekt und Sitzung
+
+Beim nächsten Start liegt alles wieder da, wo es war: Ebenen, Farben und Blick. Eine Zusammenstellung, die bleiben soll,
+speicherst du als Projektdatei (`.gtstudio`). Sie merkt sich die Orte der Dateien auch relativ zu ihrem eigenen Ordner und
+übersteht es deshalb, wenn der ganze Ordner umzieht.
+
+### ⌨️ Befehle
+
+Jede Funktion steht im Menü und hat eine Taste; `F1` zeigt alle. Mit `Strg+K` suchst du einen Befehl oder eine Palette
+nach dem Namen. Die Statuszeile nennt Koordinate, Wert und Zelle unter der Maus; ein Klick darauf wechselt zwischen dem
+System der Datei und Länge und Breite.
+
+<p align="center">
+  <img src="docs/bilder/befehle.png" width="920" alt="Befehlssuche über dem Gelände mit den Treffern zum Wort Licht und ihren Tasten">
+</p>
 
 ### 🔭 Vom Überblick bis zur Zelle
 
@@ -49,7 +77,8 @@ gerade ist, steht unten links im Bild.
 
 Gelesen wird nur, was zu sehen ist. Das erste Bild entsteht aus den Übersichten der Datei oder aus einer Stichprobe;
 danach liest das Programm das Raster im Hintergrund einmal durch, und Farbskala und Formen stimmen auf jede Zelle. Das
-Gelände lässt sich währenddessen schon drehen und zoomen. Öffnest du eine andere Datei, bricht der Vorgang ab.
+Gelände lässt sich währenddessen schon drehen und zoomen. Mit `Strg+Punkt` hältst du den Vorgang an; die Ebene bleibt
+mit der Vorschau benutzbar.
 
 | 10 000 × 10 000 Zellen | Erstes Bild | Ganz gelesen |
 | :-- | --: | --: |
@@ -73,7 +102,8 @@ Bandes auf einen Blick, mit einem Klick kopiert. Dieselbe Auskunft gibt es auf d
 
 Ecken und Mitte des Rasters im System der Datei und in jedem anderen: UTM, Gauß-Krüger, WGS 84, Web Mercator, LAEA
 Europa oder eines der übrigen aus dem EPSG-Register. Vorgeschlagen werden die Systeme der Gegend, alle weiteren findet
-die Suche nach Nummer oder Name. Für einen eigenen Punkt zeigt das Fenster Zelle und Wert. Wechselt beim Umrechnen das
+die Suche nach Nummer oder Name. Für einen eigenen Punkt zeigt das Fenster Zelle und Wert und auf Wunsch die Stelle im
+Gelände. Wechselt beim Umrechnen das
 geodätische Bezugssystem, steht dabei, wie genau das Ergebnis ist.
 
 <p align="center">
@@ -101,13 +131,13 @@ der zu seinem Relief passt; **Passend** stellt ihn wieder her.
 
 ### 🎨 Farben
 
-Die eingebaute Palette führt von Wasser über Niederung, Sand und Ocker bis zum hellen Gipfel. Ist Oracle erreichbar,
-kommen die Paletten aus dem Schema `COLOR_ADMIN` dazu. Die Farbskala reicht vom tiefsten bis zum höchsten Punkt;
+Sieben Paletten sind eingebaut, von klassischen Höhenstufen über Viridis bis zur Meerestiefe. Ist Oracle erreichbar,
+kommen die aus dem Schema `COLOR_ADMIN` dazu. Die Farbskala reicht vom tiefsten bis zum höchsten Punkt;
 einzelne Ausreißer bleiben außen vor. Bei Werten, die keine Höhen sind, gilt das 2. bis 98. Perzentil.
 
 ### 🧭 Mitgeliefertes Raster
 
-Beim Start erscheint `SH_Topo_Slope.tif`, der Raum um die Lübecker Bucht. Norden liegt in der Kartenansicht oben.
+Beim ersten Start erscheint `SH_Topo_Slope.tif`, der Raum um die Lübecker Bucht. Norden liegt in der Kartenansicht oben.
 
 <p align="center">
   <img src="docs/bilder/raster.png" width="920" alt="Mitgeliefertes Raster von oben mit Neustadt, Pelzerhaken, Scharbeutz, Timmendorfer Strand und Travemünde, daneben in Schrägansicht">
@@ -140,6 +170,8 @@ Geprüft wird das im Ordner `test`, in NetBeans mit Umschalt+F6:
   Text und 36 Dateien mit allen Arten, eine Lage anzugeben
 - **`Phase3Check`:** Übersichten, Ausschnitte und Wertebereich großer Raster, Zelle für Zelle nachgerechnet, dazu Tempo
   und Speicherbedarf mit 10 000 × 10 000 Zellen
+- **`Phase4Check`:** bedient das ganze Programm unsichtbar: alle Befehle, Ebenen in verschiedenen Koordinatensystemen,
+  Wert unter der Maus gegen eine Formel, Projekt und Sitzung, dazu fünf Sekunden zufällige Handgriffe in schneller Folge
 
 ---
 
@@ -155,7 +187,7 @@ weitere Projekte sind nicht nötig.
 java -jar dist/GeoTiffReader.jar
 ```
 
-Ein eigenes Raster lädst du über **Datei öffnen**.
+Eigene Raster ziehst du auf das Fenster, auch mehrere oder einen ganzen Ordner, oder öffnest sie mit `Strg+O`.
 
 ### Als .exe
 
@@ -169,7 +201,7 @@ Zip. Name, Version und Symbol stehen am Anfang des Targets in [`build.xml`](buil
 
 | Klasse | Zweck |
 | :-- | :-- |
-| `com.dan.f3dterrain.SpatialTerrainStudio` | Das vollständige Programm (Hauptklasse) |
+| `com.dan.studio.GeoTiffStudio` | Das vollständige Programm (Hauptklasse); öffnet die Dateien aus dem Aufruf |
 | `com.dan.f3dterrain.TerrainViewerTool` | Schlanker Viewer ohne Regler |
 | `com.dan.f3dterrain.TerrainRenderDemo` | Rendert ohne Fenster in eine PNG-Datei |
 | `com.dan.raster.FileReport` | Dateiauskunft auf der Konsole (`run_demo.bat`) |
@@ -193,20 +225,28 @@ java -cp "dist/GeoTiffReader.jar;lib/*" com.dan.f3dterrain.TerrainRenderDemo `
 | ⌨️ `+` `-` | Auf die Bildmitte zoomen |
 | 🖱️ Doppelklick, `Pos1` | Gelände wieder ins Fenster einpassen |
 | ⌨️ Pfeiltasten | In kleinen Schritten drehen und neigen, mit `Umschalt` verschieben |
-| **Band** | Anderes Band der Datei zeigen (erscheint bei mehreren Bändern) |
-| **Dateiauskunft** | Aufbau, Lage und Kennzahlen der geöffneten Datei |
-| **Koordinaten** | Ecken umrechnen, eigenen Punkt nachschlagen |
-| **1-fach**, **Passend** | Maßstäbliche Höhen oder der Vorschlag für dieses Gelände |
-| **PNG exportieren** | Aktuelle Ansicht als Bild speichern |
-| **Aus Oracle laden** | GeoRaster nach RID auswählen |
-| **In Oracle speichern** | Geladene Datei als neues GeoRaster ablegen |
+| 🖱️ Doppelklick auf eine Ebene | Auf diese Ebene zoomen |
+| 🖱️ Ebene in der Liste ziehen | Reihenfolge ändern |
+| ⌨️ `Strg+O`, `Strg+1` bis `Strg+9` | Datei öffnen, zuletzt geöffnete noch einmal |
+| ⌨️ `Strg+S`, `Strg+Umschalt+O` | Projekt speichern, Projekt öffnen |
+| ⌨️ `Strg+H`, `Entf` | Ebene aus- und einblenden, aus der Liste nehmen |
+| ⌨️ `Strg+I`, `Strg+G` | Dateiauskunft, Koordinaten |
+| ⌨️ `F8`, `Strg+B` | Nächste Palette, nächstes Band |
+| ⌨️ `F6`, `F7` | Karte senkrecht von oben, Schrägansicht |
+| ⌨️ `Strg+M`, `Strg+Umschalt+M` | Maßstäbliche Höhen, Vorschlag für dieses Gelände |
+| ⌨️ `Strg+E`, `Strg+Umschalt+C` | Ansicht als PNG speichern, in die Zwischenablage kopieren |
+| ⌨️ `F4`, `F2`, `F3`, `F11` | Ebenen, Darstellung und Meldungen auf- und zuklappen, nur das Bild zeigen |
+| ⌨️ `Strg+K`, `F1` | Befehl suchen, alle Tasten zeigen |
+
+Unter **Datei → Einstellungen** wählst du, womit das Programm startet, das Aussehen (Labor oder Nautik), die Palette für
+neue Dateien und den Ordner von GDAL. Die Einstellungen liegen in `%APPDATA%\GeoTiffStudio`.
 
 ---
 
 ## Oracle
 
 Oracle wird nur für weitere Paletten und für GeoRaster gebraucht. Ist die Datenbank nicht erreichbar, läuft das
-Programm mit der Palette „Elevation (eingebaut)“ weiter.
+Programm mit den eingebauten Paletten weiter. GeoRaster lädst und speicherst du unter **Datei → Oracle**.
 
 | Was | Wo |
 | :-- | :-- |
@@ -228,7 +268,9 @@ Programm mit der Palette „Elevation (eingebaut)“ weiter.
 
 | Ordner | Inhalt |
 | :-- | :-- |
-| `src/com/dan/f3dterrain/` | Gelände: Netz, feinere Ausschnitte, Farben, Schummerung, Renderer, Programmfenster, Symbol |
+| `src/com/dan/studio/` | Anwendung: Fenster, Befehle, Projektdatei, Einstellungen, Symbol |
+| `src/com/dan/f3dterrain/` | Gelände: Szene aus mehreren Ebenen, Netz, feinere Ausschnitte, Farben, Schummerung, Renderer |
+| `src/com/dan/layer/` | Ebenen: Liste, Laden im Hintergrund, Paletten, Wertebereich |
 | `src/com/dan/crs/` | Koordinatensysteme: Register, Projektionen, Umrechnung; nur auf Java aufgebaut |
 | `src/com/dan/geotiff/` | Eigener GeoTIFF-Leser mit Begleitdateien |
 | `src/com/dan/raster/` | Raster öffnen, Übersichten und Ausschnitte, Statistik, Dateiauskunft, GeoRaster in Oracle |
@@ -237,7 +279,7 @@ Programm mit der Palette „Elevation (eingebaut)“ weiter.
 | `oracle/` | Prozeduren für GeoRaster-Export und -Import |
 | `packaging/` | Programmsymbol als `.ico`, auch für die `.exe` |
 | `docs/WERKBUCH.md` | Ziel, Fahrplan und Stand der Entwicklung |
-| `lib/` | [FStyle](https://github.com/Daniel40810/FStyle) für Oberfläche und Paletten, Oracle JDBC und Spatial |
+| `lib/` | [FStyle](https://github.com/Daniel40810/FStyle) für Oberfläche und Paletten, Steuerhaus für Menü, Andockbereiche und Befehlssuche, Oracle JDBC und Spatial |
 
 ### Programmsymbol
 
@@ -248,12 +290,14 @@ Programm mit der Palette „Elevation (eingebaut)“ weiter.
 </p>
 
 Aktiv ist „Kachel“ (links). Den Entwurf wechselst du mit `DEFAULT` in
-[`AppIcon.java`](src/com/dan/f3dterrain/AppIcon.java); `AppIconExport` schreibt danach die `.ico` neu.
+[`AppIcon.java`](src/com/dan/studio/AppIcon.java); `AppIconExport` schreibt danach die `.ico` neu.
 
 ---
 
 ## Grenzen
 
+- **Überlappende Ebenen:** Liegen zwei Ebenen an derselben Stelle, ist die höhere zu sehen. Durchscheinende Ebenen und
+  Luftbilder auf dem Gelände folgen mit der Kartenansicht.
 - **Mehrband:** Gezeigt wird ein Band nach dem anderen; Luftbilder in Echtfarben folgen mit der Kartenansicht.
 - **Ein einziger Datenblock:** Steckt ein großes Raster komprimiert in einem einzigen Streifen, muss er vor dem ersten
   Bild ganz entpackt werden. Solche Dateien brauchen länger und mehr Speicher.

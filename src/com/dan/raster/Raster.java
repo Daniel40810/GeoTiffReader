@@ -69,6 +69,7 @@ public final class Raster implements Closeable {
     private volatile Float sentinel;
     private volatile boolean complete;
     private volatile boolean closed;
+    private volatile boolean stopped;
     private volatile Page page;
     /** Stichprobe für das erste Bild, bis die Datei durchgelesen ist. */
     private volatile RasterGrid preview;
@@ -167,7 +168,7 @@ public final class Raster implements Closeable {
 
     /**
      * Liest das ganze Band einmal durch und ersetzt die Stichprobe. Dauert bei 100 Millionen Zellen etwa eine Sekunde;
-     * nicht im Oberflächen-Thread aufrufen. {@link #close} bricht den Vorgang ab.
+     * nicht im Oberflächen-Thread aufrufen. {@link #stop} und {@link #close} brechen den Vorgang ab.
      *
      * @param progress erhält Werte von 0 bis 1, oder {@code null}
      * @return {@code false}, wenn abgebrochen oder nicht nötig
@@ -176,6 +177,7 @@ public final class Raster implements Closeable {
         if (complete || closed) {
             return false;
         }
+        stopped = false;
         // Reichen die Übersichten der Datei, oder klafft zwischen ihnen und der vollen Auflösung eine zu große Lücke?
         boolean pyramid = levels.stream().anyMatch(l -> l.factor > 1 && l.factor <= 8)
                 && levels.stream().anyMatch(l -> (long) l.width * l.height <= SMALL_CELLS);
@@ -196,6 +198,11 @@ public final class Raster implements Closeable {
             }
             throw ex;
         }
+    }
+
+    /** Bricht ein laufendes {@link #complete} ab; das Raster bleibt mit der Stichprobe benutzbar. */
+    public void stop() {
+        stopped = true;
     }
 
     private static <T> T call(Callable<T> task) throws IOException {
@@ -223,7 +230,7 @@ public final class Raster implements Closeable {
             if (factor > 0) {
                 s.withReduction(factor, nearest);
             }
-            if (!s.run(() -> closed, progress)) {
+            if (!s.run(() -> closed || stopped, progress)) {
                 return false;
             }
             if (sentinel == null && noDataUnknown()) {

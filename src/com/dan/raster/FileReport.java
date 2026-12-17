@@ -218,6 +218,11 @@ public final class FileReport {
         return String.format(Locale.GERMANY, v < 10000 ? "%d" : "%,d", v);
     }
 
+    /** Ein einzelner Wert mit den Stellen, die er wirklich hat: 687,14 statt 687,140015. */
+    public static String number(float v) {
+        return number(Float.isFinite(v) ? Double.parseDouble(Float.toString(v)) : (double) v);
+    }
+
     /** Zahl mit höchstens neun gültigen Stellen, sehr große und kleine mit Zehnerpotenz. */
     public static String number(double v) {
         if (Double.isNaN(v)) {
@@ -273,9 +278,13 @@ public final class FileReport {
     public static void main(String[] args) throws Exception {
         List<Path> files = new ArrayList<>();
         for (String a : args) {
-            files.add(Path.of(a));
+            try {
+                files.add(Path.of(a));
+            } catch (java.nio.file.InvalidPathException ex) {
+                System.out.println(a + ": kein gültiger Dateiname\n");
+            }
         }
-        if (files.isEmpty()) {
+        if (args.length == 0) {
             files.add(BundledRaster.asFile().toPath());
         }
         for (Path p : files) {

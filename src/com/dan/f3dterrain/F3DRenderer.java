@@ -4,10 +4,14 @@ import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
 import java.util.Arrays;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.stream.IntStream;
 
+import com.dan.layer.ElevationClipRange;
+
 /**
- * Zeichnet ein {@link F3DMeshNode} in ein Bild: Tiefenpuffer, Farben und
+ * Zeichnet eine {@link F3DScene} in ein Bild: Tiefenpuffer, Farben und
  * Schummerung je Ecke, dazwischen weiche Übergänge.
  * <p>
  * Das Bild wird in waagerechte Streifen geteilt, die alle Prozessorkerne
@@ -24,24 +28,21 @@ public final class F3DRenderer {
     private volatile float hillshadeAzimuth = 315f;   // wie in Karten üblich: Licht aus Nordwesten
     private volatile float hillshadeAltitude = 45f;
 
-    /** Farben der Ecken und wofür sie gerechnet wurden. */
-    private record Colours(F3DMeshNode mesh, Object palette, ElevationClipRange range, boolean shaded, float azimuth, float altitude, int[] rgb) { }
+    /** Liegen zwei Ebenen genau aufeinander, gewinnt die obere; so viele Bildpunkte rückt sie dafür je Ebene nach vorn. */
+    private static final double LAYER_STEP = 0.35;
 
-    /**
-     * Was im Bild zu sehen ist.
-     *
-     * @param middle Tiefe des Geländes in der Bildmitte, {@code NaN}, wenn dort keines ist
-     * @param points Modell-X und Modell-Y sichtbarer Stellen, paarweise, in jeder Richtung alle {@value #SPACING} Bildpunkte
-     */
-    public record Surface(float middle, float[] points) { }
+    /** Farben der Ecken eines Netzes und wofür sie gerechnet wurden. */
+    private record Colours(Object palette, ElevationClipRange range, boolean shaded, float azimuth, float altitude, int[] rgb) { }
 
-    private static final int SPACING = 8;
+    /** Was sich je Netz aufzuheben lohnt, solange es in der Szene steht. */
+    private static final class Kept {
+        private Colours colours;
+        private HillshadeCalculator hillshade;
+        /** Bildkoordinaten der Ecken. */
+        private float[][] projected;
+    }
 
-    private Colours colours;
-    private HillshadeCalculator hillshade;
-    private float[] depth = new float[0];
-    /** Bildkoordinaten der Ecken; bleiben für das nächste Bild stehen, damit nicht jedes neuen Speicher braucht. */
-    private float[][] projected = new float[3][0];
+    private Map<F3DMeshNode, Kept> kept = new IdentityHashMap<>();
 
     public void setHillshadeEnabled(boolean enabled) {
         this.hillshadeEnabled = enabled;
@@ -55,6 +56,10 @@ public final class F3DRenderer {
     public void setHillshadeAzimuth(float azimuthDegrees) {
         this.hillshadeAzimuth = azimuthDegrees;
     }
+
+    public float getHillshadeAzimuth() { return hillshadeAzimuth; }
+
+    public float getHillshadeAltitude() { return hillshadeAltitude; }
 
     /** @param altitudeDegrees Höhe des Lichts über dem Horizont, 0 bis 90 */
     public void setHillshadeAltitude(float altitudeDegrees) {
@@ -73,76 +78,73 @@ public final class F3DRenderer {
     }
 
     /**
-     * Füllt das Bild mit dem Hintergrund und zeichnet das Netz darüber.
+     * Füllt das Bild mit dem Hintergrund und zeichnet die Szene darüber.
      *
      * @param target Bild vom Typ {@code TYPE_INT_ARGB} oder {@code TYPE_INT_RGB}
      */
-    public synchronized Surface render(BufferedImage target, F3DMeshNode mesh, F3DViewMatrix view, F3DColorizer colorizer) {
-        int w = target.getWidth();
-        int h = target.getHeight();
-        int[] pixels = ((DataBufferInt) target.getRaster().getDataBuffer()).getData();
+    public void render(BufferedImage target, F3DScene scene, F3DViewMatrix view) {
+        render(new F3DFrame(target), scene, view);
+    }
+
+    synchronized void render(F3DFrame frame, F3DScene scene, F3DViewMatrix view) {
+        int w = frame.width;
+        int h = frame.height;
+        int[] pixels = ((DataBufferInt) frame.image.getRaster().getDataBuffer()).getData();
         Arrays.fill(pixels, backgroundColor.getRGB());
-        if (depth.length != w * h) {
-            depth = new float[w * h];
-        }
-        float[] near = depth;
-        Arrays.fill(near, Float.NEGATIVE_INFINITY);
+        Arrays.fill(frame.depth, Float.NEGATIVE_INFINITY);
+        Arrays.fill(frame.owner, (short) 0);
+        frame.scene = scene;
+        frame.view = view;
 
-        int n = mesh.getVertexCount();
-        if (projected[0].length < n) {
-            projected = new float[3][n + n / 8];
-        }
-        float[] sx = projected[0];
-        float[] sy = projected[1];
-        float[] sz = projected[2];
-        view.projectAll(mesh, sx, sy, sz);
-
-        int[] rgb = colours(mesh, colorizer);
-        int[] corners = mesh.triangles();
-        int bands = Math.min(h, Runtime.getRuntime().availableProcessors() * 2);
-        IntStream.range(0, bands).parallel().forEach(b ->
-                fill(pixels, near, w, (int) ((long) h * b / bands), (int) ((long) h * (b + 1) / bands) - 1, corners, rgb, sx, sy, sz));
-        float middle = near[h / 2 * w + w / 2];
-        return new Surface(Float.isInfinite(middle) ? Float.NaN : middle, visible(near, w, h, view));
-    }
-
-    private static float[] visible(float[] near, int w, int h, F3DViewMatrix view) {
-        float[] out = new float[2 * (w / SPACING + 2) * (h / SPACING + 2)];
-        double[] at = new double[2];
-        int n = 0;
-        // Der letzte Bildpunkt jeder Zeile und Spalte gehört immer dazu
-        for (int y = 0; y < h; y = y + SPACING < h || y == h - 1 ? y + SPACING : h - 1) {
-            for (int x = 0; x < w; x = x + SPACING < w || x == w - 1 ? x + SPACING : w - 1) {
-                float d = near[y * w + x];
-                if (d > Float.NEGATIVE_INFINITY) {
-                    view.unproject(x + 0.5, y + 0.5, d, at);
-                    out[n++] = (float) at[0];
-                    out[n++] = (float) at[1];
-                }
+        Map<F3DMeshNode, Kept> now = new IdentityHashMap<>();
+        int n = Math.min(Short.MAX_VALUE - 1, scene.getParts().size());
+        int[][] rgb = new int[n][];
+        float[][][] at = new float[n][][];
+        for (int i = 0; i < n; i++) {
+            F3DScene.Part p = scene.getParts().get(i);
+            F3DMeshNode mesh = p.mesh();
+            Kept k = kept.getOrDefault(mesh, new Kept());
+            now.put(mesh, k);
+            rgb[i] = colours(k, mesh, p.colours());
+            if (k.projected == null) {
+                k.projected = new float[3][mesh.getVertexCount()];
             }
+            at[i] = k.projected;
+            view.projectAll(mesh, scene, at[i][0], at[i][1], at[i][2]);
         }
-        return Arrays.copyOf(out, n);
+        kept = now;
+
+        int bands = Math.min(h, Runtime.getRuntime().availableProcessors() * 2);
+        double step = LAYER_STEP / view.getScale();
+        IntStream.range(0, bands).parallel().forEach(b -> {
+            int top = (int) ((long) h * b / bands);
+            int bottom = (int) ((long) h * (b + 1) / bands) - 1;
+            for (int i = 0; i < n; i++) {
+                fill(frame, pixels, top, bottom, (short) (i + 1), (float) (-i * step), scene.getParts().get(i).mesh().triangles(), rgb[i],
+                        at[i][0], at[i][1], at[i][2]);
+            }
+        });
     }
 
-    private int[] colours(F3DMeshNode mesh, F3DColorizer colorizer) {
+    private int[] colours(Kept k, F3DMeshNode mesh, F3DColorizer colorizer) {
         boolean shaded = hillshadeEnabled;
         float azimuth = hillshadeAzimuth;
         float altitude = hillshadeAltitude;
-        Colours c = colours;
-        if (c != null && c.mesh == mesh && c.palette == colorizer.getPalette() && c.range == colorizer.getClipRange() && c.shaded == shaded
+        Colours c = k.colours;
+        if (c != null && c.palette == colorizer.getPalette() && c.range == colorizer.getClipRange() && c.shaded == shaded
                 && (!shaded || c.azimuth == azimuth && c.altitude == altitude)) {
             return c.rgb;
         }
-        if (shaded && (hillshade == null || hillshade.getMesh() != mesh)) {
-            hillshade = new HillshadeCalculator(mesh);
+        if (shaded && k.hillshade == null) {
+            k.hillshade = new HillshadeCalculator(mesh);
         }
-        float[] light = shaded ? hillshade.brightness(azimuth, altitude) : null;
+        float[] light = shaded ? k.hillshade.brightness(azimuth, altitude) : null;
         int[] rgb = new int[mesh.getVertexCount()];
         IntStream.range(0, rgb.length).parallel().forEach(i -> {
             int base = colorizer.getColorRGB(mesh.getRawElevation(i));
             rgb[i] = light == null ? base : shade(base, light[i]);
         });
-        colours = new Colours(mesh, colorizer.getPalette(), colorizer.getClipRange(), shaded, azimuth, altitude, rgb);
+        k.colours = new Colours(colorizer.getPalette(), colorizer.getClipRange(), shaded, azimuth, altitude, rgb);
         return rgb;
     }
 
@@ -154,7 +156,11 @@ public final class F3DRenderer {
     }
 
     /** Zeichnet die Zeilen {@code top} bis {@code bottom}; größere Tiefe heißt näher an der Kamera. */
-    private static void fill(int[] pixels, float[] near, int w, int top, int bottom, int[] corners, int[] rgb, float[] sx, float[] sy, float[] sz) {
+    private static void fill(F3DFrame frame, int[] pixels, int top, int bottom, short number, float shift, int[] corners, int[] rgb,
+                             float[] sx, float[] sy, float[] sz) {
+        int w = frame.width;
+        float[] near = frame.depth;
+        short[] owner = frame.owner;
         for (int t = 0; t < corners.length; t += 3) {
             int a = corners[t];
             int b = corners[t + 1];
@@ -176,9 +182,9 @@ public final class F3DRenderer {
             if (minX > maxX || Math.abs(area) < 1e-6f) {
                 continue;
             }
-            float az = sz[a];
-            float bz = sz[b];
-            float cz = sz[c];
+            float az = sz[a] + shift;
+            float bz = sz[b] + shift;
+            float cz = sz[c] + shift;
             int ca = rgb[a];
             int cb = rgb[b];
             int cc = rgb[c];
@@ -196,6 +202,7 @@ public final class F3DRenderer {
                     float d = w1 * az + w2 * bz + w3 * cz;
                     if (d > near[at + x]) {
                         near[at + x] = d;
+                        owner[at + x] = number;
                         pixels[at + x] = 0xFF000000 | mix(ca, cb, cc, 16, w1, w2, w3) | mix(ca, cb, cc, 8, w1, w2, w3) | mix(ca, cb, cc, 0, w1, w2, w3);
                     }
                 }

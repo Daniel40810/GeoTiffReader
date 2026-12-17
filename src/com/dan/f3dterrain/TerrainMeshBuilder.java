@@ -1,21 +1,19 @@
 package com.dan.f3dterrain;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
 
+import com.dan.layer.ElevationClipRange;
 import com.dan.raster.Raster;
 import com.dan.raster.RasterGrid;
 import com.dan.raster.RasterLocation;
-import com.dan.raster.RasterMetadataDTO;
 
 /**
  * Baut aus einem {@link Raster} ein Dreiecksnetz ({@link F3DMeshNode}) in
  * echten Proportionen: Breite, Tiefe und Höhe haben denselben Maßstab, sobald
- * die Überhöhung 1 ist. Grundlage ist das Bodenmaß aus {@link RasterLocation},
- * auch für gedrehte Raster und für Raster in Länge und Breite.
+ * die Überhöhung 1 ist. Wo die Ecken liegen, bestimmt {@link SceneFrame}.
  * <p>
  * Das Netz besteht aus einem Gitter über das ganze Raster und auf Wunsch einem
  * feineren über den Ausschnitt, der gerade zu sehen ist. Zellen ohne Daten
@@ -27,50 +25,73 @@ public final class TerrainMeshBuilder {
     /** Höchstzahl der Ecken des Gitters über das ganze Raster. */
     public static final int DEFAULT_VERTEX_BUDGET = 400 * 400;
 
-    /** Länge der längeren Seite im Modell. Der Zahlenwert ist frei gewählt und begrenzt nur die Rundungsfehler. */
-    static final float MODEL_SIZE = 256f;
-
     private TerrainMeshBuilder() { }
 
-    /** Netz mit der Überhöhung, die zum Gelände passt ({@link Exaggeration#suggest}). */
-    public static F3DMeshNode build(Raster raster, ElevationClipRange clipRange) throws IOException {
-        return build(raster, clipRange, Exaggeration.suggest(raster, clipRange));
-    }
-
-    /** Netz über das ganze Raster. */
-    public static F3DMeshNode build(Raster raster, ElevationClipRange clipRange, float exaggeration) throws IOException {
-        return build(raster, clipRange, exaggeration, raster.overview(DEFAULT_VERTEX_BUDGET), null);
+    /**
+     * @param range         Grenzen der dargestellten Werte
+     * @param place         Lage der Zellen im Modell
+     * @param unitsPerMetre Maßstab der Szene
+     * @param heights       Nullpunkt und Überhöhung
+     * @param base          Gitter über das ganze Raster
+     * @param detail        feineres Gitter eines Ausschnitts oder {@code null}
+     * @param skirts        Schürzen am Rand, die feine Ritzen zur Nachbarkachel verdecken
+     */
+    static F3DMeshNode build(Raster raster, ElevationClipRange range, SceneFrame.Placement place, double unitsPerMetre, F3DScene.Heights heights,
+                             RasterGrid base, RasterGrid detail, boolean skirts) {
+        RasterLocation l = raster.getMetadata().getLocation();
+        RasterGrid g = toEdges(base, l);
+        RasterGrid fine = detail == null ? null : toEdges(detail, l);
+        double metres = ElevationClipRange.metresPerValue(raster.getMetadata());
+        double zScale = unitsPerMetre * heights.exaggeration();
+        int nb = g.values().length;
+        int nd = fine == null ? 0 : fine.values().length;
+        Parts p = new Parts(nb + nd, 6 * (quads(g) + (fine == null ? 0 : quads(fine))));
+        vertices(p, 0, g, place, range, metres, heights.zeroMetres(), zScale);
+        if (fine == null) {
+            for (int j = 0; j + 1 < g.height(); j++) {
+                row(p, 0, g.width(), j, 0, g.width() - 1);
+            }
+        } else {
+            vertices(p, nb, fine, place, range, metres, heights.zeroMetres(), zScale);
+            for (int j = 0; j + 1 < fine.height(); j++) {
+                row(p, nb, fine.width(), j, 0, fine.width() - 1);
+            }
+            around(p, g, fine);
+        }
+        int surface = p.triangles;
+        List<Integer> hems = new ArrayList<>();
+        if (skirts) {
+            double cell = Math.max(l.getCellWidth(), l.getCellHeight()) * zScale;
+            skirts(p, 0, g, fine, l, cell * Math.max(g.stepX(), g.stepY()), hems);
+            if (fine != null) {
+                skirts(p, nb, fine, null, l, cell * Math.max(fine.stepX(), fine.stepY()), hems);
+            }
+        }
+        RasterGrid finest = fine == null ? g : fine;
+        return new F3DMeshNode(g.width(), g.height(), p.x, p.y, p.z, p.raw, p.triangles == p.index.length ? p.index : Arrays.copyOf(p.index, p.triangles),
+                surface, hems.stream().mapToInt(Integer::intValue).toArray(), finest.stepX(), finest.stepY());
     }
 
     /**
-     * @param clipRange    Grenzen der dargestellten Höhen
-     * @param exaggeration 1 = maßstäblich, 3 = Höhen dreifach überhöht
-     * @param base         Gitter über das ganze Raster
-     * @param detail       feineres Gitter eines Ausschnitts oder {@code null}
+     * Rückt die äußersten Ecken an den Rand des Rasters. Ohne das endete das Netz in der Mitte der Randzellen, und
+     * zwischen benachbarten Kacheln bliebe ein Spalt.
      */
-    static F3DMeshNode build(Raster raster, ElevationClipRange clipRange, float exaggeration, RasterGrid base, RasterGrid detail) {
-        RasterMetadataDTO meta = raster.getMetadata();
-        RasterLocation place = meta.getLocation();
-        double scale = modelScale(place);
-        double zScale = metresPerValue(meta) * scale * exaggeration;
-        int nb = base.values().length;
-        int nd = detail == null ? 0 : detail.values().length;
-        Parts p = new Parts(nb + nd, 6 * (quads(base) + (detail == null ? 0 : quads(detail))));
-        vertices(p, 0, base, place, scale, clipRange, zScale);
-        if (detail == null) {
-            for (int j = 0; j + 1 < base.height(); j++) {
-                row(p, 0, base.width(), j, 0, base.width() - 1);
-            }
-        } else {
-            vertices(p, nb, detail, place, scale, clipRange, zScale);
-            for (int j = 0; j + 1 < detail.height(); j++) {
-                row(p, nb, detail.width(), j, 0, detail.width() - 1);
-            }
-            around(p, base, detail);
+    private static RasterGrid toEdges(RasterGrid g, RasterLocation l) {
+        return new RasterGrid(toEdges(g.cols(), g.stepX(), l.getWidth()), toEdges(g.rows(), g.stepY(), l.getHeight()), g.values(), g.stepX(), g.stepY());
+    }
+
+    private static double[] toEdges(double[] at, double step, int limit) {
+        if (at.length < 2) {
+            return at;
         }
-        RasterGrid finest = detail == null ? base : detail;
-        return new F3DMeshNode(base.width(), base.height(), p.x, p.y, p.z, p.raw, p.triangles == p.index.length ? p.index : Arrays.copyOf(p.index, p.triangles),
-                scale, exaggeration, Exaggeration.hasScale(raster, clipRange), clipRange.getClipMin(), zScale, finest.stepX(), finest.stepY());
+        double[] out = at.clone();
+        if (at[0] <= step / 2 + 1e-6) {
+            out[0] = 0;
+        }
+        if (at[at.length - 1] >= limit - step / 2 - 1e-6) {
+            out[at.length - 1] = limit;
+        }
+        return out;
     }
 
     /** Ecken und Dreiecke im Aufbau. */
@@ -104,28 +125,20 @@ public final class TerrainMeshBuilder {
         return (g.width() - 1) * (g.height() - 1);
     }
 
-    /** Modelleinheiten je Meter am Boden. */
-    static double modelScale(RasterLocation place) {
-        return MODEL_SIZE / Math.max(place.getGroundWidth(), place.getGroundHeight());
-    }
-
-    private static void vertices(Parts p, int at, RasterGrid g, RasterLocation place, double scale, ElevationClipRange clip, double zScale) {
-        double xCol = place.getEastPerColumn() * scale;
-        double xRow = place.getEastPerRow() * scale;
-        double yCol = place.getNorthPerColumn() * scale;
-        double yRow = place.getNorthPerRow() * scale;
+    private static void vertices(Parts p, int at, RasterGrid g, SceneFrame.Placement place, ElevationClipRange range, double metres, double zero, double zScale) {
         double[] cols = g.cols();
         double[] rows = g.rows();
         float[] values = g.values();
         IntStream.range(0, rows.length).parallel().forEach(j -> {
-            double row = rows[j] - place.getHeight() / 2.0;
+            double[] xy = new double[2];
             for (int i = 0; i < cols.length; i++) {
-                double col = cols[i] - place.getWidth() / 2.0;
+                place.model(cols[i], rows[j], xy);
                 float value = values[j * cols.length + i];
                 int v = at + j * cols.length + i;
-                p.x[v] = (float) (col * xCol + row * xRow);
-                p.y[v] = (float) (col * yCol + row * yRow);
-                p.z[v] = Float.isNaN(value) ? Float.NaN : (float) ((clip.clampHeight(value) - clip.getClipMin()) * zScale);
+                p.x[v] = (float) xy[0];
+                p.y[v] = (float) xy[1];
+                // Wo es keine Daten oder keine Koordinate gibt, entsteht ein Loch
+                p.z[v] = Double.isFinite(xy[0] + xy[1]) ? (float) ((range.clampHeight(value) * metres - zero) * zScale) : Float.NaN;
                 p.raw[v] = value;
             }
         });
@@ -147,6 +160,61 @@ public final class TerrainMeshBuilder {
             if (!Float.isNaN(p.z[i11])) {
                 p.triangle(i10, i01, i11);
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ Schürzen
+
+    /**
+     * Hängt an die Kanten des Rasters einen schmalen senkrechten Streifen. Benachbarte Kacheln treffen sich am selben Ort,
+     * aber selten in genau derselben Höhe; ohne den Streifen blitzte dort der Hintergrund durch.
+     *
+     * @param hole  Ausschnitt, dessen Kante ein feineres Gitter übernimmt, oder {@code null}
+     * @param depth Länge des Streifens nach unten
+     * @param hems  nimmt je unterer Ecke die zugehörige obere auf
+     */
+    private static void skirts(Parts p, int at, RasterGrid g, RasterGrid hole, RasterLocation l, double depth, List<Integer> hems) {
+        int start = p.x.length;
+        int before = hems.size();
+        int w = g.width();
+        int h = g.height();
+        double[] cols = g.cols();
+        double[] rows = g.rows();
+        for (int side = 0; side < 4; side++) {
+            boolean level = side < 2;
+            double edge = side == 0 ? rows[0] : side == 1 ? rows[h - 1] : side == 2 ? cols[0] : cols[w - 1];
+            if (edge != (side % 2 == 0 ? 0 : level ? l.getHeight() : l.getWidth())) {
+                continue; // der Ausschnitt reicht dort nicht bis an die Kante
+            }
+            double from = hole == null ? Double.MAX_VALUE : level ? hole.cols()[0] : hole.rows()[0];
+            double to = hole == null ? -Double.MAX_VALUE : level ? hole.cols()[hole.width() - 1] : hole.rows()[hole.height() - 1];
+            boolean taken = hole != null && (level ? hole.rows()[side == 0 ? 0 : hole.height() - 1] : hole.cols()[side == 2 ? 0 : hole.width() - 1]) == edge;
+            for (int i = 0; i + 1 < (level ? w : h); i++) {
+                double a = level ? cols[i] : rows[i];
+                double b = level ? cols[i + 1] : rows[i + 1];
+                int u = at + (level ? (side == 0 ? 0 : h - 1) * w + i : i * w + (side == 2 ? 0 : w - 1));
+                int v = u + (level ? 1 : w);
+                if (Float.isNaN(p.z[u] + p.z[v]) || taken && b > from && a < to) {
+                    continue;
+                }
+                int n = start + hems.size() - before;
+                hems.add(u);
+                hems.add(v);
+                p.triangle(u, n, v);
+                p.triangle(v, n, n + 1);
+            }
+        }
+        int all = start + hems.size() - before;
+        p.x = Arrays.copyOf(p.x, all);
+        p.y = Arrays.copyOf(p.y, all);
+        p.z = Arrays.copyOf(p.z, all);
+        p.raw = Arrays.copyOf(p.raw, all);
+        for (int n = start; n < all; n++) {
+            int top = hems.get(before + n - start);
+            p.x[n] = p.x[top];
+            p.y[n] = p.y[top];
+            p.z[n] = (float) (p.z[top] - depth);
+            p.raw[n] = p.raw[top];
         }
     }
 
@@ -224,11 +292,5 @@ public final class TerrainMeshBuilder {
     private static float on(float[] f, int at, int w, float u, float v) {
         return u + v <= 1 ? f[at] + u * (f[at + 1] - f[at]) + v * (f[at + w] - f[at])
                 : f[at + w + 1] + (1 - u) * (f[at + w] - f[at + w + 1]) + (1 - v) * (f[at + 1] - f[at + w + 1]);
-    }
-
-    /** Meter je Wert; Werte ohne Längeneinheit (Prozent, Grad Celsius) werden wie Meter gezeichnet. */
-    static double metresPerValue(RasterMetadataDTO meta) {
-        double m = meta.getMetresPerValue();
-        return Double.isNaN(m) ? 1 : m;
     }
 }
