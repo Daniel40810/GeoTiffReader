@@ -13,6 +13,7 @@ import com.dan.fslider.FSlider;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.JComponent;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
@@ -20,6 +21,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Window;
 import java.io.File;
@@ -118,6 +120,10 @@ public final class TerrainStudioPanel extends JPanel {
         add(exportButton);
         add(Box.createVerticalStrut(8));
         add(statusLabel);
+        for (Component c : getComponents()) {
+            // Einheitlich linksbündig - gemischte Ausrichtung schiebt im BoxLayout die Beschriftungen aus dem Panel
+            ((JComponent) c).setAlignmentX(Component.LEFT_ALIGNMENT);
+        }
 
         setControlsEnabled(false); // erst aktiv, sobald ein Terrain geladen ist
     }
@@ -144,16 +150,18 @@ public final class TerrainStudioPanel extends JPanel {
 
             @Override
             protected void done() {
+                syncingFromModel = true; // Befüllen darf keinen Palettenwechsel auslösen
                 try {
-                    List<String> names = get();
-                    for (String name : names) {
+                    for (String name : get()) {
                         paletteCombo.addItem(name);
-                    }
-                    if (!names.isEmpty()) {
-                        paletteCombo.setSelectedItem(TerrainDevConfig.DEFAULT_PALETTE_NAME);
                     }
                 } catch (Exception ex) {
                     statusLabel.setText("Paletten-Liste konnte nicht geladen werden: " + ex.getMessage());
+                } finally {
+                    paletteCombo.addItem(TerrainPalettes.BUILT_IN_NAME); // geht immer, auch ohne Oracle
+                    paletteCombo.setSelectedItem(model.hasTerrain()
+                            ? model.getPaletteName() : TerrainDevConfig.DEFAULT_PALETTE_NAME);
+                    syncingFromModel = false;
                 }
             }
         }.execute();
@@ -228,6 +236,8 @@ public final class TerrainStudioPanel extends JPanel {
         }
         setControlsEnabled(true);
         statusLabel.setText("Bereit - " + model.getSourceFileName());
+        statusLabel.setToolTipText(TerrainPalettes.BUILT_IN_NAME.equals(model.getPaletteName())
+                ? "Oracle nicht erreichbar oder Palette fehlt - eingebaute Palette aktiv" : null);
     }
 
     private void setControlsEnabled(boolean enabled) {

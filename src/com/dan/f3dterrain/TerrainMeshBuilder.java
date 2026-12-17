@@ -100,7 +100,11 @@ public final class TerrainMeshBuilder {
 
                 int vIdx = gy * gridWidth + gx;
                 vertexX[vIdx] = gx;
-                vertexY[vIdx] = gy;
+                // Rasterzeile 0 ist der Nordrand. Modell-Y wächst nach Norden
+                // (wie von F3DViewMatrix und HillshadeCalculator erwartet) -
+                // ohne diese Umkehr erscheint das Gelände spiegelverkehrt und
+                // alle Dreiecks-Normalen zeigen nach unten.
+                vertexY[vIdx] = gridHeight - 1 - gy;
                 vertexZ[vIdx] = normalizedHeight * heightScale * exaggeration;
                 vertexRaw[vIdx] = rawElevation; // unverändert - Farbgebung nutzt weiterhin die Rohwerte
             }
@@ -118,12 +122,12 @@ public final class TerrainMeshBuilder {
                 int i01 = (gy + 1) * gridWidth + gx;
                 int i11 = (gy + 1) * gridWidth + (gx + 1);
 
-                // Dreieck 1: oben-links, unten-links, oben-rechts
+                // Dreieck 1: nordwest, südwest, nordost (gegen den Uhrzeigersinn -> Normale zeigt nach oben)
                 triangleIndices[t++] = i00;
                 triangleIndices[t++] = i01;
                 triangleIndices[t++] = i10;
 
-                // Dreieck 2: oben-rechts, unten-links, unten-rechts
+                // Dreieck 2: nordost, südwest, südost
                 triangleIndices[t++] = i10;
                 triangleIndices[t++] = i01;
                 triangleIndices[t++] = i11;

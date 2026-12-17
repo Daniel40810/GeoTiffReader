@@ -5,6 +5,7 @@ import com.dan.fbutton.FButton;
 import com.dan.fdal.raster.TerrainDevConfig;
 import com.dan.ffilechooser.FFileChooser;
 import com.dan.ffilechooser.FFileFilter;
+import com.dan.ficons.FIconType;
 
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -19,9 +20,10 @@ import java.io.File;
  * Exaggeration- und Hillshade-Reglern, PNG-Export - Fortsetzung von
  * {@link TerrainViewerTool} (Phase 3, reines Utility-Tool ohne Regler).
  * <p>
- * Startet automatisch mit {@link TerrainDevConfig#DEFAULT_TIFF_PATH} und
- * {@link TerrainDevConfig#DEFAULT_PALETTE_NAME} - keine manuelle Eingabe
- * für den Standard-Testfall nötig.
+ * Startet automatisch mit dem mitgelieferten Raster
+ * ({@link com.dan.fdal.raster.BundledRaster}) und
+ * {@link TerrainDevConfig#DEFAULT_PALETTE_NAME}; ohne Oracle springt die
+ * eingebaute Palette aus {@link TerrainPalettes} ein.
  */
 public final class SpatialTerrainStudio {
 
@@ -37,6 +39,8 @@ public final class SpatialTerrainStudio {
     private SpatialTerrainStudio() {
         frame = new FFrame("Spatial Terrain Studio");
         frame.setPreferredFrameSize(new Dimension(1200, 780));
+        frame.setLogoType(FIconType.GEO);
+        frame.setIconImages(AppIcon.images());
 
         canvas = new F3DTerrainCanvas();
         model = new TerrainStudioModel();
@@ -84,7 +88,7 @@ public final class SpatialTerrainStudio {
 
         frame.setVisible(true);
 
-        controller.openFile(new File(TerrainDevConfig.DEFAULT_TIFF_PATH), TerrainDevConfig.DEFAULT_PALETTE_NAME);
+        controller.openBundled(TerrainDevConfig.DEFAULT_PALETTE_NAME);
     }
 
     private void onOpenFile() {

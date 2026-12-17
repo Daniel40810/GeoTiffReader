@@ -3,6 +3,7 @@ package com.dan.f3dterrain;
 import com.dan.fdal.color.ColorAdminDAO;
 import com.dan.fdal.color.ConnectionProvider;
 import com.dan.fdal.color.PaletteDTO;
+import com.dan.fdal.raster.BundledRaster;
 import com.dan.fdal.raster.FileRasterTerrainDAO;
 import com.dan.fdal.raster.RasterDTO;
 import com.dan.fdal.raster.RasterTerrainDAO;
@@ -32,6 +33,9 @@ public class RasterLoaderWorker extends SwingWorker<RasterLoaderWorker.Result, V
     private final String paletteName;
     private final float exaggeration;
 
+    /**
+     * @param tiffFile zu ladende Datei, oder {@code null} für das mitgelieferte Raster ({@link BundledRaster})
+     */
     public RasterLoaderWorker(File tiffFile, String paletteName, float exaggeration) {
         this.tiffFile = tiffFile;
         this.paletteName = paletteName;
@@ -40,8 +44,9 @@ public class RasterLoaderWorker extends SwingWorker<RasterLoaderWorker.Result, V
 
     @Override
     protected Result doInBackground() throws Exception {
+        File source = tiffFile != null ? tiffFile : BundledRaster.asFile();
         RasterTerrainDAO rasterDao = new FileRasterTerrainDAO();
-        RasterDTO raster = rasterDao.loadFromFile(tiffFile, TerrainDevConfig.DEFAULT_NODATA);
+        RasterDTO raster = rasterDao.loadFromFile(source, TerrainDevConfig.DEFAULT_NODATA);
 
         ElevationClipRange clipRange = ElevationClipRange.computePercentile(raster, 2.0, 98.0);
 
@@ -52,12 +57,13 @@ public class RasterLoaderWorker extends SwingWorker<RasterLoaderWorker.Result, V
             }
         };
         ColorAdminDAO colorDao = new ColorAdminDAO(provider);
-        PaletteDTO palette = colorDao.findPaletteByName(paletteName);
+        PaletteDTO palette = TerrainPalettes.loadOrBuiltIn(colorDao, paletteName);
 
         F3DMeshNode mesh = TerrainMeshBuilder.build(raster, clipRange, TerrainMeshBuilder.DEFAULT_TARGET_RESOLUTION, exaggeration);
         F3DColorizer colorizer = new F3DColorizer(palette, clipRange);
 
-        return new Result(raster, clipRange, mesh, palette, colorizer, tiffFile.getName(), tiffFile, paletteName, exaggeration);
+        return new Result(raster, clipRange, mesh, palette, colorizer, source.getName(), source,
+                palette.getPaletteName(), exaggeration);
     }
 
     /** Ergebnis-Container - unveränderlich, wird 1:1 ins Model übernommen. */

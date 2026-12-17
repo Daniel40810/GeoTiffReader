@@ -50,7 +50,16 @@ public final class TerrainStudioController {
         });
     }
 
-    /** Öffnet eine neue GeoTIFF-Datei komplett neu (Datei-I/O + Palette aus DB). */
+    /** Öffnet das mitgelieferte Raster ({@link com.dan.fdal.raster.BundledRaster}) - Startzustand der App. */
+    public void openBundled(String paletteName) {
+        openFile(null, paletteName);
+    }
+
+    /**
+     * Öffnet eine neue GeoTIFF-Datei komplett neu (Datei-I/O + Palette aus DB).
+     *
+     * @param tiffFile Datei, oder {@code null} für das mitgelieferte Raster
+     */
     public void openFile(File tiffFile, String paletteName) {
         model.setLoading(true);
         new RasterLoaderWorker(tiffFile, paletteName, model.getExaggeration()) {
@@ -102,7 +111,7 @@ public final class TerrainStudioController {
                     }
                 };
                 ColorAdminDAO colorDao = new ColorAdminDAO(colorProvider);
-                PaletteDTO palette = colorDao.findPaletteByName(paletteName);
+                PaletteDTO palette = TerrainPalettes.load(colorDao, paletteName);
 
                 F3DMeshNode mesh = TerrainMeshBuilder.build(raster, clipRange,
                         TerrainMeshBuilder.DEFAULT_TARGET_RESOLUTION, model.getExaggeration());
@@ -267,7 +276,7 @@ public final class TerrainStudioController {
                     }
                 };
                 ColorAdminDAO colorDao = new ColorAdminDAO(provider);
-                return colorDao.findPaletteByName(newPaletteName);
+                return TerrainPalettes.load(colorDao, newPaletteName);
             }
 
             @Override

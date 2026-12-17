@@ -8,6 +8,11 @@ package com.dan.f3dterrain;
  * Zoom-Skalierung. Das entspricht der klassischen isometrischen GIS-Optik
  * und kommt ohne Perspektiventeilung/Frustum aus - ausreichend für einen
  * Terrain-Viewer, bei dem Verzerrung durch Perspektive eher stört als hilft.
+ * <p>
+ * Ausrichtung: Modell-X = Osten, Modell-Y = Norden, Modell-Z = Höhe. Bei
+ * Yaw 0 und Pitch 0 blickt die Kamera senkrecht von oben, Norden liegt oben,
+ * Osten rechts (Kartenansicht). Positiver Pitch kippt die Kamera nach Süden,
+ * Erhebungen ragen dann im Bild nach oben.
  */
 public final class F3DViewMatrix {
 
@@ -24,8 +29,10 @@ public final class F3DViewMatrix {
     }
 
     public void setPitchDegrees(float pitch) {
-        // Pitch begrenzen, damit die Kamera nicht "durchs Terrain durchdreht"
-        this.pitchDegrees = Math.max(-89f, Math.min(89f, pitch));
+        // Pitch begrenzen, damit die Kamera nicht "durchs Terrain durchdreht":
+        // 0 = Kartenansicht von oben, 89 = flach über dem Boden. Negative Werte
+        // würden die Ansicht über den Zenit kippen (Berge hängen nach unten).
+        this.pitchDegrees = Math.max(0f, Math.min(89f, pitch));
     }
 
     public void rotate(float dYaw, float dPitch) {
@@ -88,8 +95,8 @@ public final class F3DViewMatrix {
         // Rotation um X-Achse (Pitch)
         double cosPitch = Math.cos(pitch);
         double sinPitch = Math.sin(pitch);
-        double y2 = y1 * cosPitch - z1 * sinPitch;
-        double z2 = y1 * sinPitch + z1 * cosPitch;
+        double y2 = y1 * cosPitch + z1 * sinPitch;
+        double z2 = z1 * cosPitch - y1 * sinPitch;
         double x2 = x1;
 
         // Orthographische Projektion (x2, y2 sind die Bildebene; z2 = Tiefe)

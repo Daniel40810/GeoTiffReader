@@ -5,8 +5,8 @@ import java.io.File;
 /**
  * Manueller Test/Demo für Phase 1.
  * <p>
- * <b>Einfach so starten, ohne Argumente</b> - nutzt {@link TerrainDevConfig}
- * als Default (Datei + NoData-Wert).
+ * <b>Einfach so starten, ohne Argumente</b> - nutzt das mitgelieferte Raster
+ * ({@link BundledRaster}) und den NoData-Wert aus {@link TerrainDevConfig}.
  * <p>
  * Optional kann die Datei überschrieben werden:
  * {@code <pfad-zur-geotiff-datei> [noDataOverride]}
@@ -17,7 +17,6 @@ public final class RasterTerrainDAODemo {
     }
 
     public static void main(String[] args) {
-        File file = new File(args.length >= 1 ? args[0] : TerrainDevConfig.DEFAULT_TIFF_PATH);
         Float noDataOverride = TerrainDevConfig.DEFAULT_NODATA;
         if (args.length >= 2) {
             try {
@@ -31,6 +30,7 @@ public final class RasterTerrainDAODemo {
         RasterTerrainDAO dao = new FileRasterTerrainDAO();
 
         try {
+            File file = args.length >= 1 ? new File(args[0]) : BundledRaster.asFile();
             long start = System.currentTimeMillis();
             RasterDTO raster = dao.loadFromFile(file, noDataOverride);
             long elapsedMs = System.currentTimeMillis() - start;

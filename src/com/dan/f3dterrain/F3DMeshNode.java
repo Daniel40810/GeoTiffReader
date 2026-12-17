@@ -7,8 +7,9 @@ package com.dan.f3dterrain;
  * <p>
  * Modell-Koordinatensystem: X/Y in Pixel-Grid-Einheiten des (downgesampelten)
  * Meshes (nicht Geo-Koordinaten - das ist bewusst so gehalten, damit
- * {@link F3DViewMatrix} unabhängig von CRS/Auflösung arbeitet). Z ist die
- * (geclampte, ggf. exaggerierte) Höhe.
+ * {@link F3DViewMatrix} unabhängig von CRS/Auflösung arbeitet). X wächst nach
+ * Osten, Y nach Norden - die Grid-Zeile {@code gy} zählt dagegen wie im Raster
+ * von Norden nach Süden. Z ist die (geclampte, ggf. exaggerierte) Höhe.
  */
 public final class F3DMeshNode {
 

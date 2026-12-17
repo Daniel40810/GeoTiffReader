@@ -63,8 +63,11 @@ public final class TerrainDevConfig {
     public static final String DB_USER = "DB02";
     public static final String DB_PASSWORD = "db";
 
-    /** Standard-Testdatei für die aktuelle Entwicklungsphase (SH_Topo_Slope). */
-    public static final String DEFAULT_TIFF_PATH = "C:\\Users\\Dan40810\\Downloads\\SH_Topo_Slope.tif";
+    /**
+     * Mitgeliefertes Standard-Raster (SH_Topo_Slope) - Ressource neben dieser
+     * Klasse, liegt also im Quellbaum und im JAR. Zugriff über {@link BundledRaster#asFile()}.
+     */
+    public static final String DEFAULT_TIFF_RESOURCE = "SH_Topo_Slope.tif";
 
     /** Bekannter Sentinel-Wert dieser Datei (siehe Phase 1 - kein GDAL_NODATA-Tag gesetzt). */
     public static final float DEFAULT_NODATA = -9999f;
@@ -72,8 +75,8 @@ public final class TerrainDevConfig {
     /** Standard-Palette aus COLOR_ADMIN für Terrain-Rendering-Tests. */
     public static final String DEFAULT_PALETTE_NAME = "Elevation";
 
-    /** Standard-Ausgabepfad für gerenderte PNGs. */
-    public static final String DEFAULT_OUTPUT_PNG = "C:\\Users\\Dan40810\\Downloads\\terrain_render.png";
+    /** Standard-Ausgabedatei für gerenderte PNGs, relativ zum Arbeitsverzeichnis (in NetBeans: Projektordner). */
+    public static final String DEFAULT_OUTPUT_PNG = "terrain_render.png";
 
     // ------------------------------------------------------------------
     // Phase 5 - Oracle GeoRaster

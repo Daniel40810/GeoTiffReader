@@ -3,6 +3,7 @@ package com.dan.f3dterrain;
 import com.dan.fdal.color.ColorAdminDAO;
 import com.dan.fdal.color.ConnectionProvider;
 import com.dan.fdal.color.PaletteDTO;
+import com.dan.fdal.raster.BundledRaster;
 import com.dan.fdal.raster.FileRasterTerrainDAO;
 import com.dan.fdal.raster.RasterDTO;
 import com.dan.fdal.raster.RasterTerrainDAO;
@@ -21,8 +22,9 @@ import java.sql.DriverManager;
  * RasterDTO -> ElevationClipRange -> F3DMeshNode -> F3DRenderer -> PNG ab,
  * bevor in Phase 3 die interaktive Canvas dazukommt.
  * <p>
- * <b>Einfach so starten, ohne Argumente</b> - nutzt {@link TerrainDevConfig}
- * als Default. Kein Eintippen von JDBC-URL/User/Pfad mehr nötig.
+ * <b>Einfach so starten, ohne Argumente</b> - nutzt das mitgelieferte Raster
+ * ({@link BundledRaster}) und die Werte aus {@link TerrainDevConfig}. Kein
+ * Eintippen von JDBC-URL/User/Pfad mehr nötig.
  * <p>
  * Optional (nur falls mal was anderes getestet werden soll) können bis zu
  * drei Argumente überschrieben werden, in dieser Reihenfolge:
@@ -34,7 +36,7 @@ public final class TerrainRenderDemo {
     }
 
     public static void main(String[] args) throws Exception {
-        File tiffFile = new File(args.length >= 1 ? args[0] : TerrainDevConfig.DEFAULT_TIFF_PATH);
+        File tiffFile = args.length >= 1 ? new File(args[0]) : BundledRaster.asFile();
         String paletteName = args.length >= 2 ? args[1] : TerrainDevConfig.DEFAULT_PALETTE_NAME;
         File outputPng = new File(args.length >= 3 ? args[2] : TerrainDevConfig.DEFAULT_OUTPUT_PNG);
 
@@ -55,8 +57,8 @@ public final class TerrainRenderDemo {
             }
         };
         ColorAdminDAO colorDao = new ColorAdminDAO(provider);
-        PaletteDTO palette = colorDao.findPaletteByName(paletteName);
-        System.out.println("Palette geladen: " + paletteName);
+        PaletteDTO palette = TerrainPalettes.loadOrBuiltIn(colorDao, paletteName);
+        System.out.println("Palette geladen: " + palette.getPaletteName());
 
         F3DColorizer colorizer = new F3DColorizer(palette, clipRange);
 

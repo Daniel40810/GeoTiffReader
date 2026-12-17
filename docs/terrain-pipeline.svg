@@ -1,32 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
-  <title id="title">GeoTIFF Terrain Studio – Datenfluss</title>
-  <desc id="desc">Stilisierte Berglandschaft mit dem Ablauf GeoTIFF zu Terrain Mesh zu 3D-Ansicht und Oracle GeoRaster.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 490" role="img" aria-labelledby="t d" xmlns:c2pa="http://c2pa.org/manifest">
+  <title id="t">GeoTIFF Terrain Studio – Datenfluss</title>
+  <desc id="d">Mitgeliefertes Raster, GeoTIFF-Datei oder Oracle GeoRaster laufen durch GeoTIFFReader, ElevationClipRange und TerrainMeshBuilder; mit den Farben der Palette entsteht im F3DRenderer das Bild für Fenster und PNG.</desc>
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#061a36"/><stop offset=".55" stop-color="#0b4f6c"/><stop offset="1" stop-color="#0c7b7b"/></linearGradient>
-    <linearGradient id="mountain" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#94d2bd"/><stop offset="1" stop-color="#215b60"/></linearGradient>
-    <linearGradient id="sun" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe08a"/><stop offset="1" stop-color="#ff8c42"/></linearGradient>
-    <filter id="shadow"><feDropShadow dx="0" dy="12" stdDeviation="10" flood-opacity=".28"/></filter>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#22344B"/><stop offset="1" stop-color="#0E1723"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F1D58A"/><stop offset="1" stop-color="#A8772A"/></linearGradient>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" fill="none" stroke="#DDB45C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker>
   </defs>
-  <rect width="1200" height="520" rx="32" fill="url(#sky)"/>
-  <circle cx="990" cy="106" r="54" fill="url(#sun)" opacity=".95"/>
-  <path d="M0 332 160 188l85 79 126-133 135 141 135-101 125 126 138-182 196 214v188H0Z" fill="url(#mountain)" opacity=".94"/>
-  <path d="m160 188 43 40 42-39-20 53-22-14-21 13Zm211-54 52 55 83 86-135-141Zm443 40 53 54 72-110-125 182Z" fill="#e7f7ec" opacity=".82"/>
-  <path d="M0 390c145-38 256 34 404-5 142-38 224 39 367 2 145-37 283 30 429-8v141H0Z" fill="#043c4a" opacity=".65"/>
-  <g filter="url(#shadow)">
-    <rect x="80" y="62" width="438" height="150" rx="22" fill="#071d38" fill-opacity=".88" stroke="#86efac" stroke-opacity=".4"/>
-    <text x="116" y="118" fill="#d1fae5" font-family="Arial, sans-serif" font-size="27" font-weight="700" letter-spacing="2">GEOTIFF TERRAIN STUDIO</text>
-    <text x="116" y="158" fill="#a7f3d0" font-family="Arial, sans-serif" font-size="19">Von Höhenraster zu interaktivem 3D-Terrain</text>
-    <rect x="116" y="178" width="108" height="7" rx="3.5" fill="#fbbf24"/>
+  <rect width="1200" height="490" rx="40" fill="url(#night)"/>
+  <rect x="13" y="13" width="1174" height="464" rx="29" fill="none" stroke="url(#gold)" stroke-width="4"/>
+  <g font-family="'Segoe UI', Inter, Arial, sans-serif">
+    <text x="48" y="62" fill="#DDB45C" font-size="15" font-weight="600" letter-spacing="1.5">QUELLE</text>
+    <text x="345" y="62" fill="#DDB45C" font-size="15" font-weight="600" letter-spacing="1.5">LESEN</text>
+    <text x="634" y="62" fill="#DDB45C" font-size="15" font-weight="600" letter-spacing="1.5">AUFBAUEN</text>
+    <text x="923" y="62" fill="#DDB45C" font-size="15" font-weight="600" letter-spacing="1.5">ZEIGEN</text>
+    <rect x="48" y="82" width="230" height="68" rx="13" fill="#125C60" fill-opacity=".42" stroke="#23A39D" stroke-width="2"/>
+    <rect x="60" y="96" width="5" height="40" rx="2.5" fill="#23A39D"/>
+    <text x="78" y="112" fill="#F3F6FA" font-size="18" font-weight="600">Mitgeliefertes Raster</text>
+    <text x="78" y="134" fill="#B9C8D8" font-size="14">liegt im Programm</text>
+    <rect x="48" y="170" width="230" height="68" rx="13" fill="#125C60" fill-opacity=".42" stroke="#23A39D" stroke-width="2"/>
+    <rect x="60" y="184" width="5" height="40" rx="2.5" fill="#23A39D"/>
+    <text x="78" y="200" fill="#F3F6FA" font-size="18" font-weight="600">GeoTIFF-Datei</text>
+    <text x="78" y="222" fill="#B9C8D8" font-size="14">„Datei öffnen“</text>
+    <rect x="48" y="258" width="230" height="68" rx="13" fill="#7E1E2A" fill-opacity=".42" stroke="#C8404A" stroke-width="2"/>
+    <rect x="60" y="272" width="5" height="40" rx="2.5" fill="#C8404A"/>
+    <text x="78" y="288" fill="#F3F6FA" font-size="18" font-weight="600">Oracle GeoRaster</text>
+    <text x="78" y="310" fill="#B9C8D8" font-size="14">Auswahl nach RID</text>
+    <rect x="48" y="382" width="230" height="68" rx="13" fill="#7E1E2A" fill-opacity=".42" stroke="#C8404A" stroke-width="2"/>
+    <rect x="60" y="396" width="5" height="40" rx="2.5" fill="#C8404A"/>
+    <text x="78" y="412" fill="#F3F6FA" font-size="18" font-weight="600">Palette</text>
+    <text x="78" y="434" fill="#B9C8D8" font-size="14">Oracle oder eingebaut</text>
+    <rect x="345" y="170" width="230" height="68" rx="13" fill="#3C7743" fill-opacity=".42" stroke="#6FB06A" stroke-width="2"/>
+    <rect x="357" y="184" width="5" height="40" rx="2.5" fill="#6FB06A"/>
+    <text x="375" y="200" fill="#F3F6FA" font-size="18" font-weight="600">GeoTIFFReader</text>
+    <text x="375" y="222" fill="#B9C8D8" font-size="14">Höhenwerte und Lage</text>
+    <rect x="345" y="296" width="230" height="68" rx="13" fill="#3C7743" fill-opacity=".42" stroke="#6FB06A" stroke-width="2"/>
+    <rect x="357" y="310" width="5" height="40" rx="2.5" fill="#6FB06A"/>
+    <text x="375" y="326" fill="#F3F6FA" font-size="18" font-weight="600">ElevationClipRange</text>
+    <text x="375" y="348" fill="#B9C8D8" font-size="14">2. bis 98. Perzentil</text>
+    <rect x="634" y="170" width="230" height="68" rx="13" fill="#AD8A3F" fill-opacity=".42" stroke="#EBD08A" stroke-width="2"/>
+    <rect x="646" y="184" width="5" height="40" rx="2.5" fill="#EBD08A"/>
+    <text x="664" y="200" fill="#F3F6FA" font-size="18" font-weight="600">TerrainMeshBuilder</text>
+    <text x="664" y="222" fill="#B9C8D8" font-size="14">Dreiecksnetz, Norden oben</text>
+    <rect x="634" y="382" width="230" height="68" rx="13" fill="#AD8A3F" fill-opacity=".42" stroke="#EBD08A" stroke-width="2"/>
+    <rect x="646" y="396" width="5" height="40" rx="2.5" fill="#EBD08A"/>
+    <text x="664" y="412" fill="#F3F6FA" font-size="18" font-weight="600">F3DColorizer</text>
+    <text x="664" y="434" fill="#B9C8D8" font-size="14">Höhe wird Farbe</text>
+    <rect x="923" y="170" width="230" height="68" rx="13" fill="#9A5526" fill-opacity=".42" stroke="#DE9150" stroke-width="2"/>
+    <rect x="935" y="184" width="5" height="40" rx="2.5" fill="#DE9150"/>
+    <text x="953" y="200" fill="#F3F6FA" font-size="18" font-weight="600">F3DRenderer</text>
+    <text x="953" y="222" fill="#B9C8D8" font-size="14">Tiefenpuffer, Schummerung</text>
+    <rect x="923" y="296" width="230" height="68" rx="13" fill="#9A5526" fill-opacity=".42" stroke="#DE9150" stroke-width="2"/>
+    <rect x="935" y="310" width="5" height="40" rx="2.5" fill="#DE9150"/>
+    <text x="953" y="326" fill="#F3F6FA" font-size="18" font-weight="600">Fenster und PNG</text>
+    <text x="953" y="348" fill="#B9C8D8" font-size="14">drehen, zoomen, sichern</text>
+    <path d="M278 116H300Q312 116 312 128V192Q312 204 322 204H341" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
+    <path d="M278 204H341" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
+    <path d="M278 292H300Q312 292 312 280V216Q312 204 322 204H341" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
+    <path d="M460 238V292" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
+    <path d="M575 204H630" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
+    <path d="M575 322H596Q606 322 606 312V232Q606 222 616 222H630" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
+    <path d="M575 338H596Q606 338 606 348V394Q606 404 616 404H630" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
+    <path d="M278 424H630" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
+    <path d="M864 204H919" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
+    <path d="M864 416H884Q894 416 894 406V232Q894 222 904 222H919" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
+    <path d="M1038 238V292" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
   </g>
-  <g font-family="Arial, sans-serif" text-anchor="middle" filter="url(#shadow)">
-    <rect x="104" y="406" width="216" height="62" rx="15" fill="#0b2744" stroke="#7dd3fc" stroke-opacity=".7"/>
-    <text x="212" y="444" fill="#e0f2fe" font-size="20" font-weight="700">GeoTIFF / DEM</text>
-    <path d="M334 437h67" stroke="#fde68a" stroke-width="5" stroke-linecap="round"/><path d="m392 426 15 11-15 11" fill="none" stroke="#fde68a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-    <rect x="417" y="406" width="216" height="62" rx="15" fill="#0b2744" stroke="#7dd3fc" stroke-opacity=".7"/>
-    <text x="525" y="444" fill="#e0f2fe" font-size="20" font-weight="700">3D Mesh + Shade</text>
-    <path d="M647 437h67" stroke="#fde68a" stroke-width="5" stroke-linecap="round"/><path d="m705 426 15 11-15 11" fill="none" stroke="#fde68a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-    <rect x="730" y="406" width="216" height="62" rx="15" fill="#0b2744" stroke="#7dd3fc" stroke-opacity=".7"/>
-    <text x="838" y="444" fill="#e0f2fe" font-size="20" font-weight="700">Swing Studio</text>
-  </g>
-  <g transform="translate(1010 402)" filter="url(#shadow)"><ellipse cx="54" cy="12" rx="54" ry="12" fill="#fbbf24"/><path d="M0 12v34c0 16 108 16 108 0V12" fill="#c68b13"/><ellipse cx="54" cy="12" rx="54" ry="12" fill="#fde68a"/><text x="54" y="17" text-anchor="middle" fill="#614700" font-family="Arial, sans-serif" font-size="15" font-weight="700">ORACLE</text></g>
-</svg>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYToxNTQxZjQyNS01NGRhLTQxOWQtOTZkZS00NjFhNjJhNjZmYjMAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaHiq0o7xWAcDflN22szz5iEAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo2OTBmNzE3OS04NjVkLTQ0YjItYmI2MC1iN2QyZGJhMjVhMmFscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoVYg5EqigwzG2Hw/v5lnJxwAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggVmY4Zrhbr2KKxEuomhruSxcaHSYZDHR1nWO4UExQQM+kZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaG+KUdkUFN3eYhAM0/SaWREAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIPoY8n1dGab3OeCKmot+gy5AEuuEArQ6CLs30QxlfWVLZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GRtlZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjE1NDFmNDI1LTU0ZGEtNDE5ZC05NmRlLTQ2MWE2MmE2NmZiMy9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjFiOGQzZjI1LTYzMmQtNGM2Yi04MzBjLTk1NTk4ZmFmNDkwZnJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCBWZjhmuFuvYorES6iaGu5LFxodJhkMdHWdY7hQTFBAz6JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggEVjp1IT1j2gZ2gwCFHXEeK1pWTCRrPccL0DxIE/8EqKiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgggAFsBUv3goEThom3reeQKIUysR5T9cuI+lnVEcQs7CF0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQNmLBLoh2R35NRhOhRmJoZX/BbUo9X4lzrM/LySrm8b5IMf7sd8iuCjTdWv02LazgxFsVRGq5FsUsaDyXfRH5CM=</c2pa:manifest></metadata></svg>

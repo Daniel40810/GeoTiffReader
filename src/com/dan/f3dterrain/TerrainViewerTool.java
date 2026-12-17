@@ -5,12 +5,14 @@ import com.dan.fbutton.FButton;
 import com.dan.fdal.color.ColorAdminDAO;
 import com.dan.fdal.color.ConnectionProvider;
 import com.dan.fdal.color.PaletteDTO;
+import com.dan.fdal.raster.BundledRaster;
 import com.dan.fdal.raster.FileRasterTerrainDAO;
 import com.dan.fdal.raster.RasterDTO;
 import com.dan.fdal.raster.RasterTerrainDAO;
 import com.dan.fdal.raster.TerrainDevConfig;
 import com.dan.ffilechooser.FFileChooser;
 import com.dan.ffilechooser.FFileFilter;
+import com.dan.ficons.FIconType;
 
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -27,9 +29,8 @@ import java.sql.DriverManager;
  * Standalone-Utility-Tool (Phase 3): öffnet lokale GeoTIFF-Höhenraster und
  * zeigt sie interaktiv in 3D über {@link F3DTerrainCanvas} an.
  * <p>
- * Startet direkt mit der {@link TerrainDevConfig#DEFAULT_TIFF_PATH}-Datei
- * (kein manuelles Öffnen nötig für den Standard-Testfall), "Datei öffnen"
- * erlaubt beliebige andere GeoTIFFs über {@link FFileChooser}.
+ * Startet direkt mit dem mitgelieferten Raster ({@link BundledRaster}),
+ * "Datei öffnen" erlaubt beliebige andere GeoTIFFs über {@link FFileChooser}.
  * <p>
  * Nutzt {@link DFrame} statt {@code JFrame} und {@link FButton} für die
  * Toolbar, gemäß F-Style-Konvention.
@@ -44,6 +45,8 @@ public final class TerrainViewerTool {
     private TerrainViewerTool() {
         frame = new FFrame("F3D Terrain Viewer");
         frame.setPreferredFrameSize(new Dimension(1000, 720));
+        frame.setLogoType(FIconType.GEO);
+        frame.setIconImages(AppIcon.images());
 
         canvas = new F3DTerrainCanvas();
 
@@ -67,7 +70,7 @@ public final class TerrainViewerTool {
 
         frame.setVisible(true);
 
-        loadFileAsync(new File(TerrainDevConfig.DEFAULT_TIFF_PATH));
+        loadFileAsync(null); // mitgeliefertes Raster
     }
 
     private void onOpenFile(ActionEvent e) {
@@ -89,6 +92,8 @@ public final class TerrainViewerTool {
     /**
      * Lädt Raster + Palette abseits des EDT (Datei-I/O und DB-Zugriff
      * blockieren sonst die UI), setzt Mesh/Colorizer danach auf dem EDT.
+     *
+     * @param tiffFile Datei, oder {@code null} für das mitgelieferte Raster
      */
     private void loadFileAsync(File tiffFile) {
         openButton.setEnabled(false);
@@ -97,8 +102,9 @@ public final class TerrainViewerTool {
         new SwingWorker<F3DTerrainCanvasData, Void>() {
             @Override
             protected F3DTerrainCanvasData doInBackground() throws Exception {
+                File source = tiffFile != null ? tiffFile : BundledRaster.asFile();
                 RasterTerrainDAO rasterDao = new FileRasterTerrainDAO();
-                RasterDTO raster = rasterDao.loadFromFile(tiffFile, TerrainDevConfig.DEFAULT_NODATA);
+                RasterDTO raster = rasterDao.loadFromFile(source, TerrainDevConfig.DEFAULT_NODATA);
 
                 ElevationClipRange clipRange = ElevationClipRange.computePercentile(raster, 2.0, 98.0);
 
@@ -109,12 +115,12 @@ public final class TerrainViewerTool {
                     }
                 };
                 ColorAdminDAO colorDao = new ColorAdminDAO(provider);
-                PaletteDTO palette = colorDao.findPaletteByName(TerrainDevConfig.DEFAULT_PALETTE_NAME);
+                PaletteDTO palette = TerrainPalettes.loadOrBuiltIn(colorDao, TerrainDevConfig.DEFAULT_PALETTE_NAME);
 
                 F3DMeshNode mesh = TerrainMeshBuilder.build(raster, clipRange);
                 F3DColorizer colorizer = new F3DColorizer(palette, clipRange);
 
-                return new F3DTerrainCanvasData(mesh, colorizer);
+                return new F3DTerrainCanvasData(mesh, colorizer, source.getName());
             }
 
             @Override
@@ -125,7 +131,7 @@ public final class TerrainViewerTool {
                     F3DTerrainCanvasData data = get();
                     canvas.setMesh(data.mesh);
                     canvas.setColorizer(data.colorizer);
-                    frame.setTitle("F3D Terrain Viewer - " + tiffFile.getName());
+                    frame.setTitle("F3D Terrain Viewer - " + data.sourceName);
                 } catch (Exception ex) {
                     frame.setTitle("F3D Terrain Viewer - Fehler beim Laden: " + ex.getMessage());
                 }
@@ -137,10 +143,12 @@ public final class TerrainViewerTool {
     private static final class F3DTerrainCanvasData {
         final F3DMeshNode mesh;
         final F3DColorizer colorizer;
+        final String sourceName;
 
-        F3DTerrainCanvasData(F3DMeshNode mesh, F3DColorizer colorizer) {
+        F3DTerrainCanvasData(F3DMeshNode mesh, F3DColorizer colorizer, String sourceName) {
             this.mesh = mesh;
             this.colorizer = colorizer;
+            this.sourceName = sourceName;
         }
     }
 
