@@ -84,8 +84,7 @@ public final class TerrainViewerTool {
         F3DViewMatrix view = canvas.getViewMatrix();
         view.setYawDegrees(45f);
         view.setPitchDegrees(35f);
-        view.setZoom(1f);
-        canvas.markDirty();
+        canvas.fitView();
     }
 
     /**
@@ -105,7 +104,7 @@ public final class TerrainViewerTool {
                 RasterTerrainDAO rasterDao = new FileRasterTerrainDAO();
                 RasterDTO raster = rasterDao.loadFromFile(source);
 
-                ElevationClipRange clipRange = ElevationClipRange.computePercentile(raster, 2.0, 98.0);
+                ElevationClipRange clipRange = ElevationClipRange.forDisplay(raster);
 
                 ConnectionProvider provider = new ConnectionProvider() {
                     @Override
@@ -130,6 +129,7 @@ public final class TerrainViewerTool {
                     F3DTerrainCanvasData data = get();
                     canvas.setMesh(data.mesh);
                     canvas.setColorizer(data.colorizer);
+                    canvas.fitView();
                     frame.setTitle("F3D Terrain Viewer - " + data.sourceName);
                 } catch (Exception ex) {
                     frame.setTitle("F3D Terrain Viewer - Fehler beim Laden: " + ex.getMessage());

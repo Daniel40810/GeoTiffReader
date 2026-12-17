@@ -45,8 +45,8 @@ public final class TerrainRenderDemo {
         RasterDTO raster = rasterDao.loadFromFile(tiffFile);
         System.out.println("Raster geladen: " + raster);
 
-        // 2) Robuste Clip-Range (2./98. Perzentil) statt hartem Min/Max
-        ElevationClipRange clipRange = ElevationClipRange.computePercentile(raster, 2.0, 98.0);
+        // 2) Grenzen der Darstellung, ohne einzelne Ausreißer
+        ElevationClipRange clipRange = ElevationClipRange.forDisplay(raster);
         System.out.println("Clip-Range: " + clipRange);
 
         // 3) Palette aus COLOR_ADMIN laden
@@ -62,7 +62,7 @@ public final class TerrainRenderDemo {
 
         F3DColorizer colorizer = new F3DColorizer(palette, clipRange);
 
-        // 4) Mesh bauen (Standard-Auflösung, keine Exaggeration)
+        // 4) Netz bauen, in echten Proportionen und passend überhöht
         F3DMeshNode mesh = TerrainMeshBuilder.build(raster, clipRange);
         System.out.println("Mesh gebaut: " + mesh);
 
@@ -74,7 +74,7 @@ public final class TerrainRenderDemo {
         int canvasWidth = 1000;
         int canvasHeight = 700;
         view.setScreenCenter(canvasWidth / 2, canvasHeight / 2);
-        view.setZoom(Math.min(canvasWidth, canvasHeight) / (float) Math.max(mesh.getGridWidth(), mesh.getGridHeight()));
+        view.fitTo(mesh, canvasWidth, canvasHeight);
 
         BufferedImage image = new BufferedImage(canvasWidth, canvasHeight, BufferedImage.TYPE_INT_ARGB);
 

@@ -42,6 +42,9 @@ public final class RasterLoader {
         double[] t = geo.getTransform();
         boolean flipY = t != null && t[5] > 0;
         boolean flipX = t != null && t[1] < 0;
+        if (t != null && t[1] * t[5] - t[2] * t[4] > 0 == (flipX == flipY)) {
+            flipY = !flipY; // sonst erschiene ein stark gedrehtes Raster spiegelverkehrt
+        }
         double scale = file.getMetadata().getScale(band);
         double offset = file.getMetadata().getOffset(band);
 
@@ -91,24 +94,14 @@ public final class RasterLoader {
             min = 0;
             max = 0;
         }
-        double[] e = extent(file);
-        RasterMetadataDTO meta = new RasterMetadataDTO(file.getPath().getFileName().toString(), geo.getEpsg(),
-                e[0], e[1], e[2], e[3], min, max, w, h, band, bandNames(file), file.getMetadata().getUnit(band), guessed,
-                file.getWidth(), file.getHeight());
-        return new RasterDTO(values, meta);
-    }
-
-    /** Umschließendes Rechteck in Koordinaten der Datei: minX, minY, maxX, maxY. */
-    public static double[] extent(GeoTiffFile file) {
-        double[] e = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
-        for (int i = 0; i < 4; i++) {
-            double[] p = file.getGeoReference().toMap((i & 1) * (double) file.getWidth(), (i >> 1) * (double) file.getHeight());
-            e[0] = Math.min(e[0], p[0]);
-            e[1] = Math.min(e[1], p[1]);
-            e[2] = Math.max(e[2], p[0]);
-            e[3] = Math.max(e[3], p[1]);
+        RasterLocation location = RasterLocation.of(geo, file.getWidth(), file.getHeight(), w, h, flipX, flipY);
+        String unit = file.getMetadata().getUnit(band);
+        if (unit.isEmpty() && file.getBandCount() == 1) {
+            unit = geo.getVerticalUnit();
         }
-        return e;
+        RasterMetadataDTO meta = new RasterMetadataDTO(file.getPath().getFileName().toString(), geo.getEpsg(), location, min, max,
+                band, bandNames(file), unit, guessed, file.getWidth(), file.getHeight());
+        return new RasterDTO(values, meta);
     }
 
     /** Anzeigenamen der Bänder, etwa „Band 1: Rot“. */

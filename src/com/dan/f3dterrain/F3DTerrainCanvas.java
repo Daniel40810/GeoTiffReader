@@ -16,32 +16,16 @@ import java.util.concurrent.Executors;
 import javax.swing.SwingUtilities;
 
 /**
- * Interaktive Terrain-Canvas: zeigt ein {@link F3DMeshNode} über den
- * {@link F3DRenderer} an und bietet Maus-/Tastatur-Navigation.
- * <p>
- * Steuerung:
+ * Zeigt ein {@link F3DMeshNode} und lässt es drehen, neigen und zoomen.
  * <ul>
- *   <li><b>Maus ziehen:</b> Rotation (Yaw/Pitch)</li>
- *   <li><b>Mausrad:</b> Zoom</li>
- *   <li><b>Pfeiltasten:</b> Feinrotation</li>
- *   <li><b>+/-:</b> Zoom</li>
+ *   <li><b>Ziehen:</b> drehen und neigen, auch mit den Pfeiltasten</li>
+ *   <li><b>Mausrad, + und −:</b> Zoom</li>
+ *   <li><b>Doppelklick, Pos1:</b> Gelände einpassen</li>
  * </ul>
- * <p>
- * <b>Performance-Kompromiss:</b> Während des Drag-Vorgangs wird in eine
- * kleinere Offscreen-Auflösung gerendert und hochskaliert dargestellt
- * (spürbar flüssiger bei großen Meshes); nach Loslassen der Maus erfolgt
- * ein finaler Render in voller Auflösung.
- * <p>
- * <b>Wichtig (Bugfix):</b> Das eigentliche Rendern (Software-Rasterizer,
- * pixelweises {@code setRGB()} über tausende Dreiecke) läuft NICHT mehr
- * synchron in {@code paintComponent()} - das blockierte den EDT bei großen
- * Meshes so lange, dass die ganze App (inkl. Fenster-Drag) einfror.
- * Stattdessen stößt {@code paintComponent()} nur einen Hintergrund-Render
- * an (Single-Thread-Executor) und zeichnet den zuletzt fertigen Buffer -
- * "neuestes Ergebnis anzeigen, nie blockieren".
- * <p>
- * Nutzung: {@code setMesh(...)} und {@code setColorizer(...)} setzen,
- * Rest übernimmt die Komponente selbst (Rendering passiert lazy beim Paint).
+ * Zoom 1 heißt: Das Gelände füllt das Fenster, auch wenn dessen Größe sich
+ * ändert. Gezeichnet wird in einem eigenen Faden; die Oberfläche zeigt immer
+ * das zuletzt fertige Bild und bleibt bedienbar. Reicht das Tempo nicht,
+ * erscheint beim Ziehen eine gröbere Fassung.
  */
 public class F3DTerrainCanvas extends javax.swing.JPanel {
 
@@ -66,8 +50,16 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
 
     private boolean showOverlay = true;
 
-    /** Skalierungsfaktor der Render-Auflösung während des Drag-Vorgangs (0 < x <= 1). */
+    /** Anteil der Auflösung beim Ziehen, wenn das volle Bild zu lange braucht. */
     private float dragRenderScale = 0.5f;
+
+    /** Ab dieser Dauer eines vollen Bildes wird beim Ziehen gröber gezeichnet. */
+    private static final long SLOW_MILLIS = 45;
+    private volatile long fullRenderMillis = Long.MAX_VALUE;
+    private boolean coarse;
+
+    /** Ausdehnung des Geländes bei der Blickrichtung, für die zuletzt eingepasst wurde; {@code null}: noch einzupassen. */
+    private float[] fitReach;
 
     public F3DTerrainCanvas() {
         setOpaque(true);
@@ -83,6 +75,13 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
 
     public void setMesh(F3DMeshNode mesh) {
         this.mesh = mesh;
+        markDirty();
+    }
+
+    /** Passt das Gelände mit der jetzigen Blickrichtung in das Fenster ein. */
+    public void fitView() {
+        viewMatrix.setZoom(1f);
+        fitReach = null;
         markDirty();
     }
 
@@ -138,9 +137,17 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
             @Override
             public void mousePressed(MouseEvent e) {
                 dragging = true;
+                coarse = fullRenderMillis > SLOW_MILLIS;
                 lastMouseX = e.getX();
                 lastMouseY = e.getY();
                 requestFocusInWindow();
+            }
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2) {
+                    fitView();
+                }
             }
 
             @Override
@@ -193,6 +200,9 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
                     case KeyEvent.VK_SUBTRACT:
                         viewMatrix.zoomBy(1f / 1.1f);
                         break;
+                    case KeyEvent.VK_HOME:
+                        fitView();
+                        return;
                     default:
                         return; // kein Redraw nötig für unbehandelte Tasten
                 }
@@ -216,8 +226,13 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
         int w = Math.max(1, getWidth());
         int h = Math.max(1, getHeight());
         BufferedImage snapshot = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        viewMatrix.setScreenCenter(w / 2, h / 2);
-        renderer.render(snapshot, mesh, viewMatrix, colorizer);
+        F3DViewMatrix view = new F3DViewMatrix();
+        view.setYawDegrees(viewMatrix.getYawDegrees());
+        view.setPitchDegrees(viewMatrix.getPitchDegrees());
+        view.setZoom(viewMatrix.getZoom());
+        view.setFitScale(viewMatrix.getFitScale());
+        view.setScreenCenter(w / 2, h / 2);
+        renderer.render(snapshot, mesh, view, colorizer);
         return snapshot;
     }
 
@@ -266,6 +281,11 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
             return;
         }
 
+        if (fitReach == null) {
+            fitReach = viewMatrix.reach(mesh);
+        }
+        viewMatrix.setFitScale(F3DViewMatrix.scaleFor(fitReach, w, h));
+
         boolean sizeMatchesTarget = backBuffer != null
                 && backBuffer.getWidth() == expectedRenderWidth(w)
                 && backBuffer.getHeight() == expectedRenderHeight(h);
@@ -301,6 +321,8 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
         final float yaw = viewMatrix.getYawDegrees();
         final float pitch = viewMatrix.getPitchDegrees();
         final float zoom = viewMatrix.getZoom();
+        final float fitScale = viewMatrix.getFitScale() * renderWidth / w;
+        final boolean full = renderWidth == w;
 
         renderExecutor.submit(() -> {
             BufferedImage buf = new BufferedImage(renderWidth, renderHeight, BufferedImage.TYPE_INT_ARGB);
@@ -309,9 +331,18 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
             localView.setYawDegrees(yaw);
             localView.setPitchDegrees(pitch);
             localView.setZoom(zoom);
+            localView.setFitScale(fitScale);
             localView.setScreenCenter(renderWidth / 2, renderHeight / 2);
 
-            renderer.render(buf, meshSnapshot, localView, colorizerSnapshot);
+            long start = System.nanoTime();
+            try {
+                renderer.render(buf, meshSnapshot, localView, colorizerSnapshot);
+            } catch (RuntimeException ex) {
+                ex.printStackTrace(); // ein misslungenes Bild darf die Ansicht nicht für immer anhalten
+            }
+            if (full) {
+                fullRenderMillis = (System.nanoTime() - start) / 1_000_000;
+            }
 
             SwingUtilities.invokeLater(() -> {
                 backBuffer = buf;
@@ -328,11 +359,11 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
     }
 
     private int expectedRenderWidth(int w) {
-        return dragging ? Math.max(1, (int) (w * dragRenderScale)) : w;
+        return dragging && coarse ? Math.max(1, (int) (w * dragRenderScale)) : w;
     }
 
     private int expectedRenderHeight(int h) {
-        return dragging ? Math.max(1, (int) (h * dragRenderScale)) : h;
+        return dragging && coarse ? Math.max(1, (int) (h * dragRenderScale)) : h;
     }
 
     private void drawOverlay(Graphics2D g2) {
@@ -340,8 +371,11 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
         g2.setColor(new Color(255, 255, 255, 210));
         g2.setFont(g2.getFont().deriveFont(11f));
 
-        String line = String.format("Yaw: %.0f\u00b0   Pitch: %.0f\u00b0   Zoom: %.2f",
+        String line = String.format("Drehung %.0f\u00b0   Neigung %.0f\u00b0   Zoom %.2f",
                 viewMatrix.getYawDegrees(), viewMatrix.getPitchDegrees(), viewMatrix.getZoom());
+        if (mesh != null) {
+            line += "   Höhen " + (mesh.isScaled() ? Exaggeration.format(mesh.getExaggeration()) : "frei skaliert");
+        }
         g2.drawString(line, 10, getHeight() - 12);
 
         if (mesh != null && colorizer != null) {

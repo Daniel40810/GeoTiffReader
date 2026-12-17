@@ -1,86 +1,66 @@
 package com.dan.f3dterrain;
 
 import com.dan.raster.RasterDTO;
+import com.dan.raster.RasterLocation;
+import com.dan.raster.RasterMetadataDTO;
 
 /**
- * Baut aus einem {@link RasterDTO} ein reguläres Dreiecks-Mesh
- * ({@link F3DMeshNode}) für den {@link F3DRenderer}.
+ * Baut aus einem {@link RasterDTO} ein Dreiecksnetz ({@link F3DMeshNode}) in
+ * echten Proportionen: Breite, Tiefe und Höhe haben denselben Maßstab, sobald
+ * die Überhöhung 1 ist. Grundlage ist das Bodenmaß aus {@link RasterLocation},
+ * auch für gedrehte Raster und für Raster in Länge und Breite.
  * <p>
- * Downsampling: Rohraster (z.B. 1366x710) werden auf eine handhabbare
- * Mesh-Auflösung reduziert (Default-Zielgröße: siehe {@link #DEFAULT_TARGET_RESOLUTION}),
- * damit Software-Rendering performant bleibt. Die Farbgebung im
- * {@link F3DColorizer} arbeitet trotzdem mit den rohen Höhenwerten je
- * Vertex (nicht mit downgesampelten Durchschnitten) - siehe
- * {@link F3DMeshNode#getRawElevation(int)}.
+ * Große Raster werden auf höchstens {@link #DEFAULT_VERTEX_BUDGET} Ecken
+ * ausgedünnt, verteilt nach den Seitenlängen am Boden. Zellen ohne Daten
+ * ({@code NaN}) bleiben leer: Dreiecke mit einer solchen Ecke entstehen nicht,
+ * das Gelände hat dort ein Loch.
  * <p>
- * Zellen ohne Daten ({@code NaN}) bleiben leer: Dreiecke, die eine solche Ecke
- * hätten, entstehen nicht, das Gelände hat dort ein Loch.
- * <p>
- * <b>Wichtig:</b> Die Z-Höhe jedes Vertex wird über die übergebene
- * {@link ElevationClipRange} geclampt, BEVOR die Exaggeration angewendet
- * wird. Das verhindert, dass einzelne Ausreißer-Pixel (siehe Phase 1 -
- * SH_Topo_Slope.tif mit Werten bis 6,5 Mio.) die Geometrie als absurde
- * Nadel dominieren. Die Farbe (im Colorizer) nutzt dieselbe Clip-Range,
- * damit Geometrie und Farbe konsistent bleiben.
+ * Die Höhe jeder Ecke wird auf die {@link ElevationClipRange} begrenzt, damit
+ * einzelne Ausreißer nicht als Nadeln herausragen. Die Farbgebung benutzt
+ * dieselben Grenzen.
  */
 public final class TerrainMeshBuilder {
 
-    /** Standard-Zielauflösung des Mesh-Grids (Kanten-Länge). 256 ergibt max. 256x256 Vertices. */
-    public static final int DEFAULT_TARGET_RESOLUTION = 256;
+    /** Höchstzahl der Ecken, wenn der Aufrufer nichts anderes verlangt. */
+    public static final int DEFAULT_VERTEX_BUDGET = 400 * 400;
 
-    private TerrainMeshBuilder() {
-        // Utility-Klasse
-    }
+    /** Länge der längeren Seite im Modell. Der Zahlenwert ist frei gewählt und begrenzt nur die Rundungsfehler. */
+    static final float MODEL_SIZE = 256f;
 
-    /**
-     * Baut ein Mesh mit Standard-Auflösung und ohne Exaggeration (Faktor 1.0).
-     */
+    private TerrainMeshBuilder() { }
+
+    /** Netz mit der Überhöhung, die zum Gelände passt ({@link Exaggeration#suggest}). */
     public static F3DMeshNode build(RasterDTO raster, ElevationClipRange clipRange) {
-        return build(raster, clipRange, DEFAULT_TARGET_RESOLUTION, 1.0f);
+        return build(raster, clipRange, Exaggeration.suggest(raster, clipRange));
+    }
+
+    public static F3DMeshNode build(RasterDTO raster, ElevationClipRange clipRange, float exaggeration) {
+        return build(raster, clipRange, DEFAULT_VERTEX_BUDGET, exaggeration);
     }
 
     /**
-     * Baut ein Mesh aus einem Höhenraster.
-     *
-     * @param raster           Quelle
-     * @param clipRange        Clip-Range für die Z-Höhe (siehe Klassen-Javadoc);
-     *                          {@code null} = kein Clamping (Rohwerte 1:1, nicht empfohlen
-     *                          bei Rastern mit bekannten Ausreißern)
-     * @param targetResolution Ziel-Kantenlänge des Mesh-Grids (z.B. 256 = max. 256x256
-     *                          Vertices). Das Raster wird downgesampelt, falls größer;
-     *                          bei kleineren Rastern wird 1:1 übernommen (kein Upsampling).
-     * @param exaggeration      Multiplikator auf die (geclampte) Höhe, z.B. 3.0 für
-     *                          dramatischere Optik bei flachen Geländen. 1.0 = keine Übertreibung.
-     * @return das gebaute Mesh
+     * @param clipRange    Grenzen der dargestellten Höhen
+     * @param vertexBudget Höchstzahl der Ecken; ein kleineres Raster wird Zelle für Zelle übernommen
+     * @param exaggeration 1 = maßstäblich, 3 = Höhen dreifach überhöht
      */
-    public static F3DMeshNode build(RasterDTO raster, ElevationClipRange clipRange,
-                                     int targetResolution, float exaggeration) {
-        if (raster == null) {
-            throw new IllegalArgumentException("raster darf nicht null sein");
+    public static F3DMeshNode build(RasterDTO raster, ElevationClipRange clipRange, int vertexBudget, float exaggeration) {
+        if (vertexBudget < 4) {
+            throw new IllegalArgumentException("vertexBudget muss mindestens 4 sein");
         }
-        if (targetResolution < 2) {
-            throw new IllegalArgumentException("targetResolution muss >= 2 sein");
-        }
-
         int rasterWidth = raster.getWidth();
         int rasterHeight = raster.getHeight();
+        RasterMetadataDTO meta = raster.getMetadata();
+        RasterLocation place = meta.getLocation();
+        int[] grid = gridSize(rasterWidth, rasterHeight, place.getGroundWidth() / place.getGroundHeight(), vertexBudget);
+        int gridWidth = grid[0];
+        int gridHeight = grid[1];
 
-        int gridWidth = Math.min(targetResolution, rasterWidth);
-        int gridHeight = Math.min(targetResolution, rasterHeight);
-
-        // Bugfix: Z darf nicht in den rohen Elevation-Einheiten bleiben. X/Y
-        // sind Grid-Indizes (0..targetResolution), aber die Elevation kann
-        // (siehe SH_Topo_Slope.tif, Ausreißer bis 6,5 Mio.) mehrere
-        // Größenordnungen größer sein als die geclampte Range. Ohne
-        // Normalisierung projiziert F3DViewMatrix#project() solche Z-Werte
-        // (via sin(pitch)) auf Bildschirm-Y-Koordinaten im Millionenbereich -
-        // der Software-Rasterizer bekommt dadurch pro Dreieck Bounding-Boxen,
-        // die nach dem Clamping die komplette Canvas abdecken, und braucht
-        // bei ~targetResolution^2*2 Dreiecken praktisch unendlich lange
-        // (App wirkt eingefroren, ohne dass je ein Fehler geworfen wird).
-        // Fix: Höhe auf die Clip-Range normalisieren (0..1) und relativ zur
-        // Grid-Ausdehnung skalieren, statt absolute Rohwerte zu verwenden.
-        float heightScale = ((gridWidth + gridHeight) / 2f) * 0.5f;
+        double scale = MODEL_SIZE / Math.max(place.getGroundWidth(), place.getGroundHeight());
+        double xCol = place.getEastPerColumn() * scale;
+        double xRow = place.getEastPerRow() * scale;
+        double yCol = place.getNorthPerColumn() * scale;
+        double yRow = place.getNorthPerRow() * scale;
+        double zScale = metresPerValue(meta) * scale * exaggeration;
 
         float[] vertexX = new float[gridWidth * gridHeight];
         float[] vertexY = new float[gridWidth * gridHeight];
@@ -88,65 +68,66 @@ public final class TerrainMeshBuilder {
         float[] vertexRaw = new float[gridWidth * gridHeight];
 
         for (int gy = 0; gy < gridHeight; gy++) {
-            // Nearest-Neighbor-Downsampling: Grid-Position -> nächstliegender Roh-Pixel.
-            // Bewusst einfach gehalten für Phase 2; bei Bedarf später bilineares
-            // Sampling für glattere Meshes nachrüstbar.
             int srcY = (int) ((long) gy * (rasterHeight - 1) / Math.max(1, gridHeight - 1));
-
+            double row = srcY + 0.5 - rasterHeight / 2.0;
             for (int gx = 0; gx < gridWidth; gx++) {
                 int srcX = (int) ((long) gx * (rasterWidth - 1) / Math.max(1, gridWidth - 1));
-
-                float rawElevation = raster.getElevation(srcX, srcY);
-                // normalizedHeight in [0,1], relativ zur (bereits ausreißer-
-                // robusten) Perzentil-Clip-Range - siehe ElevationClipRange.
-                float normalizedHeight = Float.isNaN(rawElevation) ? Float.NaN
-                        : clipRange != null ? clipRange.normalize(rawElevation) : 0f;
-
-                int vIdx = gy * gridWidth + gx;
-                vertexX[vIdx] = gx;
-                // Rasterzeile 0 ist der Nordrand. Modell-Y wächst nach Norden
-                // (wie von F3DViewMatrix und HillshadeCalculator erwartet) -
-                // ohne diese Umkehr erscheint das Gelände spiegelverkehrt und
-                // alle Dreiecks-Normalen zeigen nach unten.
-                vertexY[vIdx] = gridHeight - 1 - gy;
-                vertexZ[vIdx] = normalizedHeight * heightScale * exaggeration;
-                vertexRaw[vIdx] = rawElevation; // unverändert - Farbgebung nutzt weiterhin die Rohwerte
+                double col = srcX + 0.5 - rasterWidth / 2.0;
+                float value = raster.getElevation(srcX, srcY);
+                int v = gy * gridWidth + gx;
+                vertexX[v] = (float) (col * xCol + row * xRow);
+                vertexY[v] = (float) (col * yCol + row * yRow);
+                vertexZ[v] = Float.isNaN(value) ? Float.NaN : (float) ((clipRange.clamp(value) - clipRange.getClipMin()) * zScale);
+                vertexRaw[v] = value;
             }
         }
 
-        // Zwei Dreiecke pro Quad, Standard-Winding (für Normalen-Berechnung im HillshadeCalculator relevant)
+        // Zwei Dreiecke je Masche, gegen den Uhrzeigersinn: Die Normale zeigt nach oben
         int quadsX = gridWidth - 1;
         int quadsY = gridHeight - 1;
-        int[] triangleIndices = new int[quadsX * quadsY * 2 * 3];
+        int[] triangles = new int[quadsX * quadsY * 2 * 3];
         int t = 0;
         for (int gy = 0; gy < quadsY; gy++) {
             for (int gx = 0; gx < quadsX; gx++) {
                 int i00 = gy * gridWidth + gx;
-                int i10 = gy * gridWidth + (gx + 1);
-                int i01 = (gy + 1) * gridWidth + gx;
-                int i11 = (gy + 1) * gridWidth + (gx + 1);
-
+                int i10 = i00 + 1;
+                int i01 = i00 + gridWidth;
+                int i11 = i01 + 1;
                 boolean nw = !Float.isNaN(vertexZ[i00]);
                 boolean ne = !Float.isNaN(vertexZ[i10]);
                 boolean sw = !Float.isNaN(vertexZ[i01]);
                 boolean se = !Float.isNaN(vertexZ[i11]);
-                // Dreieck 1: nordwest, südwest, nordost (gegen den Uhrzeigersinn -> Normale zeigt nach oben)
                 if (nw && sw && ne) {
-                    triangleIndices[t++] = i00;
-                    triangleIndices[t++] = i01;
-                    triangleIndices[t++] = i10;
+                    triangles[t++] = i00;
+                    triangles[t++] = i01;
+                    triangles[t++] = i10;
                 }
-
-                // Dreieck 2: nordost, südwest, südost
                 if (ne && sw && se) {
-                    triangleIndices[t++] = i10;
-                    triangleIndices[t++] = i01;
-                    triangleIndices[t++] = i11;
+                    triangles[t++] = i10;
+                    triangles[t++] = i01;
+                    triangles[t++] = i11;
                 }
             }
         }
-
         return new F3DMeshNode(gridWidth, gridHeight, vertexX, vertexY, vertexZ, vertexRaw,
-                t == triangleIndices.length ? triangleIndices : java.util.Arrays.copyOf(triangleIndices, t));
+                t == triangles.length ? triangles : java.util.Arrays.copyOf(triangles, t), scale, exaggeration,
+                Exaggeration.hasScale(raster, clipRange));
+    }
+
+    /** Meter je Wert; Werte ohne Längeneinheit (Prozent, Grad Celsius) werden wie Meter gezeichnet. */
+    static double metresPerValue(RasterMetadataDTO meta) {
+        double m = meta.getMetresPerValue();
+        return Double.isNaN(m) ? 1 : m;
+    }
+
+    /** Ecken in Breite und Höhe: etwa quadratische Maschen am Boden, nie mehr als Zellen da sind. */
+    static int[] gridSize(int width, int height, double aspect, int budget) {
+        if ((long) width * height <= budget) {
+            return new int[] {width, height};
+        }
+        double w = Math.min(width, Math.sqrt(budget * aspect));
+        double h = Math.min(height, budget / w);
+        w = Math.min(width, budget / h);
+        return new int[] {Math.max(2, (int) w), Math.max(2, (int) h)};
     }
 }

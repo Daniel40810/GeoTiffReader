@@ -32,17 +32,14 @@ public class RasterLoaderWorker extends SwingWorker<RasterLoaderWorker.Result, V
     private final File tiffFile;
     private final int band;
     private final String paletteName;
-    private final float exaggeration;
-
     /**
      * @param tiffFile zu ladende Datei, oder {@code null} für das mitgelieferte Raster ({@link BundledRaster})
      * @param band     zu ladendes Band, ab 0 gezählt
      */
-    public RasterLoaderWorker(File tiffFile, int band, String paletteName, float exaggeration) {
+    public RasterLoaderWorker(File tiffFile, int band, String paletteName) {
         this.tiffFile = tiffFile;
         this.band = band;
         this.paletteName = paletteName;
-        this.exaggeration = exaggeration;
     }
 
     @Override
@@ -51,7 +48,7 @@ public class RasterLoaderWorker extends SwingWorker<RasterLoaderWorker.Result, V
         RasterTerrainDAO rasterDao = new FileRasterTerrainDAO();
         RasterDTO raster = rasterDao.loadFromFile(source, band);
 
-        ElevationClipRange clipRange = ElevationClipRange.computePercentile(raster, 2.0, 98.0);
+        ElevationClipRange clipRange = ElevationClipRange.forDisplay(raster);
 
         ConnectionProvider provider = new ConnectionProvider() {
             @Override
@@ -62,11 +59,11 @@ public class RasterLoaderWorker extends SwingWorker<RasterLoaderWorker.Result, V
         ColorAdminDAO colorDao = new ColorAdminDAO(provider);
         PaletteDTO palette = TerrainPalettes.loadOrBuiltIn(colorDao, paletteName);
 
-        F3DMeshNode mesh = TerrainMeshBuilder.build(raster, clipRange, TerrainMeshBuilder.DEFAULT_TARGET_RESOLUTION, exaggeration);
+        F3DMeshNode mesh = TerrainMeshBuilder.build(raster, clipRange);
         F3DColorizer colorizer = new F3DColorizer(palette, clipRange);
 
         return new Result(raster, clipRange, mesh, palette, colorizer, source.getName(), source,
-                palette.getPaletteName(), exaggeration);
+                palette.getPaletteName());
     }
 
     /** Ergebnis-Container - unveränderlich, wird 1:1 ins Model übernommen. */
@@ -80,11 +77,10 @@ public class RasterLoaderWorker extends SwingWorker<RasterLoaderWorker.Result, V
         /** Ursprungsdatei, oder {@code null} falls aus Oracle geladen (siehe {@link TerrainStudioModel#getSourceFile()}). */
         public final File sourceFile;
         public final String paletteName;
-        public final float exaggeration;
 
         Result(RasterDTO raster, ElevationClipRange clipRange, F3DMeshNode mesh,
                PaletteDTO palette, F3DColorizer colorizer,
-               String sourceFileName, File sourceFile, String paletteName, float exaggeration) {
+               String sourceFileName, File sourceFile, String paletteName) {
             this.raster = raster;
             this.clipRange = clipRange;
             this.mesh = mesh;
@@ -93,7 +89,6 @@ public class RasterLoaderWorker extends SwingWorker<RasterLoaderWorker.Result, V
             this.sourceFileName = sourceFileName;
             this.sourceFile = sourceFile;
             this.paletteName = paletteName;
-            this.exaggeration = exaggeration;
         }
     }
 }

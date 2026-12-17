@@ -17,13 +17,13 @@ import javax.swing.BoxLayout;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
-import javax.swing.JSlider;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.GridLayout;
 import java.awt.Window;
 import java.io.File;
 import java.io.IOException;
@@ -33,7 +33,7 @@ import java.util.List;
 
 /**
  * Seitliches Control-Panel der {@link SpatialTerrainStudio}-ShowRoom-App:
- * Paletten-Switcher, Exaggeration- und Hillshade-Regler, PNG-Export.
+ * Palette, Überhöhung, Schummerung, PNG-Export.
  * <p>
  * Die Paletten-Liste wird beim Start dynamisch über
  * {@code ColorAdminDAO.findAllPaletteNames()} aus COLOR_ADMIN geladen
@@ -51,7 +51,10 @@ public final class TerrainStudioPanel extends JPanel {
     private final FComboBox bandCombo = new FComboBox();
     private final Component bandGap = Box.createVerticalStrut(16);
     private final FComboBox paletteCombo = new FComboBox();
+    private final FLabel exaggerationLabel = sectionLabel("Überhöhung");
     private final FSlider exaggerationSlider = new FSlider();
+    private final FButton trueScaleButton = new FButton();
+    private final FButton suggestButton = new FButton();
     private final FSlider azimuthSlider = new FSlider();
     private final FSlider altitudeSlider = new FSlider();
     private final FCheckBox hillshadeCheck = new FCheckBox();
@@ -89,9 +92,10 @@ public final class TerrainStudioPanel extends JPanel {
     private void buildControls() {
         loadPaletteNamesAsync();
 
-        exaggerationSlider.setMinimum(10);   // 1.0x (skaliert /10, JSlider nur int)
-        exaggerationSlider.setMaximum(100);  // 10.0x
-        exaggerationSlider.setValue(10);
+        trueScaleButton.setText("1-fach");
+        trueScaleButton.setToolTipText("Maßstäblich: Höhen im selben Maßstab wie Breite und Tiefe");
+        suggestButton.setText("Passend");
+        suggestButton.setToolTipText("Der Faktor, mit dem dieses Gelände gut zu erkennen ist");
 
         azimuthSlider.setMinimum(0);
         azimuthSlider.setMaximum(360);
@@ -115,8 +119,14 @@ public final class TerrainStudioPanel extends JPanel {
         add(paletteCombo);
         add(Box.createVerticalStrut(16));
 
-        add(sectionLabel("Höhen-Übertreibung"));
+        add(exaggerationLabel);
         add(exaggerationSlider);
+        JPanel factors = new JPanel(new GridLayout(1, 2, 8, 0));
+        factors.setOpaque(false);
+        factors.add(trueScaleButton);
+        factors.add(suggestButton);
+        factors.setMaximumSize(new Dimension(Integer.MAX_VALUE, factors.getPreferredSize().height));
+        add(factors);
         add(Box.createVerticalStrut(16));
 
         add(hillshadeCheck);
@@ -197,14 +207,14 @@ public final class TerrainStudioPanel extends JPanel {
             }
         });
 
-        exaggerationSlider.addChangeListener(new ChangeListener() {
-            @Override
-            public void stateChanged(ChangeEvent e) {
-                if (syncingFromModel || ((JSlider) e.getSource()).getValueIsAdjusting()) return;
-                float exaggeration = exaggerationSlider.getValue() / 10f;
-                controller.changeExaggeration(exaggeration);
+        exaggerationSlider.addChangeListener(e -> {
+            if (!syncingFromModel) {
+                int v = exaggerationSlider.getValue();
+                controller.changeExaggeration(Math.abs(v) <= 3 ? 1 : Exaggeration.fromSlider(v)); // rastet bei „maßstäblich“ ein
             }
         });
+        trueScaleButton.addActionListener(e -> controller.changeExaggeration(1));
+        suggestButton.addActionListener(e -> controller.suggestExaggeration());
 
         azimuthSlider.addChangeListener(new ChangeListener() {
             @Override
@@ -245,7 +255,7 @@ public final class TerrainStudioPanel extends JPanel {
                 () -> statusLabel.setText("Exportiert: " + target.getName()));
     }
 
-    /** Übernimmt Paletten-/Exaggeration-Werte aus dem Model in die Regler, ohne erneut Events auszulösen. */
+    /** Übernimmt Palette und Überhöhung aus dem Model in die Regler, ohne erneut Events auszulösen. */
     private void syncFromModel() {
         syncingFromModel = true;
         try {
@@ -254,7 +264,17 @@ public final class TerrainStudioPanel extends JPanel {
             bandCombo.setSelectedIndex(meta.getBand());
             showBands(meta.getBandCount() > 1 && model.getSourceFile() != null);
             paletteCombo.setSelectedItem(model.getPaletteName());
-            exaggerationSlider.setValue(Math.round(model.getExaggeration() * 10f));
+            if (!exaggerationSlider.getValueIsAdjusting()) {
+                int[] range = Exaggeration.sliderRange(model.getSuggestedExaggeration());
+                exaggerationSlider.setMinimum(range[0]);
+                exaggerationSlider.setMaximum(range[1]);
+                exaggerationSlider.setValue(Exaggeration.toSlider(model.getExaggeration()));
+            }
+            boolean scaled = model.getMesh().isScaled();
+            exaggerationLabel.setText(scaled ? "Überhöhung: " + Exaggeration.format(model.getExaggeration()) : "Höhen: frei skaliert");
+            exaggerationLabel.setToolTipText(scaled ? null : meta.getLocation().isMetric()
+                    ? "Die Werte sind offenbar keine Höhen in Metern, einen Maßstab gibt es deshalb nicht"
+                    : "Die Datei nennt keine Lage, die Größe der Zellen ist unbekannt");
         } finally {
             syncingFromModel = false;
         }
@@ -275,6 +295,8 @@ public final class TerrainStudioPanel extends JPanel {
         bandCombo.setEnabled(enabled);
         paletteCombo.setEnabled(enabled);
         exaggerationSlider.setEnabled(enabled);
+        trueScaleButton.setEnabled(enabled && model.hasTerrain() && model.getMesh().isScaled());
+        suggestButton.setEnabled(enabled);
         exportButton.setEnabled(enabled);
         // Hillshade-Regler bleiben unabhängig vom Ladezustand bedienbar (wirken direkt auf den Renderer)
     }

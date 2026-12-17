@@ -9,6 +9,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import com.dan.crs.Crs;
+import com.dan.crs.CrsRegistry;
+import com.dan.crs.CrsTransform;
 import com.dan.geotiff.CellType;
 import com.dan.geotiff.GdalMetadata;
 import com.dan.geotiff.GeoReference;
@@ -87,18 +90,20 @@ public final class FileReport {
     private void location(GeoTiffFile f) {
         GeoReference g = f.getGeoReference();
         heading("Lage");
-        String name = g.getCitation() == null || g.getCitation().equalsIgnoreCase("unnamed") ? "" : g.getCitation();
-        String kind = switch (g.getModel()) {
-            case PROJECTED -> "projiziert";
-            case GEOGRAPHIC -> "Länge/Breite";
-            case GEOCENTRIC -> "geozentrisch";
-            default -> "";
-        };
-        String crs = g.getEpsg() > 0 ? "EPSG:" + g.getEpsg() + (name.isEmpty() ? "" : " – " + name)
-                : name.isEmpty() ? "nicht angegeben" : name + " (ohne EPSG-Nummer)";
-        add("Koordinatensystem", crs);
-        if (!kind.isEmpty()) {
-            add("Art", kind);
+        Crs crs = g.getCrs();
+        String from = g.getCrsSource().isEmpty() ? "" : " (aus " + g.getCrsSource() + ")";
+        if (crs != null) {
+            add("Koordinatensystem", (crs.getCode() > 0 ? crs.toString() : crs.getName() + ", ohne EPSG-Nummer") + from);
+            add("Bezugssystem", crs.getDatumName());
+            if (!crs.getProjectionName().isEmpty()) {
+                add("Abbildung", crs.getProjectionName());
+            } else if (!crs.isComputable()) {
+                add("Abbildung", "nicht eingebaut, Koordinaten lassen sich nicht umrechnen");
+            }
+        } else {
+            String name = g.getCitation() == null || g.getCitation().equalsIgnoreCase("unnamed") ? "" : g.getCitation();
+            add("Koordinatensystem", g.getEpsg() > 0 ? "EPSG:" + g.getEpsg() + (name.isEmpty() ? "" : " – " + name) + " (nicht im Register)"
+                    : name.isEmpty() ? "nicht angegeben" : name + " (nicht zu deuten)");
         }
         if (g.getVerticalEpsg() > 0) {
             add("Höhensystem", "EPSG:" + g.getVerticalEpsg());
@@ -107,12 +112,20 @@ public final class FileReport {
             add("Zuordnung", g.getControlPointCount() > 0 ? "nur " + g.getControlPointCount() + " Passpunkte" : "keine Lage in der Datei");
             return;
         }
-        String unit = g.getModel() == GeoReference.Model.GEOGRAPHIC ? " °" : g.getLinearUnit().isEmpty() ? "" : " " + g.getLinearUnit();
+        if (!g.getTransformSource().isEmpty()) {
+            add("Zuordnung", "aus " + g.getTransformSource());
+        }
+        RasterLocation l = RasterLocation.of(g, f.getWidth(), f.getHeight(), f.getWidth(), f.getHeight(), false, false);
+        String assumed = l.getBasis() != RasterLocation.Basis.ASSUMED ? ""
+                : l.getCrs() == null ? " (Einheit nicht angegeben, als Meter angenommen)" : " (Länge und Breite in Grad angenommen)";
+        String unit = crs != null ? " " + crs.getUnitName() : "";
         double[] t = g.getTransform();
         add("Zellgröße", number(Math.hypot(t[1], t[4])) + " × " + number(Math.hypot(t[2], t[5])) + unit);
-        double[] e = RasterLoader.extent(f);
-        add("West – Ost", coordinate(e[0], g) + " bis " + coordinate(e[2], g) + unit);
-        add("Süd – Nord", coordinate(e[1], g) + " bis " + coordinate(e[3], g) + unit);
+        add("Zelle am Boden", CoordinateText.size(l.getCellWidth(), l.getCellHeight()) + assumed);
+        add("Ausdehnung", CoordinateText.size(l.getGroundWidth(), l.getGroundHeight()));
+        double[] e = l.getExtent();
+        add("West – Ost", coordinate(e[0], l.getCrs()) + " bis " + coordinate(e[2], l.getCrs()) + unit);
+        add("Süd – Nord", coordinate(e[1], l.getCrs()) + " bis " + coordinate(e[3], l.getCrs()) + unit);
         if (g.isRotated()) {
             add("Drehung", number(Math.round(Math.toDegrees(Math.atan2(t[4], t[1])) * 1000) / 1000.0) + "° gegen die Ostrichtung");
         } else if (t[5] > 0) {
@@ -121,6 +134,34 @@ public final class FileReport {
         if (g.isPixelIsPoint()) {
             add("Bezugspunkt", "Zellmitte (PixelIsPoint)");
         }
+        if (l.isConvertible()) {
+            corners(l, f.getWidth(), f.getHeight());
+        }
+    }
+
+    private void corners(RasterLocation l, int w, int h) {
+        Crs wgs84 = CrsRegistry.wgs84();
+        CrsTransform t = l.to(wgs84);
+        heading("Ecken in Länge und Breite (WGS 84)");
+        String[] names = {"Links oben", "Rechts oben", "Rechts unten", "Links unten", "Mitte"};
+        double[][] at = {{0, 0}, {w, 0}, {w, h}, {0, h}, {w / 2.0, h / 2.0}};
+        for (int i = 0; i < names.length; i++) {
+            double[] p = l.toMap(at[i][0], at[i][1]);
+            add(names[i], CoordinateText.pair(t.apply(p[0], p[1]), wgs84));
+        }
+        if (t.isDatumChange()) {
+            add("Genauigkeit", accuracy(t));
+        }
+    }
+
+    /** Wie genau der Wechsel des Bezugssystems ist, in Worten. */
+    public static String accuracy(CrsTransform t) {
+        String way = t.getSource().getDatumName() + " → " + t.getTarget().getDatumName();
+        if (!t.isDatumChange()) {
+            return "ohne Wechsel des Bezugssystems";
+        }
+        return t.getAccuracy() < 0 ? way + ": keine Genauigkeit bekannt, Abweichungen von über 100 m sind möglich"
+                : way + ": auf etwa " + number(Math.max(1, Math.round(t.getAccuracy()))) + " m";
     }
 
     private void extras(GeoTiffFile f) throws IOException {
@@ -174,7 +215,7 @@ public final class FileReport {
     }
 
     /** Zahl mit höchstens neun gültigen Stellen, sehr große und kleine mit Zehnerpotenz. */
-    static String number(double v) {
+    public static String number(double v) {
         if (Double.isNaN(v)) {
             return "NaN";
         }
@@ -195,10 +236,10 @@ public final class FileReport {
         return new DecimalFormat(pattern, de).format(v);
     }
 
-    private static String coordinate(double v, GeoReference g) {
+    private static String coordinate(double v, Crs crs) {
         DecimalFormatSymbols de = DecimalFormatSymbols.getInstance(Locale.GERMANY);
         de.setMinusSign('−');
-        return new DecimalFormat(g.getModel() == GeoReference.Model.GEOGRAPHIC ? "0.000000" : Math.abs(v) < 10000 ? "0.###" : "#,##0.###", de).format(v);
+        return new DecimalFormat(crs != null && crs.isGeographic() ? "0.000000" : Math.abs(v) < 10000 ? "0.###" : "#,##0.###", de).format(v);
     }
 
     private static String bytes(long n) {

@@ -104,6 +104,55 @@ public final class ElevationClipRange {
         return new ElevationClipRange(clipMin, clipMax, rawMin, rawMax, lowPercentile, highPercentile);
     }
 
+    /**
+     * Grenzen für die Darstellung. Höhen erscheinen vom tiefsten bis zum höchsten Punkt, kein Gipfel wird abgeschnitten;
+     * nur einzelne Werte, die weit abgesetzt vom Rest liegen (Messfehler, nicht vermerktes NoData), bleiben außen vor.
+     * Sind die Werte offenbar keine Höhen, gelten das 2. und das 98. Perzentil.
+     */
+    public static ElevationClipRange forDisplay(RasterDTO raster) {
+        ElevationClipRange middle = computePercentile(raster, 2.0, 98.0);
+        if (middle.rawMax <= middle.rawMin) {
+            return middle;
+        }
+        float[] v = sortedTails(raster, middle);
+        com.dan.raster.RasterLocation place = raster.getMetadata().getLocation();
+        double length = Math.max(place.getGroundWidth(), place.getGroundHeight()) / TerrainMeshBuilder.metresPerValue(raster.getMetadata());
+        double gap = Math.max((middle.clipMax - middle.clipMin) / 2.0, length / 10);
+        float lo = middle.clipMin;
+        float hi = middle.clipMax;
+        for (float x : v) {
+            if (x > hi && x - hi <= gap) {
+                hi = x;
+            }
+        }
+        for (int i = v.length - 1; i >= 0; i--) {
+            if (v[i] < lo && lo - v[i] <= gap) {
+                lo = v[i];
+            }
+        }
+        ElevationClipRange full = new ElevationClipRange(lo, hi, middle.rawMin, middle.rawMax, 0, 100);
+        return Exaggeration.looksLikeElevation(raster, full) ? full : middle;
+    }
+
+    /** Die Werte außerhalb der Grenzen, aufsteigend. */
+    private static float[] sortedTails(RasterDTO raster, ElevationClipRange middle) {
+        float[] out = new float[1024];
+        int n = 0;
+        for (float[] row : raster.getHeightValues()) {
+            for (float x : row) {
+                if (isValid(x) && (x < middle.clipMin || x > middle.clipMax)) {
+                    if (n == out.length) {
+                        out = Arrays.copyOf(out, n * 2);
+                    }
+                    out[n++] = x;
+                }
+            }
+        }
+        out = Arrays.copyOf(out, n);
+        Arrays.sort(out);
+        return out;
+    }
+
     /** Keine Clip-Wirkung - nutzt das echte Min/Max (0./100. Perzentil). Für saubere, ausreißerfreie Raster. */
     public static ElevationClipRange exact(RasterDTO raster) {
         float[][] heights = raster.getHeightValues();

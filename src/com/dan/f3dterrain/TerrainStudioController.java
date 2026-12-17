@@ -42,6 +42,7 @@ public final class TerrainStudioController {
 
     private final TerrainStudioModel model;
     private final F3DTerrainCanvas canvas;
+    private RasterDTO shown;
 
     public TerrainStudioController(TerrainStudioModel model, F3DTerrainCanvas canvas) {
         this.model = model;
@@ -51,6 +52,10 @@ public final class TerrainStudioController {
             if (TerrainStudioModel.PROP_TERRAIN_READY.equals(evt.getPropertyName())) {
                 canvas.setMesh(model.getMesh());
                 canvas.setColorizer(model.getColorizer());
+                if (model.getRaster() != shown) {
+                    shown = model.getRaster();
+                    canvas.fitView(); // neues Raster: ganz ins Bild, später bleibt die Ansicht
+                }
             }
         });
     }
@@ -78,14 +83,14 @@ public final class TerrainStudioController {
 
     private void openFile(File tiffFile, int band, String paletteName) {
         model.setLoading(true);
-        new RasterLoaderWorker(tiffFile, band, paletteName, model.getExaggeration()) {
+        new RasterLoaderWorker(tiffFile, band, paletteName) {
             @Override
             protected void done() {
                 model.setLoading(false);
                 try {
                     RasterLoaderWorker.Result r = get();
                     model.setTerrainData(r.raster, r.clipRange, r.mesh, r.palette, r.colorizer,
-                            r.sourceFileName, r.sourceFile, r.paletteName, r.exaggeration);
+                            r.sourceFileName, r.sourceFile, r.paletteName);
                 } catch (Exception ex) {
                     model.setError("Laden fehlgeschlagen: " + rootMessage(ex));
                 }
@@ -118,7 +123,7 @@ public final class TerrainStudioController {
                     throw new IOException(e.getMessage(), e); // SwingWorker.get() wraps in ExecutionException ohnehin
                 }
 
-                ElevationClipRange clipRange = ElevationClipRange.computePercentile(raster, 2.0, 98.0);
+                ElevationClipRange clipRange = ElevationClipRange.forDisplay(raster);
 
                 ConnectionProvider colorProvider = new ConnectionProvider() {
                     @Override
@@ -129,15 +134,14 @@ public final class TerrainStudioController {
                 ColorAdminDAO colorDao = new ColorAdminDAO(colorProvider);
                 PaletteDTO palette = TerrainPalettes.load(colorDao, paletteName);
 
-                F3DMeshNode mesh = TerrainMeshBuilder.build(raster, clipRange,
-                        TerrainMeshBuilder.DEFAULT_TARGET_RESOLUTION, model.getExaggeration());
+                F3DMeshNode mesh = TerrainMeshBuilder.build(raster, clipRange);
                 F3DColorizer colorizer = new F3DColorizer(palette, clipRange);
 
                 // sourceFile = null: aus Oracle geladen, keine lokale Datei -
                 // "In Oracle speichern" bleibt für dieses Raster deaktiviert
                 // (Re-Export->Re-Import wäre unnötig und verlustbehaftet).
                 return new RasterLoaderWorker.Result(raster, clipRange, mesh, palette, colorizer,
-                        "Oracle: RID=" + rasterId, null, paletteName, model.getExaggeration());
+                        "Oracle: RID=" + rasterId, null, paletteName);
             }
 
             @Override
@@ -146,7 +150,7 @@ public final class TerrainStudioController {
                 try {
                     RasterLoaderWorker.Result r = get();
                     model.setTerrainData(r.raster, r.clipRange, r.mesh, r.palette, r.colorizer,
-                            r.sourceFileName, r.sourceFile, r.paletteName, r.exaggeration);
+                            r.sourceFileName, r.sourceFile, r.paletteName);
                 } catch (Exception ex) {
                     model.setError("Oracle-Laden fehlgeschlagen: " + rootMessage(ex));
                 }
@@ -309,14 +313,16 @@ public final class TerrainStudioController {
         }.execute();
     }
 
-    /** Baut das Mesh mit neuer Exaggeration neu - rein In-Memory, synchron auf dem EDT. */
-    public void changeExaggeration(float newExaggeration) {
-        if (!model.hasTerrain()) {
-            return;
+    /** Überhöht das Gelände neu; rechnet nur im Speicher und ist schnell genug für jede Bewegung des Reglers. */
+    public void changeExaggeration(float exaggeration) {
+        if (model.hasTerrain() && exaggeration != model.getExaggeration()) {
+            model.updateMesh(TerrainMeshBuilder.build(model.getRaster(), model.getClipRange(), exaggeration));
         }
-        F3DMeshNode mesh = TerrainMeshBuilder.build(
-                model.getRaster(), model.getClipRange(), TerrainMeshBuilder.DEFAULT_TARGET_RESOLUTION, newExaggeration);
-        model.updateMesh(mesh, newExaggeration);
+    }
+
+    /** Zurück zu der Überhöhung, die zum Gelände passt. */
+    public void suggestExaggeration() {
+        changeExaggeration(model.getSuggestedExaggeration());
     }
 
     /**

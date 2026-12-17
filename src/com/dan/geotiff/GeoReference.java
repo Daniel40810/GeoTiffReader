@@ -2,94 +2,58 @@ package com.dan.geotiff;
 
 import java.io.IOException;
 
+import com.dan.crs.Crs;
+
 /**
- * Lage eines Rasters, wie sie in der Datei steht: Abbildung von Zellen auf
- * Koordinaten und Nummer des Koordinatensystems. Umgerechnet wird hier nichts.
+ * Lage eines Rasters: Abbildung von Zellen auf Koordinaten und das
+ * Koordinatensystem. Beides kann in der Datei selbst stehen oder in einer
+ * daneben; woher es kommt, sagen {@link #getTransformSource()} und
+ * {@link #getCrsSource()}. Umgerechnet wird hier nichts.
  */
 public final class GeoReference {
 
     private static final int T_PIXEL_SCALE = 33550;
     private static final int T_TIEPOINT = 33922;
     private static final int T_TRANSFORM = 34264;
-    private static final int T_GEOKEYS = 34735;
-    private static final int T_GEO_ASCII = 34737;
-
-    private static final int K_MODEL_TYPE = 1024;
-    private static final int K_RASTER_TYPE = 1025;
-    private static final int K_CITATION = 1026;
-    private static final int K_GEOGRAPHIC = 2048;
-    private static final int K_GEOG_CITATION = 2049;
-    private static final int K_PROJECTED = 3072;
-    private static final int K_PCS_CITATION = 3073;
-    private static final int K_LINEAR_UNIT = 3076;
-    private static final int K_VERTICAL = 4096;
-
-    /** Werte ab hier stehen für „selbst definiert“, nicht für eine EPSG-Nummer. */
-    private static final int USER_DEFINED = 32767;
 
     public enum Model { UNKNOWN, PROJECTED, GEOGRAPHIC, GEOCENTRIC }
 
     /** x = t[0] + Spalte·t[1] + Zeile·t[2]; y = t[3] + Spalte·t[4] + Zeile·t[5], gemessen an der Zellecke. */
     private final double[] transform;
+    private final Crs crs;
     private final Model model;
     private final int epsg;
     private final int verticalEpsg;
+    private final int verticalUnit;
     private final boolean pixelIsPoint;
     private final String citation;
     private final int controlPoints;
-    private final int linearUnit;
+    /** Name der Begleitdatei oder leer, wenn die Angabe aus der Datei selbst stammt. */
+    private final String transformSource;
+    private final String crsSource;
 
-    private GeoReference(double[] transform, Model model, int epsg, int verticalEpsg, boolean pixelIsPoint, String citation,
-                         int controlPoints, int linearUnit) {
+    private GeoReference(double[] transform, Crs crs, Model model, int epsg, int verticalEpsg, int verticalUnit, boolean pixelIsPoint,
+                         String citation, int controlPoints, String transformSource, String crsSource) {
         this.transform = transform;
+        this.crs = crs;
         this.model = model;
         this.epsg = epsg;
         this.verticalEpsg = verticalEpsg;
+        this.verticalUnit = verticalUnit;
         this.pixelIsPoint = pixelIsPoint;
         this.citation = citation;
         this.controlPoints = controlPoints;
-        this.linearUnit = linearUnit;
+        this.transformSource = transformSource;
+        this.crsSource = crsSource;
     }
 
     static GeoReference read(Ifd ifd) throws IOException {
-        int modelType = 0;
-        int rasterType = 1;
-        int geographic = 0;
-        int projected = 0;
-        int vertical = 0;
-        int linearUnit = 0;
-        String citation = null;
-        long[] keys = ifd.longs(T_GEOKEYS);
-        String ascii = ifd.text(T_GEO_ASCII);
-        for (int i = 4; i + 3 < keys.length; i += 4) {
-            int key = (int) keys[i];
-            int where = (int) keys[i + 1];
-            int count = (int) keys[i + 2];
-            int value = (int) keys[i + 3];
-            switch (key) {
-                case K_MODEL_TYPE -> modelType = value;
-                case K_RASTER_TYPE -> rasterType = value;
-                case K_GEOGRAPHIC -> geographic = value;
-                case K_PROJECTED -> projected = value;
-                case K_VERTICAL -> vertical = value;
-                case K_LINEAR_UNIT -> linearUnit = value;
-                case K_CITATION, K_PCS_CITATION, K_GEOG_CITATION -> {
-                    if (where == T_GEO_ASCII && ascii != null && value < ascii.length() && citation == null) {
-                        String s = ascii.substring(value, Math.min(ascii.length(), value + count));
-                        citation = s.replaceAll("[|\\s]+$", "");
-                    }
-                }
-                default -> { }
-            }
-        }
-        Model model = switch (modelType) {
-            case 1 -> Model.PROJECTED;
-            case 2 -> Model.GEOGRAPHIC;
-            case 3 -> Model.GEOCENTRIC;
-            default -> projected > 0 ? Model.PROJECTED : geographic > 0 ? Model.GEOGRAPHIC : Model.UNKNOWN;
-        };
-        int epsg = model == Model.PROJECTED ? projected : geographic;
-        boolean point = rasterType == 2;
+        GeoKeys keys = GeoKeys.read(ifd);
+        Model model = keys.model();
+        boolean point = keys.code(GeoKeys.RASTER_TYPE) == 2;
+        Crs crs = keys.crs();
+        int named = keys.epsg(model == Model.PROJECTED ? GeoKeys.PROJECTED : GeoKeys.GEOGRAPHIC);
+        int epsg = crs != null ? crs.getCode() : model == Model.PROJECTED || model == Model.GEOGRAPHIC || model == Model.GEOCENTRIC ? named : 0;
 
         double[] matrix = ifd.doubles(T_TRANSFORM);
         double[] scale = ifd.doubles(T_PIXEL_SCALE);
@@ -106,13 +70,32 @@ public final class GeoReference {
         if (t != null && java.util.Arrays.equals(t, new double[] {0, 1, 0, 0, 0, 1})) {
             t = null; // Zelle gleich Koordinate: So schreiben Programme ein Raster ohne Lage
         }
+        if (t != null && !(Math.abs(t[1] * t[5] - t[2] * t[4]) > 0 && Double.isFinite(t[0] + t[1] + t[2] + t[3] + t[4] + t[5]))) {
+            t = null; // alle Zellen auf einer Linie: keine brauchbare Lage
+        }
         if (t != null && point) {
             // Die Datei nennt die Zellmitte; gerechnet wird überall mit der Zellecke
             t[0] -= (t[1] + t[2]) / 2;
             t[3] -= (t[4] + t[5]) / 2;
         }
-        return new GeoReference(t, model, epsg > 0 && epsg < USER_DEFINED ? epsg : 0,
-                vertical > 0 && vertical < USER_DEFINED ? vertical : 0, point, citation, gcps, linearUnit);
+        return new GeoReference(t, crs, model, epsg, keys.epsg(GeoKeys.VERTICAL), keys.code(GeoKeys.VERTICAL_UNIT), point, keys.citation(), gcps, "", "");
+    }
+
+    /**
+     * Ergänzt die Angaben aus Begleitdateien mit der Rangfolge von GDAL: {@code .aux.xml} vor der Datei selbst,
+     * diese vor World-Datei und {@code .prj}.
+     */
+    GeoReference with(Sidecar pam, Sidecar world, Sidecar projection) {
+        Sidecar t = pam != null && pam.transform != null ? pam : transform == null ? world : null;
+        Sidecar c = pam != null && pam.crs != null ? pam : crs == null && epsg == 0 ? projection : null;
+        if (t == null && c == null) {
+            return this;
+        }
+        Crs system = c != null ? c.crs : crs;
+        Model kind = c == null ? model : system.isGeographic() ? Model.GEOGRAPHIC : Model.PROJECTED;
+        return new GeoReference(t != null ? t.transform : transform, system, kind, c != null ? system.getCode() : epsg, verticalEpsg, verticalUnit,
+                pixelIsPoint, c != null ? null : citation, t != null ? 0 : controlPoints, t != null ? t.name : transformSource,
+                c != null ? c.name : crsSource);
     }
 
     /** {@code false}: Die Datei nennt keine Lage (oder nur Passpunkte). */
@@ -121,9 +104,18 @@ public final class GeoReference {
     /** Die sechs Werte der Abbildung oder {@code null}. */
     public double[] getTransform() { return transform == null ? null : transform.clone(); }
 
+    /** Name der Begleitdatei, aus der die Abbildung stammt, oder leer. */
+    public String getTransformSource() { return transformSource; }
+
     public Model getModel() { return model; }
 
-    /** EPSG-Nummer oder 0, wenn die Datei keine nennt. */
+    /** Das Koordinatensystem oder {@code null}, wenn keines angegeben oder es nicht zu deuten ist. */
+    public Crs getCrs() { return crs; }
+
+    /** Name der Begleitdatei, aus der das Koordinatensystem stammt, oder leer. */
+    public String getCrsSource() { return crsSource; }
+
+    /** EPSG-Nummer oder 0, wenn keine angegeben ist und das System auch im Register nicht vorkommt. */
     public int getEpsg() { return epsg; }
 
     /** EPSG-Nummer des Höhensystems oder 0. */
@@ -134,13 +126,12 @@ public final class GeoReference {
     /** Name des Koordinatensystems aus der Datei oder {@code null}. */
     public String getCitation() { return citation; }
 
-    /** Längeneinheit projizierter Koordinaten („m“, „ft“) oder leer, wenn die Datei keine bekannte nennt. */
-    public String getLinearUnit() {
-        return switch (linearUnit) {
+    /** Einheit der Höhen nach dem Höhensystem („m“, „ft“, „ft (US)“) oder leer. */
+    public String getVerticalUnit() {
+        return switch (verticalUnit) {
             case 9001 -> "m";
             case 9002 -> "ft";
             case 9003 -> "ft (US)";
-            case 9036 -> "km";
             default -> "";
         };
     }

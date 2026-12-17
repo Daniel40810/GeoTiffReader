@@ -42,9 +42,9 @@ public final class GeoTiffFile implements Closeable {
     /** Alle Stufen: zuerst das Hauptbild, dann die Übersichten, von fein nach grob. */
     private final List<TiffImage> levels = new ArrayList<>();
     private final List<TiffImage> masks = new ArrayList<>();
-    private final GeoReference geo;
-    private final GdalMetadata metadata;
-    private final Double noData;
+    private GeoReference geo;
+    private GdalMetadata metadata;
+    private Double noData;
     private final int pages;
     private boolean externalMask;
     private boolean externalOverviews;
@@ -131,6 +131,13 @@ public final class GeoTiffFile implements Closeable {
 
     private void openSidecars() throws IOException {
         Path file = src.path();
+        Sidecar pam = Sidecar.pam(file);
+        if (pam != null) {
+            metadata = metadata.overlaidBy(pam.metadata);
+            Double v = parseNoData(pam.metadata.getNoData());
+            noData = v != null ? v : noData;
+        }
+        geo = geo.with(pam, geo.hasTransform() ? null : Sidecar.world(file), geo.getCrs() != null ? null : Sidecar.projection(file));
         Path msk = file.resolveSibling(file.getFileName() + ".msk");
         if (masks.isEmpty() && Files.isRegularFile(msk)) {
             TiffSource s = TiffSource.open(msk);

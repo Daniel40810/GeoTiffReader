@@ -10,14 +10,14 @@ Programme. Die mitgelieferte Datei ist nur ein Beispiel; nichts im Programm darf
 
 ## Woran sich „Goldstandard“ misst
 
-| Maßstab | Ziel | Zu Beginn | Nach Phase 1 |
+| Maßstab | Ziel | Zu Beginn | Nach Phase 2 |
 |---|---|---|---|
 | **Lesen** | alle Testvarianten zellgenau wie GDAL | 15 von 30 | **30 von 30**, erweitert 102 von 102 |
-| **Koordinatensystem** | EPSG-Nummer erkannt, Koordinate auf 1/10 Zelle genau | EPSG in 0 von 30, Lage in 3 Varianten falsch | EPSG und Lage in allen richtig gelesen; Umrechnung fehlt noch |
+| **Koordinatensystem** | EPSG-Nummer erkannt, Koordinate auf 1/10 Zelle genau | EPSG in 0 von 30, Lage in 3 Varianten falsch | **6278 Systeme** gerechnet, Abweichung von PROJ unter 1 mm; Lage in allen Dateien richtig |
 | **Große Dateien** | 10 000 × 10 000 Zellen: erstes Bild unter 1 s, höchstens 1 GB Speicher | 10 bis 12 s bis zum ersten Bild, bis 1,2 GB | Lesen 1 bis 2 s, danach 8 s für den Wertebereich |
 | **Rechnen** | Slope, Aspect und Co. wie GDAL, Abweichung unter 0,01° | nicht vorhanden | unverändert |
 | **Schreiben** | GDAL und QGIS lesen jede exportierte Datei fehlerfrei | nur PNG ohne Lage | unverändert |
-| **Bedienung** | nichts friert ein, lange Vorgänge abbrechbar, jede Funktion über Menü und Taste | drei Knöpfe, kein Menü | dazu Dateiauskunft und Bandauswahl |
+| **Bedienung** | nichts friert ein, lange Vorgänge abbrechbar, jede Funktion über Menü und Taste | drei Knöpfe, kein Menü | dazu Dateiauskunft, Koordinaten und Bandauswahl |
 
 ## Prüfreihe Lesen
 
@@ -37,16 +37,34 @@ Sollwerte von GDAL 3.12 liegen in `test/daten/lesen`.
 Dazu 11 Prüfungen für Anzeige und Statistik und 406 beschädigte Dateien, die alle mit einer verständlichen Meldung enden
 müssen. Ohne installiertes GDAL überspringt der Lauf die letzten 5 Dateien und prüft nur die Meldung.
 
+## Prüfreihe Lage
+
+`test/com/dan/crs/Phase2Check.java`, in NetBeans mit Umschalt+F6, Dauer rund eine Sekunde. Sollwerte von PROJ 9.8 und
+GDAL 3.12 in `test/daten/lage`, erzeugt mit `tools/pruefdaten_lage.py`.
+
+| Gruppe | Umfang | Ergebnis |
+|---|---|---|
+| Punkte in jedem umrechenbaren System, hin, zurück und nach WGS 84 | 12 522 Punkte | größte Abweichung 0,4 mm |
+| Systeme als Text (GDAL, ESRI, WKT 2) ohne Nummer | 1642 Texte | alle richtig, 1638 im Register wiedergefunden |
+| Dateien: gedreht, gespiegelt, PixelIsPoint, selbst definiert, mit Begleitdateien | 36 Dateien | Abbildung, Ecken, Maße am Boden und 3D-Netz richtig |
+| Abgeschnittene und unsinnige Texte | 1809 Texte | kein Absturz |
+
+**Wahl der Datumsparameter:** Für manche Bezugssysteme nennt das Register je nach Gegend andere Parameter. Gewählt wird wie
+in PROJ der genaueste Übergang, dessen Gebiet den Ort enthält. Für ein Raster gilt die Wahl an seiner Mitte, damit alle
+Zellen zusammenpassen. Am Rand solcher Gebiete kann PROJ für einzelne Punkte anders wählen; der Unterschied bleibt in der
+Größenordnung der angezeigten Genauigkeit. Außerhalb aller Gebiete steht „keine Genauigkeit bekannt“ dabei.
+
 ## Aufbau
 
 | Schicht | Aufgabe | Kennt |
 |---|---|---|
-| **GeoTIFF** (`com.dan.geotiff`) | Dateien lesen und schreiben | nur Java |
-| **Raster** (`com.dan.raster`) | Kacheln, Statistik, Koordinaten, Auswertungen | GeoTIFF |
+| **Koordinaten** (`com.dan.crs`) | Register, Projektionen, Wechsel des Bezugssystems | nur Java |
+| **GeoTIFF** (`com.dan.geotiff`) | Dateien und Begleitdateien lesen, später schreiben | Koordinaten |
+| **Raster** (`com.dan.raster`) | Laden, Lage und Maße am Boden, Statistik, Auswertungen | GeoTIFF, Koordinaten |
 | **Ansichten** | Karte (2D) und Gelände (3D) | Raster, Swing |
 | **Anwendung** | Menü, Ebenen, Werkzeuge, Export, Oracle | alles darunter, FStyle, ab Phase 4 Steuerhaus |
 
-Die beiden unteren Schichten kommen ohne Oberfläche aus. Dadurch lassen sie sich automatisch prüfen und später auch in
+Die drei unteren Schichten kommen ohne Oberfläche aus. Dadurch lassen sie sich automatisch prüfen und später auch in
 Oracle_Developer verwenden.
 
 ## Fahrplan
@@ -61,16 +79,17 @@ Jede Phase ist eine eigene Lieferung, die das Programm lauffähig hinterlässt, 
 - Dateiauskunft: Größe, Zelltyp, Bänder, Kompression, Lage, Statistik
 - **Fertig, wenn** die Prüfreihe auf mindestens 60 Varianten gewachsen ist und alle stimmen
 
-### Phase 2: Lage
-- EPSG, Zellgröße in Metern, gedrehte und gespiegelte Raster, PixelIsPoint, World-Datei (`.tfw`) und `.prj`
-- Umrechnung zwischen den gängigen Systemen: UTM, Gauß-Krüger, WGS 84, Web Mercator, LAEA Europa
+### Phase 2: Lage (erledigt 17.12.2026)
+- EPSG, Zellgröße in Metern, gedrehte und gespiegelte Raster, PixelIsPoint, World-Datei (`.tfw`), `.prj` und `.aux.xml`
+- Umrechnung zwischen UTM, Gauß-Krüger, WGS 84, Web Mercator, LAEA Europa und den übrigen Systemen des EPSG-Registers
 - Echte Proportionen im 3D-Bild; Überhöhung 1 heißt maßstäblich, der Startwert richtet sich nach dem Gelände
+- Vorgezogen aus Phase 3: 3D-Bild auf allen Kernen, weil das Fenster jetzt maximiert startet
 - **Fertig, wenn** Eckpunkte und Umrechnungen mit GDAL/PROJ übereinstimmen
 
 ### Phase 3: Große Dateien und Tempo
 - Kacheln nach Bedarf laden, fester Speicherrahmen, eingebettete Übersichten nutzen oder selbst anlegen
 - Wertebereich aus dem Histogramm statt durch Sortieren aller Zellen
-- 3D-Bild auf allen Kernen (Probeaufbau: 2- bis 3-mal so schnell auf zwei Kernen, kein abweichendes Pixel)
+- 3D-Bild mit feinerem Netz beim Heranzoomen (gezeichnet wird seit Phase 2 schon auf allen Kernen)
 - **Fertig, wenn** die Ziele der Tabelle oben erreicht sind
 
 ### Phase 4: Oberfläche
@@ -117,6 +136,13 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
   eingebunden, die Kopien der F-Komponenten im Quellbaum sind entfallen; Steuerhaus kommt mit dem Menü in Phase 4.
 - **Name:** „GeoTIFF Studio“. Projekt und Repository heißen weiter GeoTiffReader.
 - **Java 21**, weil `FStyle.jar` dafür gebaut ist.
+- **Koordinatensysteme ohne fremde Bibliothek:** Das Verzeichnis `src/com/dan/crs/epsg.txt` ist aus dem EPSG-Register
+  (Fassung 12.029) abgeleitet und lässt sich mit `tools/epsg_tabelle.py` erneuern. Gitterdateien wie BeTA2007 bleiben
+  außen vor; sie wären groß und müssten je Land mitgeliefert werden.
+- **Achsenfolge** ist überall Ost vor Nord und Länge vor Breite, wie in GeoTIFF-Dateien. Nur die Eingabe eines eigenen
+  Punktes fragt zuerst nach der Breite, weil Kartendienste sie so ausgeben.
+- **Höhen werden nicht abgeschnitten.** Die Darstellung reicht vom tiefsten bis zum höchsten Punkt; nur weit abgesetzte
+  Einzelwerte und Werte, die keine Höhen sind, werden begrenzt.
 - **LERC, WebP und andere seltene Verfahren** laufen über ein installiertes GDAL oder QGIS, alles Gängige ist eingebaut.
 
 ## Stand
@@ -126,3 +152,4 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
 | 17.12.2026 | Beispielraster im Programm, Ausrichtung berichtigt, Symbol, README |
 | 17.12.2026 | Ant-Target `exe`, Prüfreihe Lesen aufgestellt, Fahrplan |
 | 17.12.2026 | **Phase 1:** eigener Leser, NoData und Masken, Bandauswahl, Dateiauskunft, `FStyle.jar`, neuer Name |
+| 17.12.2026 | **Phase 2:** Koordinatensysteme und Umrechnung, Begleitdateien, Maße am Boden, maßstäbliches 3D-Bild, Fenster „Koordinaten“, Start maximiert |

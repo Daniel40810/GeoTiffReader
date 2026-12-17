@@ -1,17 +1,14 @@
 package com.dan.geotiff;
 
-import java.io.StringReader;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-import javax.xml.XMLConstants;
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
-
 import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
-import org.xml.sax.InputSource;
 
 /** Die Angaben, die GDAL und QGIS zusätzlich in eine Datei schreiben: Bandnamen, Einheiten, Skalierung. */
 public final class GdalMetadata {
@@ -27,12 +24,7 @@ public final class GdalMetadata {
             return m;
         }
         try {
-            DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
-            f.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-            f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-            DocumentBuilder b = f.newDocumentBuilder();
-            b.setErrorHandler(null);
-            NodeList list = b.parse(new InputSource(new StringReader(xml))).getElementsByTagName("Item");
+            NodeList list = Sidecar.parseXml(xml).getElementsByTagName("Item");
             for (int i = 0; i < list.getLength(); i++) {
                 Element e = (Element) list.item(i);
                 if (!e.getAttribute("domain").isEmpty()) {
@@ -54,6 +46,80 @@ public final class GdalMetadata {
             m.bands.clear();
         }
         return m;
+    }
+
+    /** Dieselben Angaben aus einer {@code .aux.xml}-Datei. */
+    static GdalMetadata ofPam(Element root) {
+        GdalMetadata m = new GdalMetadata();
+        for (Element e : children(root)) {
+            if (e.getTagName().equals("Metadata")) {
+                items(e, m.items);
+            } else if (e.getTagName().equals("PAMRasterBand")) {
+                Map<String, String> b = new LinkedHashMap<>();
+                for (Element v : children(e)) {
+                    String key = switch (v.getTagName()) {
+                        case "NoDataValue" -> "nodata";
+                        case "Description" -> "description";
+                        case "UnitType" -> "unittype";
+                        case "Offset" -> "offset";
+                        case "Scale" -> "scale";
+                        default -> "";
+                    };
+                    if (!key.isEmpty()) {
+                        b.put(key, v.getTextContent().trim());
+                    } else if (v.getTagName().equals("Metadata")) {
+                        items(v, b);
+                    }
+                }
+                try {
+                    m.bands.put(Integer.parseInt(e.getAttribute("band")) - 1, b);
+                } catch (NumberFormatException ex) {
+                    // ohne Bandnummer nicht zuzuordnen
+                }
+            }
+        }
+        return m;
+    }
+
+    private static void items(Element metadata, Map<String, String> into) {
+        if (metadata.getAttribute("domain").isEmpty()) {
+            for (Element i : children(metadata)) {
+                if (i.getTagName().equals("MDI")) {
+                    into.putIfAbsent(i.getAttribute("key"), i.getTextContent().trim());
+                }
+            }
+        }
+    }
+
+    private static List<Element> children(Element e) {
+        List<Element> out = new ArrayList<>();
+        for (Node n = e.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element c) {
+                out.add(c);
+            }
+        }
+        return out;
+    }
+
+    /** Beide Angaben zusammen; wo sie sich widersprechen, gilt {@code over}. */
+    GdalMetadata overlaidBy(GdalMetadata over) {
+        GdalMetadata m = new GdalMetadata();
+        m.items.putAll(items);
+        m.items.putAll(over.items);
+        for (Map<Integer, Map<String, String>> from : List.of(bands, over.bands)) {
+            from.forEach((b, v) -> m.bands.computeIfAbsent(b, k -> new LinkedHashMap<>()).putAll(v));
+        }
+        return m;
+    }
+
+    /** NoData-Wert aus einer {@code .aux.xml}-Datei oder {@code null}. */
+    String getNoData() {
+        for (Map<String, String> b : bands.values()) {
+            if (b.containsKey("nodata")) {
+                return b.get("nodata");
+            }
+        }
+        return null;
     }
 
     /** Angaben zur ganzen Datei. */

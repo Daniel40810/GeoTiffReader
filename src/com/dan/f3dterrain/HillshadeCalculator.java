@@ -56,7 +56,7 @@ public final class HillshadeCalculator {
             float nz = e1x * e2y - e1y * e2x;
 
             float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
-            if (len < 1e-6f) {
+            if (!(len > 1e-12f)) {
                 shading[t] = AMBIENT;
                 continue;
             }

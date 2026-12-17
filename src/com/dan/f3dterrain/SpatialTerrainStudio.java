@@ -4,6 +4,7 @@ import com.dan.fframe.FFrame;
 import com.dan.fbutton.FButton;
 import com.dan.raster.TerrainDevConfig;
 import com.dan.ffilechooser.FFileChooser;
+import com.dan.ficons.FIconComponent;
 import com.dan.ficons.FIconType;
 import com.dan.foptionpane.FOptionPane;
 import com.dan.raster.RasterMetadataDTO;
@@ -12,9 +13,14 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Frame;
+import java.awt.GraphicsEnvironment;
 import java.awt.Window;
+import java.awt.event.InputEvent;
+import java.awt.event.MouseEvent;
 import java.io.File;
 
 /**
@@ -40,6 +46,7 @@ public final class SpatialTerrainStudio {
     private final FButton openOracleButton;
     private final FButton saveOracleButton;
     private final FButton infoButton;
+    private final FButton coordinateButton;
 
     private SpatialTerrainStudio() {
         frame = new FFrame(APP_NAME);
@@ -70,10 +77,16 @@ public final class SpatialTerrainStudio {
         infoButton.setEnabled(false);
         infoButton.addActionListener(e -> FileInfoDialog.show(frame, model.getSourceFile()));
 
+        coordinateButton = new FButton();
+        coordinateButton.setText("Koordinaten");
+        coordinateButton.setEnabled(false);
+        coordinateButton.addActionListener(e -> CoordinateDialog.show(frame, model.getRaster(), model.getSourceFileName()));
+
         JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
         toolbar.setOpaque(false);
         toolbar.add(openButton);
         toolbar.add(infoButton);
+        toolbar.add(coordinateButton);
         toolbar.add(openOracleButton);
         toolbar.add(saveOracleButton);
 
@@ -94,14 +107,49 @@ public final class SpatialTerrainStudio {
                 // Oracle geladenen Rastern bleibt der Button deaktiviert.
                 saveOracleButton.setEnabled(model.getSourceFile() != null);
                 infoButton.setEnabled(model.getSourceFile() != null);
+                boolean convertible = meta.getLocation().isConvertible();
+                coordinateButton.setEnabled(convertible);
+                coordinateButton.setToolTipText(convertible ? null : "Dieses Raster hat keine Lage, die sich umrechnen lässt");
             } else if (TerrainStudioModel.PROP_ERROR.equals(evt.getPropertyName())) {
                 showError(frame, model.getLastError());
             }
         });
 
         frame.setVisible(true);
+        maximize(frame);
 
         controller.openBundled(TerrainDevConfig.DEFAULT_PALETTE_NAME);
+    }
+
+    /**
+     * Vergrößert das Fenster auf den ganzen Arbeitsbereich, die Taskleiste bleibt frei. Das geschieht über den
+     * Maximieren-Knopf von {@link FFrame}: Nur so kennt das Fenster seine vorherige Größe und kann sie mit demselben
+     * Knopf wiederherstellen; nach {@code setExtendedState} allein bliebe er ohne Wirkung.
+     */
+    private static void maximize(FFrame frame) {
+        FIconComponent button = maximizeButton(frame.getContentPane());
+        if (button == null) {
+            frame.setMaximizedBounds(GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds());
+            frame.setExtendedState(Frame.MAXIMIZED_BOTH);
+            return;
+        }
+        for (int event : new int[] {MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED}) {
+            button.dispatchEvent(new MouseEvent(button, event, System.currentTimeMillis(), InputEvent.BUTTON1_DOWN_MASK,
+                    button.getWidth() / 2, button.getHeight() / 2, 1, false, MouseEvent.BUTTON1));
+        }
+    }
+
+    private static FIconComponent maximizeButton(Container in) {
+        for (Component c : in.getComponents()) {
+            if (c instanceof FIconComponent i && i.getType() == FIconType.MAXIMIZE) {
+                return i;
+            }
+            FIconComponent found = c instanceof Container k ? maximizeButton(k) : null;
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
     }
 
     /** Fehlermeldung im Stil des Programms; lange Texte werden umbrochen. */

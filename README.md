@@ -19,9 +19,9 @@
   <a href="#grenzen">Grenzen</a>
 </p>
 
-**GeoTIFF Studio** öffnet GeoTIFF-Raster jeder gängigen Bauart, gibt Auskunft über ihren Inhalt und zeigt sie als
-farbiges 3D-Gelände, das sich mit der Maus drehen und zoomen lässt. Geschrieben in Java mit Swing, mit eigenem
-TIFF-Leser, ohne Grafikkarte und ohne 3D-Bibliothek.
+**GeoTIFF Studio** öffnet GeoTIFF-Raster jeder gängigen Bauart, gibt Auskunft über ihren Inhalt, rechnet ihre
+Koordinaten in über 6000 Systeme um und zeigt sie maßstäblich als farbiges 3D-Gelände, das sich mit der Maus drehen und
+zoomen lässt. Geschrieben in Java mit Swing, mit eigenem TIFF-Leser, ohne Grafikkarte und ohne 3D-Bibliothek.
 
 Zum Start braucht das Programm nichts außer sich selbst: Ein Beispielraster und eine Höhenpalette sind eingebaut,
 Oracle und GDAL sind optional. Das Programm wächst weiter; Ziel und Fahrplan stehen im [Werkbuch](docs/WERKBUCH.md).
@@ -36,11 +36,22 @@ Oracle und GDAL sind optional. Das Programm wächst weiter; Ziel und Fahrplan st
 
 ### 🔎 Dateiauskunft
 
-Aufbau, Zelltyp, Kompression, Koordinatensystem, Ausdehnung und die Kennzahlen jedes Bandes auf einen Blick, mit einem
-Klick kopiert. Dieselbe Auskunft gibt es auf der Konsole: Zieh eine oder mehrere Dateien auf `run_demo.bat`.
+Aufbau, Zelltyp, Kompression, Koordinatensystem, Maße am Boden, Ecken in Länge und Breite und die Kennzahlen jedes
+Bandes auf einen Blick, mit einem Klick kopiert. Dieselbe Auskunft gibt es auf der Konsole: Zieh eine oder mehrere Dateien auf `run_demo.bat`.
 
 <p align="center">
   <img src="docs/bilder/auskunft.png" width="620" alt="Fenster Dateiauskunft mit den Abschnitten Datei, Raster, Speicherung und Lage">
+</p>
+
+### 📍 Koordinaten
+
+Ecken und Mitte des Rasters im System der Datei und in jedem anderen: UTM, Gauß-Krüger, WGS 84, Web Mercator, LAEA
+Europa oder eines der übrigen aus dem EPSG-Register. Vorgeschlagen werden die Systeme der Gegend, alle weiteren findet
+die Suche nach Nummer oder Name. Für einen eigenen Punkt zeigt das Fenster Zelle und Wert. Wechselt beim Umrechnen das
+geodätische Bezugssystem, steht dabei, wie genau das Ergebnis ist.
+
+<p align="center">
+  <img src="docs/bilder/koordinaten.png" width="620" alt="Fenster Koordinaten mit den Ecken des Rasters in UTM und WGS 84 und einem eigenen Punkt">
 </p>
 
 ### 🌄 Licht und Schatten
@@ -54,17 +65,19 @@ der Startwert ist Nordwest, wie auf gedruckten Karten.
 
 ### ⛰️ Überhöhung
 
-Flaches Gelände wird mit Überhöhung lesbar. Der Regler reicht vom Einfachen bis zum Zehnfachen.
+Breite, Tiefe und Höhe haben denselben Maßstab, auch bei Rastern in Länge und Breite und bei gedrehten. **1-fach** heißt
+deshalb wirklich maßstäblich. Damit flaches Land nicht wie ein Brett aussieht, beginnt jedes Raster mit einem Faktor,
+der zu seinem Relief passt; **Passend** stellt ihn wieder her.
 
 <p align="center">
-  <img src="docs/bilder/ueberhoehung.png" width="920" alt="Dasselbe Gelände mit 1,0-facher, 1,5-facher und 2,0-facher Überhöhung">
+  <img src="docs/bilder/ueberhoehung.png" width="920" alt="Dasselbe Gelände maßstäblich, mit 2-facher und mit 3-facher Überhöhung">
 </p>
 
 ### 🎨 Farben
 
 Die eingebaute Palette führt von Wasser über Niederung, Sand und Ocker bis zum hellen Gipfel. Ist Oracle erreichbar,
-kommen die Paletten aus dem Schema `COLOR_ADMIN` dazu. Die Farbskala reicht vom 2. bis zum 98. Perzentil, damit
-einzelne Ausreißer sie nicht zusammendrücken.
+kommen die Paletten aus dem Schema `COLOR_ADMIN` dazu. Die Farbskala reicht vom tiefsten bis zum höchsten Punkt;
+einzelne Ausreißer bleiben außen vor. Bei Werten, die keine Höhen sind, gilt das 2. bis 98. Perzentil.
 
 ### 🧭 Mitgeliefertes Raster
 
@@ -89,11 +102,16 @@ Beim Start erscheint `SH_Topo_Slope.tif`, der Raum um die Lübecker Bucht. Norde
 | **Kompression** | LZW, Deflate, PackBits, JPEG und ZSTD, mit Predictor 2 und 3 |
 | **Über GDAL** | LERC, WebP, LZMA, CCITT und andere, sobald GDAL oder QGIS installiert ist |
 | **Fehlende Werte** | NoData-Wert der Datei, Masken in der Datei oder als `.msk`; solche Zellen bleiben leer |
-| **Lage** | EPSG-Nummer, Höhensystem, gedrehte Raster, Raster von Süden nach Norden, PixelIsPoint |
+| **Lage** | EPSG-Nummer oder selbst definiertes System, gedrehte und gespiegelte Raster, PixelIsPoint |
+| **Begleitdateien** | World-Datei (`.tfw`, `.tifw`, `.wld`), `.prj`, `.aux.xml` von GDAL und QGIS |
+| **Koordinatensysteme** | 6278 Systeme des EPSG-Registers, gerechnet ohne fremde Bibliothek |
 | **Dazu** | Übersichten in der Datei oder als `.ovr`, Bandnamen, Einheit, Skalierung und Versatz |
 
-Geprüft wird das mit 102 Dateien, deren Zellwerte GDAL vorgibt, und mit 400 absichtlich beschädigten Dateien:
-`Phase1Check` im Ordner `test`, in NetBeans mit Umschalt+F6.
+Geprüft wird das im Ordner `test`, in NetBeans mit Umschalt+F6:
+
+- **`Phase1Check`:** 102 Dateien, deren Zellwerte GDAL vorgibt, und 400 absichtlich beschädigte
+- **`Phase2Check`:** 12 522 Punkte in allen Koordinatensystemen, Abweichung von PROJ unter 1 mm, dazu 1642 Systeme als
+  Text und 36 Dateien mit allen Arten, eine Lage anzugeben
 
 ---
 
@@ -143,9 +161,12 @@ java -cp "dist/GeoTiffReader.jar;lib/*" com.dan.f3dterrain.TerrainRenderDemo `
 | :-- | :-- |
 | 🖱️ Ziehen | Gelände drehen und neigen, von der Kartenansicht bis fast zum Horizont |
 | 🖱️ Mausrad, `+` `-` | Zoomen |
+| 🖱️ Doppelklick, `Pos1` | Gelände wieder ins Fenster einpassen |
 | ⌨️ Pfeiltasten | In kleinen Schritten drehen und neigen |
 | **Band** | Anderes Band der Datei zeigen (erscheint bei mehreren Bändern) |
 | **Dateiauskunft** | Aufbau, Lage und Kennzahlen der geöffneten Datei |
+| **Koordinaten** | Ecken umrechnen, eigenen Punkt nachschlagen |
+| **1-fach**, **Passend** | Maßstäbliche Höhen oder der Vorschlag für dieses Gelände |
 | **PNG exportieren** | Aktuelle Ansicht als Bild speichern |
 | **Aus Oracle laden** | GeoRaster nach RID auswählen |
 | **In Oracle speichern** | Geladene Datei als neues GeoRaster ablegen |
@@ -172,15 +193,17 @@ Programm mit der Palette „Elevation (eingebaut)“ weiter.
 ## Aufbau
 
 <p align="center">
-  <img src="docs/terrain-pipeline.svg" width="100%" alt="Datenfluss von der Quelle über GeoTiffFile, ElevationClipRange, TerrainMeshBuilder und F3DColorizer zum F3DRenderer">
+  <img src="docs/terrain-pipeline.svg" width="100%" alt="Datenfluss von der Quelle über GeoTiffFile, RasterLocation, ElevationClipRange, TerrainMeshBuilder und F3DColorizer zum F3DRenderer">
 </p>
 
 | Ordner | Inhalt |
 | :-- | :-- |
 | `src/com/dan/f3dterrain/` | Gelände: Netz, Farben, Schummerung, Renderer, Programmfenster, Symbol |
-| `src/com/dan/geotiff/` | Eigener GeoTIFF-Leser, nur auf Java aufgebaut |
+| `src/com/dan/crs/` | Koordinatensysteme: Register, Projektionen, Umrechnung; nur auf Java aufgebaut |
+| `src/com/dan/geotiff/` | Eigener GeoTIFF-Leser mit Begleitdateien |
 | `src/com/dan/raster/` | Raster laden, Statistik, Dateiauskunft, GeoRaster in Oracle |
-| `test/` | Prüflauf und Testdateien |
+| `test/` | Prüfläufe und Testdateien |
+| `tools/` | Skripte, die Register und Prüfdaten aus PROJ und GDAL erzeugen |
 | `oracle/` | Prozeduren für GeoRaster-Export und -Import |
 | `packaging/` | Programmsymbol als `.ico`, auch für die `.exe` |
 | `docs/WERKBUCH.md` | Ziel, Fahrplan und Stand der Entwicklung |
@@ -204,11 +227,15 @@ Aktiv ist „Kachel“ (links). Den Entwurf wechselst du mit `DEFAULT` in
 - **Mehrband:** Gezeigt wird ein Band nach dem anderen; Luftbilder in Echtfarben folgen mit der Kartenansicht.
 - **Große Raster:** Sie werden ganz in den Speicher geladen. Reicht er nicht, nimmt das Programm eine Übersicht aus der
   Datei und sagt es in der Statuszeile.
-- **Koordinaten:** Die EPSG-Nummer wird gelesen und angezeigt, umgerechnet wird noch nicht.
-- **Seitenverhältnis:** Raster mit mehr als 256 × 256 Punkten werden auf ein quadratisches Netz verkleinert. Längliche
-  Gebiete erscheinen dadurch gestaucht.
+- **Wechsel des Bezugssystems:** Gerechnet wird mit den Parametern des EPSG-Registers, zum Beispiel DHDN nach ETRS89 auf
+  etwa 3 m. Genauere Gitterdateien wie BeTA2007 werden nicht verwendet.
+- **Nicht eingebaute Systeme:** 119 Systeme des Registers werden erkannt, aber nicht umgerechnet, vor allem solche mit
+  nach Westen oder Süden zählenden Achsen und die kolumbianischen Stadtnetze.
+- **Passpunkte:** Raster, die statt einer Abbildung nur Passpunkte enthalten, gelten als Raster ohne Lage.
 - **Projektion:** Die Ansicht ist orthografisch, also ohne perspektivische Verkürzung.
 
 ---
 
-Höhendaten der Beispielbilder: Mount St. Helens, USGS (gemeinfrei), nicht Teil des Projekts.
+Höhendaten der Beispielbilder: Mount St. Helens, USGS (gemeinfrei), nicht Teil des Projekts.<br>
+Koordinatensysteme: abgeleitet aus dem EPSG-Register der [IOGP](https://epsg.org), Fassung 12.029, über die Datenbank von
+[PROJ](https://proj.org).

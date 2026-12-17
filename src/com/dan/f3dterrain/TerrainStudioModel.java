@@ -11,7 +11,7 @@ import java.io.File;
  * Zentraler Zustand der {@link SpatialTerrainStudio}-App.
  * <p>
  * Hält die aktuell geladenen Daten (Raster, Clip-Range, Mesh, Palette,
- * Colorizer) sowie die einstellbaren Parameter (Exaggeration). Änderungen
+ * Colorizer). Änderungen
  * werden über {@link PropertyChangeSupport} propagiert, damit UI-Teile
  * (Panel, Canvas) unabhängig voneinander reagieren können - Konvention aus
  * dem F-Style-Skill (Model/Enum/Styler-Trennung).
@@ -36,7 +36,7 @@ public final class TerrainStudioModel {
     private String sourceFileName = "";
     private File sourceFile;
     private String paletteName = "";
-    private float exaggeration = 1.0f;
+    private float suggestedExaggeration = 1.0f;
     private boolean loading = false;
     private String lastError;
 
@@ -58,7 +58,7 @@ public final class TerrainStudioModel {
      */
     public void setTerrainData(RasterDTO raster, ElevationClipRange clipRange, F3DMeshNode mesh,
                                 PaletteDTO palette, F3DColorizer colorizer,
-                                String sourceFileName, File sourceFile, String paletteName, float exaggeration) {
+                                String sourceFileName, File sourceFile, String paletteName) {
         this.raster = raster;
         this.clipRange = clipRange;
         this.mesh = mesh;
@@ -67,14 +67,13 @@ public final class TerrainStudioModel {
         this.sourceFileName = sourceFileName;
         this.sourceFile = sourceFile;
         this.paletteName = paletteName;
-        this.exaggeration = exaggeration;
+        this.suggestedExaggeration = Exaggeration.suggest(raster, clipRange);
         pcs.firePropertyChange(PROP_TERRAIN_READY, null, this);
     }
 
-    /** Nach einem Mesh-Rebuild (z.B. Exaggeration geändert) - Raster/Palette/Colorizer bleiben unverändert. */
-    public void updateMesh(F3DMeshNode mesh, float exaggeration) {
+    /** Neues Netz zum selben Raster, etwa mit anderer Überhöhung. */
+    public void updateMesh(F3DMeshNode mesh) {
         this.mesh = mesh;
-        this.exaggeration = exaggeration;
         pcs.firePropertyChange(PROP_TERRAIN_READY, null, this);
     }
 
@@ -138,8 +137,14 @@ public final class TerrainStudioModel {
         return paletteName;
     }
 
+    /** Überhöhung des gezeigten Netzes; 1 = maßstäblich. */
     public float getExaggeration() {
-        return exaggeration;
+        return mesh == null ? 1 : mesh.getExaggeration();
+    }
+
+    /** Überhöhung, die zum geladenen Raster passt. */
+    public float getSuggestedExaggeration() {
+        return suggestedExaggeration;
     }
 
     public boolean hasTerrain() {

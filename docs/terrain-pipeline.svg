@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 490" role="img" aria-labelledby="t d" xmlns:c2pa="http://c2pa.org/manifest">
   <title id="t">GeoTIFF Studio – Datenfluss</title>
-  <desc id="d">Mitgeliefertes Raster, GeoTIFF-Datei oder Oracle GeoRaster laufen durch GeoTiffFile, ElevationClipRange und TerrainMeshBuilder; mit den Farben der Palette entsteht im F3DRenderer das Bild für Fenster und PNG.</desc>
+  <desc id="d">Mitgeliefertes Raster, GeoTIFF-Datei oder Oracle GeoRaster laufen durch GeoTiffFile, RasterLocation, ElevationClipRange und TerrainMeshBuilder; mit den Farben der Palette entsteht im F3DRenderer das Bild für Fenster und PNG.</desc>
   <defs>
     <linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#22344B"/><stop offset="1" stop-color="#0E1723"/></linearGradient>
     <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F1D58A"/><stop offset="1" stop-color="#A8772A"/></linearGradient>
@@ -29,6 +29,10 @@
     <rect x="60" y="396" width="5" height="40" rx="2.5" fill="#C8404A"/>
     <text x="78" y="412" fill="#F3F6FA" font-size="18" font-weight="600">Palette</text>
     <text x="78" y="434" fill="#B9C8D8" font-size="14">Oracle oder eingebaut</text>
+    <rect x="345" y="82" width="230" height="68" rx="13" fill="#3C7743" fill-opacity=".42" stroke="#6FB06A" stroke-width="2"/>
+    <rect x="357" y="96" width="5" height="40" rx="2.5" fill="#6FB06A"/>
+    <text x="375" y="112" fill="#F3F6FA" font-size="18" font-weight="600">RasterLocation</text>
+    <text x="375" y="134" fill="#B9C8D8" font-size="14">Lage, Maße am Boden</text>
     <rect x="345" y="170" width="230" height="68" rx="13" fill="#3C7743" fill-opacity=".42" stroke="#6FB06A" stroke-width="2"/>
     <rect x="357" y="184" width="5" height="40" rx="2.5" fill="#6FB06A"/>
     <text x="375" y="200" fill="#F3F6FA" font-size="18" font-weight="600">GeoTiffFile</text>
@@ -36,11 +40,11 @@
     <rect x="345" y="296" width="230" height="68" rx="13" fill="#3C7743" fill-opacity=".42" stroke="#6FB06A" stroke-width="2"/>
     <rect x="357" y="310" width="5" height="40" rx="2.5" fill="#6FB06A"/>
     <text x="375" y="326" fill="#F3F6FA" font-size="18" font-weight="600">ElevationClipRange</text>
-    <text x="375" y="348" fill="#B9C8D8" font-size="14">2. bis 98. Perzentil</text>
+    <text x="375" y="348" fill="#B9C8D8" font-size="14">ohne Ausreißer</text>
     <rect x="634" y="170" width="230" height="68" rx="13" fill="#AD8A3F" fill-opacity=".42" stroke="#EBD08A" stroke-width="2"/>
     <rect x="646" y="184" width="5" height="40" rx="2.5" fill="#EBD08A"/>
     <text x="664" y="200" fill="#F3F6FA" font-size="18" font-weight="600">TerrainMeshBuilder</text>
-    <text x="664" y="222" fill="#B9C8D8" font-size="14">Dreiecksnetz, Norden oben</text>
+    <text x="664" y="222" fill="#B9C8D8" font-size="14">Netz in echten Maßen</text>
     <rect x="634" y="382" width="230" height="68" rx="13" fill="#AD8A3F" fill-opacity=".42" stroke="#EBD08A" stroke-width="2"/>
     <rect x="646" y="396" width="5" height="40" rx="2.5" fill="#EBD08A"/>
     <text x="664" y="412" fill="#F3F6FA" font-size="18" font-weight="600">F3DColorizer</text>
@@ -56,6 +60,8 @@
     <path d="M278 116H300Q312 116 312 128V192Q312 204 322 204H341" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
     <path d="M278 204H341" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
     <path d="M278 292H300Q312 292 312 280V216Q312 204 322 204H341" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
+    <path d="M460 170V154" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
+    <path d="M575 116H739Q749 116 749 126V166" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
     <path d="M460 238V292" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
     <path d="M575 204H630" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
     <path d="M575 322H596Q606 322 606 312V232Q606 222 616 222H630" fill="none" stroke="#DDB45C" stroke-width="2.5" stroke-linecap="round" marker-end="url(#a)"/>
