@@ -1,6 +1,6 @@
 package com.dan.f3dterrain;
 
-import com.dan.fdal.raster.RasterDTO;
+import com.dan.raster.RasterDTO;
 
 import java.util.Arrays;
 
@@ -59,13 +59,12 @@ public final class ElevationClipRange {
                     "Ungültige Perzentile: low=" + lowPercentile + ", high=" + highPercentile);
         }
 
-        Float noData = raster.getMetadata() != null ? raster.getMetadata().getNoDataValue() : null;
         float[][] heights = raster.getHeightValues();
 
         int validCount = 0;
         for (float[] row : heights) {
             for (float v : row) {
-                if (isValid(v, noData)) validCount++;
+                if (isValid(v)) validCount++;
             }
         }
 
@@ -80,7 +79,7 @@ public final class ElevationClipRange {
         float rawMax = -Float.MAX_VALUE;
         for (float[] row : heights) {
             for (float v : row) {
-                if (isValid(v, noData)) {
+                if (isValid(v)) {
                     valid[idx++] = v;
                     if (v < rawMin) rawMin = v;
                     if (v > rawMax) rawMax = v;
@@ -107,7 +106,6 @@ public final class ElevationClipRange {
 
     /** Keine Clip-Wirkung - nutzt das echte Min/Max (0./100. Perzentil). Für saubere, ausreißerfreie Raster. */
     public static ElevationClipRange exact(RasterDTO raster) {
-        Float noData = raster.getMetadata() != null ? raster.getMetadata().getNoDataValue() : null;
         float[][] heights = raster.getHeightValues();
 
         float min = Float.MAX_VALUE;
@@ -115,7 +113,7 @@ public final class ElevationClipRange {
         boolean any = false;
         for (float[] row : heights) {
             for (float v : row) {
-                if (isValid(v, noData)) {
+                if (isValid(v)) {
                     any = true;
                     if (v < min) min = v;
                     if (v > max) max = v;
@@ -128,10 +126,8 @@ public final class ElevationClipRange {
         return new ElevationClipRange(min, max, min, max, 0, 100);
     }
 
-    private static boolean isValid(float v, Float noData) {
-        if (Float.isNaN(v)) return false;
-        if (noData != null && v == noData) return false;
-        return true;
+    private static boolean isValid(float v) {
+        return !Float.isNaN(v) && !Float.isInfinite(v);
     }
 
     /** Begrenzt einen Höhenwert auf [clipMin, clipMax]. */

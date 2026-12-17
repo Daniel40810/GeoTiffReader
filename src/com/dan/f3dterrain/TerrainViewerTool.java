@@ -5,13 +5,12 @@ import com.dan.fbutton.FButton;
 import com.dan.fdal.color.ColorAdminDAO;
 import com.dan.fdal.color.ConnectionProvider;
 import com.dan.fdal.color.PaletteDTO;
-import com.dan.fdal.raster.BundledRaster;
-import com.dan.fdal.raster.FileRasterTerrainDAO;
-import com.dan.fdal.raster.RasterDTO;
-import com.dan.fdal.raster.RasterTerrainDAO;
-import com.dan.fdal.raster.TerrainDevConfig;
+import com.dan.raster.BundledRaster;
+import com.dan.raster.FileRasterTerrainDAO;
+import com.dan.raster.RasterDTO;
+import com.dan.raster.RasterTerrainDAO;
+import com.dan.raster.TerrainDevConfig;
 import com.dan.ffilechooser.FFileChooser;
-import com.dan.ffilechooser.FFileFilter;
 import com.dan.ficons.FIconType;
 
 import javax.swing.JPanel;
@@ -75,7 +74,7 @@ public final class TerrainViewerTool {
 
     private void onOpenFile(ActionEvent e) {
         java.awt.Window owner = SwingUtilities.getWindowAncestor(canvas);
-        File selected = FFileChooser.showOpenDialog(owner, "GeoTIFF öffnen", FFileFilter.ALL_FILES);
+        File selected = FFileChooser.showOpenDialog(owner, "GeoTIFF öffnen", TerrainStudioController.GEOTIFF_FILES);
         if (selected != null) {
             loadFileAsync(selected);
         }
@@ -104,7 +103,7 @@ public final class TerrainViewerTool {
             protected F3DTerrainCanvasData doInBackground() throws Exception {
                 File source = tiffFile != null ? tiffFile : BundledRaster.asFile();
                 RasterTerrainDAO rasterDao = new FileRasterTerrainDAO();
-                RasterDTO raster = rasterDao.loadFromFile(source, TerrainDevConfig.DEFAULT_NODATA);
+                RasterDTO raster = rasterDao.loadFromFile(source);
 
                 ElevationClipRange clipRange = ElevationClipRange.computePercentile(raster, 2.0, 98.0);
 

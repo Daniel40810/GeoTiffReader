@@ -127,9 +127,13 @@ public final class F3DRenderer {
 
     private float computeAverageZ(F3DMeshNode mesh) {
         double sum = 0;
-        int n = mesh.getVertexCount();
-        for (int i = 0; i < n; i++) {
-            sum += mesh.getZ(i);
+        int n = 0;
+        for (int i = 0; i < mesh.getVertexCount(); i++) {
+            float z = mesh.getZ(i);
+            if (!Float.isNaN(z)) {
+                sum += z;
+                n++;
+            }
         }
         return n > 0 ? (float) (sum / n) : 0f;
     }

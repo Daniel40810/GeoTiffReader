@@ -70,4 +70,95 @@
     nbproject/build-impl.xml file. 
 
     -->
+    <!--
+    Paketierung: baut exe/GeoTiffStudio mit GeoTiffStudio.exe, Programmsymbol und eigener Java-Laufzeit.
+    Aufruf in NetBeans: im Fenster "Files" Rechtsklick auf build.xml, Run Target, Other Targets, exe.
+    Der Zielrechner braucht danach kein installiertes Java. Es entsteht ein Programmordner, kein
+    Installationsprogramm; der ganze Ordner exe/GeoTiffStudio gehoert zusammen.
+    Version und Symbol stehen in den ersten Zeilen des Targets. Das Symbol schreibt AppIconExport (im
+    Ordner test) neu, wenn sich AppIcon aendert.
+    -->
+    <target name="exe" depends="jar" description="Baut exe/GeoTiffStudio mit GeoTiffStudio.exe, Symbol und eigener Java-Laufzeit">
+        <property name="exe.name" value="GeoTiffStudio"/>
+        <property name="exe.version" value="1.0.0"/>
+        <property name="exe.vendor" value="Dan"/>
+        <property name="exe.description" value="GeoTIFF Studio"/>
+        <property name="exe.dir" location="exe"/>
+        <property name="exe.icon" location="packaging/GeoTiffReader.ico"/>
+        <property name="exe.input" location="${build.dir}/exe-input"/>
+        <condition property="exe.jdk" value="${platform.home}" else="${java.home}">
+            <isset property="platform.home"/>
+        </condition>
+        <condition property="exe.jpackage" value="${exe.jdk}/bin/jpackage.exe" else="${exe.jdk}/bin/jpackage">
+            <os family="windows"/>
+        </condition>
+        <fail message="jpackage fehlt: ${exe.jpackage}. Das Projekt braucht als Java-Plattform ein vollstaendiges JDK ab Version 17.">
+            <condition>
+                <not>
+                    <available file="${exe.jpackage}"/>
+                </not>
+            </condition>
+        </fail>
+        <fail message="Programmsymbol fehlt: ${exe.icon}. Einmal AppIconExport (Ordner test) starten.">
+            <condition>
+                <not>
+                    <available file="${exe.icon}"/>
+                </not>
+            </condition>
+        </fail>
+        <basename property="exe.jar" file="${dist.jar}"/>
+        <!-- Nur Programm und Bibliotheken ins Paket, nicht alles, was sonst in dist liegt -->
+        <delete dir="${exe.input}"/>
+        <copy todir="${exe.input}">
+            <fileset dir="${dist.dir}" includes="${exe.jar},lib/*.jar"/>
+        </copy>
+        <!-- jpackage schreibt nicht in einen vorhandenen Ordner; laeuft das Programm noch, scheitert das Loeschen hier mit klarer Meldung -->
+        <delete dir="${exe.dir}/${exe.name}"/>
+        <mkdir dir="${exe.dir}"/>
+        <exec executable="${exe.jpackage}" failonerror="true" osfamily="windows">
+            <arg value="--type"/>
+            <arg value="app-image"/>
+            <arg value="--name"/>
+            <arg value="${exe.name}"/>
+            <arg value="--app-version"/>
+            <arg value="${exe.version}"/>
+            <arg value="--vendor"/>
+            <arg value="${exe.vendor}"/>
+            <arg value="--description"/>
+            <arg value="${exe.description}"/>
+            <arg value="--input"/>
+            <arg file="${exe.input}"/>
+            <arg value="--main-jar"/>
+            <arg value="${exe.jar}"/>
+            <arg value="--main-class"/>
+            <arg value="${main.class}"/>
+            <arg value="--icon"/>
+            <arg file="${exe.icon}"/>
+            <arg value="--dest"/>
+            <arg file="${exe.dir}"/>
+        </exec>
+        <!-- Ausserhalb von Windows ohne Symbol: .ico kennt jpackage dort nicht -->
+        <exec executable="${exe.jpackage}" failonerror="true" osfamily="unix">
+            <arg value="--type"/>
+            <arg value="app-image"/>
+            <arg value="--name"/>
+            <arg value="${exe.name}"/>
+            <arg value="--app-version"/>
+            <arg value="${exe.version}"/>
+            <arg value="--vendor"/>
+            <arg value="${exe.vendor}"/>
+            <arg value="--description"/>
+            <arg value="${exe.description}"/>
+            <arg value="--input"/>
+            <arg file="${exe.input}"/>
+            <arg value="--main-jar"/>
+            <arg value="${exe.jar}"/>
+            <arg value="--main-class"/>
+            <arg value="${main.class}"/>
+            <arg value="--dest"/>
+            <arg file="${exe.dir}"/>
+        </exec>
+        <delete dir="${exe.input}"/>
+        <echo message="Fertig: ${exe.dir}${file.separator}${exe.name} (unter Windows darin ${exe.name}.exe)"/>
+    </target>
 </project>

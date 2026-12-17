@@ -1,6 +1,6 @@
 package com.dan.f3dterrain;
 
-import com.dan.fdal.raster.RasterDTO;
+import com.dan.raster.RasterDTO;
 
 /**
  * Baut aus einem {@link RasterDTO} ein reguläres Dreiecks-Mesh
@@ -12,6 +12,9 @@ import com.dan.fdal.raster.RasterDTO;
  * {@link F3DColorizer} arbeitet trotzdem mit den rohen Höhenwerten je
  * Vertex (nicht mit downgesampelten Durchschnitten) - siehe
  * {@link F3DMeshNode#getRawElevation(int)}.
+ * <p>
+ * Zellen ohne Daten ({@code NaN}) bleiben leer: Dreiecke, die eine solche Ecke
+ * hätten, entstehen nicht, das Gelände hat dort ein Loch.
  * <p>
  * <b>Wichtig:</b> Die Z-Höhe jedes Vertex wird über die übergebene
  * {@link ElevationClipRange} geclampt, BEVOR die Exaggeration angewendet
@@ -93,10 +96,11 @@ public final class TerrainMeshBuilder {
             for (int gx = 0; gx < gridWidth; gx++) {
                 int srcX = (int) ((long) gx * (rasterWidth - 1) / Math.max(1, gridWidth - 1));
 
-                float rawElevation = raster.getElevationClamped(srcX, srcY);
+                float rawElevation = raster.getElevation(srcX, srcY);
                 // normalizedHeight in [0,1], relativ zur (bereits ausreißer-
                 // robusten) Perzentil-Clip-Range - siehe ElevationClipRange.
-                float normalizedHeight = clipRange != null ? clipRange.normalize(rawElevation) : 0f;
+                float normalizedHeight = Float.isNaN(rawElevation) ? Float.NaN
+                        : clipRange != null ? clipRange.normalize(rawElevation) : 0f;
 
                 int vIdx = gy * gridWidth + gx;
                 vertexX[vIdx] = gx;
@@ -122,18 +126,27 @@ public final class TerrainMeshBuilder {
                 int i01 = (gy + 1) * gridWidth + gx;
                 int i11 = (gy + 1) * gridWidth + (gx + 1);
 
+                boolean nw = !Float.isNaN(vertexZ[i00]);
+                boolean ne = !Float.isNaN(vertexZ[i10]);
+                boolean sw = !Float.isNaN(vertexZ[i01]);
+                boolean se = !Float.isNaN(vertexZ[i11]);
                 // Dreieck 1: nordwest, südwest, nordost (gegen den Uhrzeigersinn -> Normale zeigt nach oben)
-                triangleIndices[t++] = i00;
-                triangleIndices[t++] = i01;
-                triangleIndices[t++] = i10;
+                if (nw && sw && ne) {
+                    triangleIndices[t++] = i00;
+                    triangleIndices[t++] = i01;
+                    triangleIndices[t++] = i10;
+                }
 
                 // Dreieck 2: nordost, südwest, südost
-                triangleIndices[t++] = i10;
-                triangleIndices[t++] = i01;
-                triangleIndices[t++] = i11;
+                if (ne && sw && se) {
+                    triangleIndices[t++] = i10;
+                    triangleIndices[t++] = i01;
+                    triangleIndices[t++] = i11;
+                }
             }
         }
 
-        return new F3DMeshNode(gridWidth, gridHeight, vertexX, vertexY, vertexZ, vertexRaw, triangleIndices);
+        return new F3DMeshNode(gridWidth, gridHeight, vertexX, vertexY, vertexZ, vertexRaw,
+                t == triangleIndices.length ? triangleIndices : java.util.Arrays.copyOf(triangleIndices, t));
     }
 }

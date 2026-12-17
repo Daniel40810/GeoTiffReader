@@ -3,11 +3,11 @@ package com.dan.f3dterrain;
 import com.dan.fdal.color.ColorAdminDAO;
 import com.dan.fdal.color.ConnectionProvider;
 import com.dan.fdal.color.PaletteDTO;
-import com.dan.fdal.raster.BundledRaster;
-import com.dan.fdal.raster.FileRasterTerrainDAO;
-import com.dan.fdal.raster.RasterDTO;
-import com.dan.fdal.raster.RasterTerrainDAO;
-import com.dan.fdal.raster.TerrainDevConfig;
+import com.dan.raster.BundledRaster;
+import com.dan.raster.FileRasterTerrainDAO;
+import com.dan.raster.RasterDTO;
+import com.dan.raster.RasterTerrainDAO;
+import com.dan.raster.TerrainDevConfig;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -42,7 +42,7 @@ public final class TerrainRenderDemo {
 
         // 1) Raster laden
         RasterTerrainDAO rasterDao = new FileRasterTerrainDAO();
-        RasterDTO raster = rasterDao.loadFromFile(tiffFile, TerrainDevConfig.DEFAULT_NODATA);
+        RasterDTO raster = rasterDao.loadFromFile(tiffFile);
         System.out.println("Raster geladen: " + raster);
 
         // 2) Robuste Clip-Range (2./98. Perzentil) statt hartem Min/Max

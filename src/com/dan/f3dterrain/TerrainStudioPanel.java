@@ -5,7 +5,8 @@ import com.dan.fcheckbox.FCheckBox;
 import com.dan.fcombobox.FComboBox;
 import com.dan.fdal.color.ColorAdminDAO;
 import com.dan.fdal.color.ConnectionProvider;
-import com.dan.fdal.raster.TerrainDevConfig;
+import com.dan.raster.RasterMetadataDTO;
+import com.dan.raster.TerrainDevConfig;
 import com.dan.ffilechooser.FFileChooser;
 import com.dan.flabel.FLabel;
 import com.dan.fslider.FSlider;
@@ -13,8 +14,8 @@ import com.dan.fslider.FSlider;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.DefaultComboBoxModel;
 import javax.swing.JComponent;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
 import javax.swing.SwingUtilities;
@@ -46,6 +47,9 @@ public final class TerrainStudioPanel extends JPanel {
     private final TerrainStudioController controller;
     private final F3DTerrainCanvas canvas;
 
+    private final FLabel bandLabel = sectionLabel("Band");
+    private final FComboBox bandCombo = new FComboBox();
+    private final Component bandGap = Box.createVerticalStrut(16);
     private final FComboBox paletteCombo = new FComboBox();
     private final FSlider exaggerationSlider = new FSlider();
     private final FSlider azimuthSlider = new FSlider();
@@ -102,6 +106,11 @@ public final class TerrainStudioPanel extends JPanel {
 
         exportButton.setText("PNG exportieren");
 
+        add(bandLabel);
+        add(bandCombo);
+        add(bandGap);
+        showBands(false); // nur bei Dateien mit mehreren Bändern
+
         add(sectionLabel("Palette"));
         add(paletteCombo);
         add(Box.createVerticalStrut(16));
@@ -128,7 +137,13 @@ public final class TerrainStudioPanel extends JPanel {
         setControlsEnabled(false); // erst aktiv, sobald ein Terrain geladen ist
     }
 
-    private FLabel sectionLabel(String text) {
+    private void showBands(boolean visible) {
+        bandLabel.setVisible(visible);
+        bandCombo.setVisible(visible);
+        bandGap.setVisible(visible);
+    }
+
+    private static FLabel sectionLabel(String text) {
         FLabel label = new FLabel();
         label.setText(text);
         return label;
@@ -145,7 +160,7 @@ public final class TerrainStudioPanel extends JPanel {
                         return TerrainDevConfig.openConnection();
                     }
                 };
-                return new ColorAdminDAO(provider).findAllPaletteNames();
+                return TerrainPalettes.names(provider);
             }
 
             @Override
@@ -168,6 +183,12 @@ public final class TerrainStudioPanel extends JPanel {
     }
 
     private void wireListeners() {
+        bandCombo.addActionListener(e -> {
+            if (!syncingFromModel && bandCombo.getSelectedIndex() >= 0) {
+                controller.changeBand(bandCombo.getSelectedIndex());
+            }
+        });
+
         paletteCombo.addActionListener(e -> {
             if (syncingFromModel) return;
             Object selected = paletteCombo.getSelectedItem();
@@ -219,8 +240,7 @@ public final class TerrainStudioPanel extends JPanel {
         controller.exportPng(target,
                 errorMessage -> {
                     statusLabel.setText("Export fehlgeschlagen");
-                    JOptionPane.showMessageDialog(this, "Export fehlgeschlagen: " + errorMessage,
-                            "Fehler", JOptionPane.ERROR_MESSAGE);
+                    SpatialTerrainStudio.showError(this, "Export fehlgeschlagen: " + errorMessage);
                 },
                 () -> statusLabel.setText("Exportiert: " + target.getName()));
     }
@@ -229,6 +249,10 @@ public final class TerrainStudioPanel extends JPanel {
     private void syncFromModel() {
         syncingFromModel = true;
         try {
+            RasterMetadataDTO meta = model.getRaster().getMetadata();
+            bandCombo.setModel(new DefaultComboBoxModel<>(meta.getBandNames()));
+            bandCombo.setSelectedIndex(meta.getBand());
+            showBands(meta.getBandCount() > 1 && model.getSourceFile() != null);
             paletteCombo.setSelectedItem(model.getPaletteName());
             exaggerationSlider.setValue(Math.round(model.getExaggeration() * 10f));
         } finally {
@@ -236,11 +260,19 @@ public final class TerrainStudioPanel extends JPanel {
         }
         setControlsEnabled(true);
         statusLabel.setText("Bereit - " + model.getSourceFileName());
+        RasterMetadataDTO meta = model.getRaster().getMetadata();
+        if (meta.isReduced()) {
+            statusLabel.setText("Verkleinert - " + model.getSourceFileName());
+            statusLabel.setToolTipText("Geladen ist eine Übersicht mit " + meta.getWidth() + " × " + meta.getHeight() + " statt "
+                    + meta.getFullWidth() + " × " + meta.getFullHeight() + " Zellen, weil der Arbeitsspeicher nicht reicht");
+            return;
+        }
         statusLabel.setToolTipText(TerrainPalettes.BUILT_IN_NAME.equals(model.getPaletteName())
                 ? "Oracle nicht erreichbar oder Palette fehlt - eingebaute Palette aktiv" : null);
     }
 
     private void setControlsEnabled(boolean enabled) {
+        bandCombo.setEnabled(enabled);
         paletteCombo.setEnabled(enabled);
         exaggerationSlider.setEnabled(enabled);
         exportButton.setEnabled(enabled);

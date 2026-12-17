@@ -4,11 +4,13 @@ import com.dan.fcombobox.FComboBox;
 import com.dan.fdal.color.ColorAdminDAO;
 import com.dan.fdal.color.ConnectionProvider;
 import com.dan.fdal.color.PaletteDTO;
-import com.dan.fdal.raster.OracleRasterTerrainDAO;
-import com.dan.fdal.raster.RasterDTO;
-import com.dan.fdal.raster.RasterTerrainException;
-import com.dan.fdal.raster.TerrainDevConfig;
+import com.dan.raster.OracleRasterTerrainDAO;
+import com.dan.raster.RasterDTO;
+import com.dan.raster.RasterTerrainException;
+import com.dan.raster.TerrainDevConfig;
+import com.dan.ffilechooser.FFileFilter;
 import com.dan.foptionpane.FOptionPane;
+import com.dan.geotiff.GeoTiffException;
 
 import javax.imageio.ImageIO;
 import javax.swing.JLabel;
@@ -35,6 +37,9 @@ import java.util.List;
  */
 public final class TerrainStudioController {
 
+    /** Filter für den Öffnen-Dialog; „Alle Dateien“ bietet der Dialog zusätzlich an. */
+    public static final FFileFilter GEOTIFF_FILES = new FFileFilter("GeoTIFF", "tif", "tiff", "gtiff", "btf", "tf8");
+
     private final TerrainStudioModel model;
     private final F3DTerrainCanvas canvas;
 
@@ -50,7 +55,7 @@ public final class TerrainStudioController {
         });
     }
 
-    /** Öffnet das mitgelieferte Raster ({@link com.dan.fdal.raster.BundledRaster}) - Startzustand der App. */
+    /** Öffnet das mitgelieferte Raster ({@link com.dan.raster.BundledRaster}) - Startzustand der App. */
     public void openBundled(String paletteName) {
         openFile(null, paletteName);
     }
@@ -61,8 +66,19 @@ public final class TerrainStudioController {
      * @param tiffFile Datei, oder {@code null} für das mitgelieferte Raster
      */
     public void openFile(File tiffFile, String paletteName) {
+        openFile(tiffFile, 0, paletteName);
+    }
+
+    /** Zeigt ein anderes Band der geöffneten Datei. */
+    public void changeBand(int band) {
+        if (model.hasTerrain() && model.getSourceFile() != null && band != model.getRaster().getMetadata().getBand()) {
+            openFile(model.getSourceFile(), band, model.getPaletteName());
+        }
+    }
+
+    private void openFile(File tiffFile, int band, String paletteName) {
         model.setLoading(true);
-        new RasterLoaderWorker(tiffFile, paletteName, model.getExaggeration()) {
+        new RasterLoaderWorker(tiffFile, band, paletteName, model.getExaggeration()) {
             @Override
             protected void done() {
                 model.setLoading(false);
@@ -334,9 +350,13 @@ public final class TerrainStudioController {
         }.execute();
     }
 
+    /** Die verständlichste Meldung der Ursachenkette: die eigene, wenn es eine gibt, sonst die innerste. */
     private static String rootMessage(Throwable t) {
         Throwable cause = t;
         while (cause.getCause() != null) {
+            if (cause instanceof GeoTiffException || cause instanceof RasterTerrainException) {
+                break;
+            }
             cause = cause.getCause();
         }
         return cause.getMessage() != null ? cause.getMessage() : cause.toString();

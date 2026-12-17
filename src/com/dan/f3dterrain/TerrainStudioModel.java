@@ -1,7 +1,7 @@
 package com.dan.f3dterrain;
 
 import com.dan.fdal.color.PaletteDTO;
-import com.dan.fdal.raster.RasterDTO;
+import com.dan.raster.RasterDTO;
 
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;

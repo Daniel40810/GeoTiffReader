@@ -346,7 +346,7 @@ public class F3DTerrainCanvas extends javax.swing.JPanel {
 
         if (mesh != null && colorizer != null) {
             ElevationClipRange clip = colorizer.getClipRange();
-            String rangeLine = String.format("Höhe (Clip): %.1f .. %.1f", clip.getClipMin(), clip.getClipMax());
+            String rangeLine = String.format("Farbskala: %,.2f bis %,.2f", clip.getClipMin(), clip.getClipMax());
             g2.drawString(rangeLine, 10, getHeight() - 28);
         }
     }

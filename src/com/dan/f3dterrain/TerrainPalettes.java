@@ -3,9 +3,14 @@ package com.dan.f3dterrain;
 import com.dan.fdal.color.ColorAdminDAO;
 import com.dan.fdal.color.ColorAdminException;
 import com.dan.fdal.color.ColorDTO;
+import com.dan.fdal.color.ConnectionProvider;
 import com.dan.fdal.color.PaletteDTO;
 
 import java.awt.Color;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -64,6 +69,22 @@ public final class TerrainPalettes {
             System.err.println("[TerrainPalettes] Oracle nicht erreichbar (" + e.getMessage() + ") - nutze eingebaute Palette");
         }
         return BUILT_IN;
+    }
+
+    /** Namen aller Paletten in COLOR_ADMIN, alphabetisch. */
+    public static List<String> names(ConnectionProvider provider) {
+        List<String> names = new ArrayList<>();
+        String sql = "SELECT DISTINCT palette_name FROM ca_palette_v ORDER BY palette_name";
+        try (Connection conn = provider.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                names.add(rs.getString(1));
+            }
+        } catch (SQLException e) {
+            throw new ColorAdminException("Fehler beim Laden der Palettennamen", e);
+        }
+        return names;
     }
 
     private static PaletteDTO createBuiltIn() {

@@ -3,11 +3,11 @@ package com.dan.f3dterrain;
 import com.dan.fdal.color.ColorAdminDAO;
 import com.dan.fdal.color.ConnectionProvider;
 import com.dan.fdal.color.PaletteDTO;
-import com.dan.fdal.raster.BundledRaster;
-import com.dan.fdal.raster.FileRasterTerrainDAO;
-import com.dan.fdal.raster.RasterDTO;
-import com.dan.fdal.raster.RasterTerrainDAO;
-import com.dan.fdal.raster.TerrainDevConfig;
+import com.dan.raster.BundledRaster;
+import com.dan.raster.FileRasterTerrainDAO;
+import com.dan.raster.RasterDTO;
+import com.dan.raster.RasterTerrainDAO;
+import com.dan.raster.TerrainDevConfig;
 
 import javax.swing.SwingWorker;
 import java.io.File;
@@ -30,14 +30,17 @@ import java.sql.DriverManager;
 public class RasterLoaderWorker extends SwingWorker<RasterLoaderWorker.Result, Void> {
 
     private final File tiffFile;
+    private final int band;
     private final String paletteName;
     private final float exaggeration;
 
     /**
      * @param tiffFile zu ladende Datei, oder {@code null} für das mitgelieferte Raster ({@link BundledRaster})
+     * @param band     zu ladendes Band, ab 0 gezählt
      */
-    public RasterLoaderWorker(File tiffFile, String paletteName, float exaggeration) {
+    public RasterLoaderWorker(File tiffFile, int band, String paletteName, float exaggeration) {
         this.tiffFile = tiffFile;
+        this.band = band;
         this.paletteName = paletteName;
         this.exaggeration = exaggeration;
     }
@@ -46,7 +49,7 @@ public class RasterLoaderWorker extends SwingWorker<RasterLoaderWorker.Result, V
     protected Result doInBackground() throws Exception {
         File source = tiffFile != null ? tiffFile : BundledRaster.asFile();
         RasterTerrainDAO rasterDao = new FileRasterTerrainDAO();
-        RasterDTO raster = rasterDao.loadFromFile(source, TerrainDevConfig.DEFAULT_NODATA);
+        RasterDTO raster = rasterDao.loadFromFile(source, band);
 
         ElevationClipRange clipRange = ElevationClipRange.computePercentile(raster, 2.0, 98.0);
 
