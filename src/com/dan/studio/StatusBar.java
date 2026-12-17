@@ -20,6 +20,7 @@ import com.dan.layer.Prober.Reading;
 import com.dan.raster.CoordinateText;
 import com.dan.raster.FileReport;
 import com.dan.raster.RasterLocation;
+import com.dan.raster.RasterMetadataDTO;
 
 /**
  * Die Zeile unter allem: links Meldungen und der Fortschritt beim Lesen großer
@@ -139,8 +140,12 @@ final class StatusBar extends JComponent {
             }
             return sb.toString();
         }
-        String unit = r.layer().getRaster().getMetadata().getUnit();
-        return Float.isNaN(r.value()) ? "keine Daten" : FileReport.number(r.value()) + (unit.isEmpty() ? "" : " " + unit);
+        RasterMetadataDTO m = r.layer().getRaster().getMetadata();
+        boolean angle = m.getAnalysis() != null && m.getAnalysis().isAngle();
+        if (Float.isNaN(r.value())) {
+            return angle ? "ohne Richtung" : "keine Daten"; // eben, oder es fehlen die Höhen
+        }
+        return m.formatWithUnit(r.value()) + (angle ? " " + CoordinateText.direction(r.value()) : "");
     }
 
     private String coordinate(RasterLocation place) {
@@ -168,7 +173,7 @@ final class StatusBar extends JComponent {
     /** Feste Breiten, damit die Angaben beim Bewegen der Maus nicht springen. */
     private int[] widths() {
         FontMetrics fm = getFontMetrics(Look.font(12f));
-        return new int[] {fm.stringWidth("564.267,06 m Ost, 5.113.037,98 m Nord ") + GAP, fm.stringWidth(wide ? "255 | 255 | 255 · Höhe 1.234,56 m" : "−123.456,789 m") + GAP, fm.stringWidth("Zelle 88888 | 88888") + GAP,
+        return new int[] {fm.stringWidth("564.267,06 m Ost, 5.113.037,98 m Nord ") + GAP, fm.stringWidth(wide ? "255 | 255 | 255 · Höhe 1.234,56 m" : "337,5° Nordwesten") + GAP, fm.stringWidth("Zelle 88888 | 88888") + GAP,
             fm.stringWidth("EPSG:88888") + GAP};
     }
 

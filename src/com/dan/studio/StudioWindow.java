@@ -117,7 +117,7 @@ public final class StudioWindow {
         }
 
         for (StudioIcon[] group : new StudioIcon[][] {{StudioIcon.OPEN, StudioIcon.PROJECT, StudioIcon.PICTURE}, {StudioIcon.MAP, StudioIcon.OBLIQUE, StudioIcon.BOTH}, {StudioIcon.FIT, StudioIcon.TOP},
-            {StudioIcon.COORDINATES, StudioIcon.INFO}, {StudioIcon.COMMANDS}}) {
+            {StudioIcon.SLOPE, StudioIcon.CONTOURS, StudioIcon.HISTOGRAM}, {StudioIcon.COORDINATES, StudioIcon.INFO}, {StudioIcon.COMMANDS}}) {
             if (toolbar.getComponentCount() > 0) {
                 toolbar.add(new Divider());
             }
@@ -131,6 +131,9 @@ public final class StudioWindow {
                     case MAP -> "mode.map";
                     case OBLIQUE -> "mode.terrain";
                     case BOTH -> "mode.both";
+                    case SLOPE -> "analysis.slope";
+                    case CONTOURS -> "analysis.contours";
+                    case HISTOGRAM -> "analysis.statistics";
                     case COORDINATES -> "tool.coordinates";
                     case INFO -> "layer.info";
                     default -> "palette";
@@ -257,11 +260,12 @@ public final class StudioWindow {
         if (reading.isEmpty()) {
             status.setProgress("", 1);
             if (opening > 0) {
-                status.setMessage(opening == 1 ? "Datei wird geöffnet …" : opening + " Dateien werden geöffnet …", Studio.Tone.INFO);
+                boolean files = studio.layers.getLayers().stream().anyMatch(l -> l.getState() == Layer.State.LOADING && l.getAnalysis() == null);
+                status.setMessage(!files ? "Wird gerechnet …" : opening == 1 ? "Datei wird geöffnet …" : opening + " Dateien werden geöffnet …", Studio.Tone.INFO);
             }
         } else {
             double sum = reading.stream().mapToDouble(Layer::getProgress).sum() / reading.size();
-            status.setProgress(reading.size() == 1 ? "„" + reading.get(0) + "“ wird gelesen" : reading.size() + " Ebenen werden gelesen", sum);
+            status.setProgress(reading.size() == 1 ? "„" + reading.get(0) + (reading.get(0).getAnalysis() == null ? "“ wird gelesen" : "“ wird gerechnet") : reading.size() + " Ebenen werden gelesen", sum);
         }
     }
 
@@ -424,6 +428,11 @@ public final class StudioWindow {
 
     void showInfo() {
         FileInfoDialog.show(frame, studio.layers.getActive().getFile());
+    }
+
+    void showStatistics() {
+        Layer l = studio.layers.getActive();
+        StatisticsDialog.show(frame, l, studio.stage.getColouring(l));
     }
 
     void showCoordinates() {

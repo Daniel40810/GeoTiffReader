@@ -81,23 +81,49 @@ public final class MapRenderer {
         return out;
     }
 
+    /** Wie die folgende Methode, Höhenlinien in gewöhnlicher Stärke und mit Beschriftung. */
+    public static BufferedImage render(Region region, List<Item> items, Light light, BooleanSupplier cancelled) throws IOException {
+        return render(region, items, light, 1, true, cancelled);
+    }
+
     /**
      * Zeichnet den Ausschnitt.
      *
      * @param light     {@code null} = ohne Schattierung
+     * @param stroke    Faktor für die Stärke der Höhenlinien
+     * @param labels    {@code false}: Höhenlinien bleiben ohne Beschriftung, auch wenn die Ebene sie vorsieht
      * @param cancelled wird zwischendurch gefragt; bei {@code true} ist das Ergebnis {@code null}
      * @return durchsichtig, wo keine Ebene Daten hat
      */
-    public static BufferedImage render(Region region, List<Item> items, Light light, BooleanSupplier cancelled) throws IOException {
+    public static BufferedImage render(Region region, List<Item> items, Light light, double stroke, boolean labels, BooleanSupplier cancelled)
+            throws IOException {
         BufferedImage image = new BufferedImage(region.width, region.height, BufferedImage.TYPE_INT_ARGB_PRE);
         int[] pixels = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
         for (int i = items.size() - 1; i >= 0; i--) {
             if (cancelled.getAsBoolean()) {
                 return null;
             }
-            draw(region, items.get(i), light, pixels, cancelled);
+            Item item = items.get(i);
+            if (isHidden(item, items.subList(0, i))) {
+                continue;
+            }
+            if (item.colours.getContour() != null) {
+                ContourPainter.draw(image, region, item, stroke, labels, cancelled);
+            } else {
+                draw(region, item, light, pixels, cancelled);
+            }
         }
         return cancelled.getAsBoolean() ? null : image;
+    }
+
+    /** {@code true}: Eine Ebene darüber verdeckt diese ganz, etwa eine Auswertung die Höhen, aus denen sie stammt. */
+    private static boolean isHidden(Item item, List<Item> above) {
+        for (Item o : above) {
+            if (o.opacity >= 1 && o.colours.isFilling() && o.raster.isGapless() && o.raster.getMetadata().getLocation().isSameAs(item.raster.getMetadata().getLocation())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -144,6 +170,7 @@ public final class MapRenderer {
         RasterGrid grid = g[0];
         boolean cells = grid.isFullResolution() && Math.min(1 / across, 1 / down) >= CELLS_FROM;
         boolean smooth = !cells && !item.colours.isDiscrete();
+        boolean angles = raster.getMetadata().getAnalysis() != null && raster.getMetadata().getAnalysis().isAngle();
         float[] shade = light != null && item.zScale != 0 && grid.width() > 1 && grid.height() > 1 ? shade(grid, item, light) : null;
         Axis cols = new Axis(grid.cols(), grid.stepX());
         Axis rows = new Axis(grid.rows(), grid.stepY());
@@ -181,7 +208,7 @@ public final class MapRenderer {
                         }
                         argb = item.colours.argb(v[0], v[1], v[2], v[3]);
                     } else {
-                        argb = item.colours.argb(between(grid.values(), at, right, below, tx, ty));
+                        argb = item.colours.argb(angles ? betweenAngles(grid.values(), at, right, below, tx, ty) : between(grid.values(), at, right, below, tx, ty));
                     }
                     if (shade != null) {
                         lit = between(shade, at, right, below, tx, ty);
@@ -210,6 +237,25 @@ public final class MapRenderer {
         float d = v[at + right + below];
         float m = (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
         return m == m ? m : tx < 0.5f ? ty < 0.5f ? a : c : ty < 0.5f ? b : d;
+    }
+
+    /** Wie {@link #between} für Richtungen: Zwischen 350 und 10 Grad geht es über Norden. */
+    private static float betweenAngles(float[] v, int at, int right, int below, float tx, float ty) {
+        float a = v[at];
+        float b = a + turn(a, v[at + right]);
+        float c = a + turn(a, v[at + below]);
+        float d = a + turn(a, v[at + right + below]);
+        float m = (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
+        if (m != m) {
+            return between(v, at, right, below, tx < 0.5f ? 0 : 1, ty < 0.5f ? 0 : 1);
+        }
+        return m < 0 ? m + 360 : m >= 360 ? m - 360 : m;
+    }
+
+    /** Drehung von einer Richtung zur anderen auf dem kürzeren Weg. */
+    private static float turn(float from, float to) {
+        float d = to - from;
+        return d > 180 ? d - 360 : d < -180 ? d + 360 : d;
     }
 
     /** Legt eine Farbe über die vorhandene; beide Ergebnisse tragen ihre Deckkraft schon in sich. */

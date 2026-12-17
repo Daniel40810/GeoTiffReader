@@ -19,6 +19,7 @@ import com.dan.layer.Stage;
 import com.dan.layer.Style;
 import com.dan.raster.FileReport;
 import com.dan.raster.RasterMetadataDTO;
+import com.dan.raster.RoundStep;
 
 /**
  * Was eine Karte lesbar macht: Legende, Maßstab und Nordpfeil. Gezeichnet wird
@@ -132,11 +133,23 @@ public final class Decoration {
 
     // ------------------------------------------------------------------ Legende
 
-    /** Eine Zeile mit Farbfeld. */
-    private record Row(int rgb, String text) { }
+    /**
+     * Eine Zeile mit Farbfeld oder Linie.
+     *
+     * @param line Strichstärke, 0 = Farbfeld
+     */
+    private record Row(int rgb, String text, float line) {
+        Row(int rgb, String text) {
+            this(rgb, text, 0);
+        }
+    }
 
     /** Ein Eintrag der Legende: Verlauf, Klassen oder die Bänder eines Bildes. */
-    private record Entry(String title, String unit, Colouring ramp, List<Row> rows) {
+    private record Entry(String title, String unit, Colouring ramp, List<Row> rows, boolean compass) {
+        Entry(String title, String unit, Colouring ramp, List<Row> rows) {
+            this(title, unit, ramp, rows, false);
+        }
+
         int height() {
             return 22 + (ramp != null ? 40 : rows.size() * 17 + 4);
         }
@@ -183,10 +196,21 @@ public final class Decoration {
                     g.setColor(new Color(e.ramp.getRamp((float) i / (w - 1))));
                     g.fillRect(x + i, at, 1, 12);
                 }
-                ticks(g, fm, e.ramp.getRange(), x, at + 12, w);
+                if (e.compass) {
+                    compass(g, fm, e.ramp.getRange(), x, at + 12, w);
+                } else {
+                    ticks(g, fm, e.ramp.getRange(), x, at + 12, w);
+                }
             } else {
                 for (Row r : e.rows) {
-                    if (r.rgb != 0) {
+                    if (r.line > 0) {
+                        g.setStroke(new BasicStroke(r.line));
+                        g.setColor(new Color(0xEC, 0xE6, 0xD6)); // Papier, damit auch dunkle Linien zu sehen sind
+                        g.fillRect(x, at + 1, 18, 12);
+                        g.setColor(new Color(r.rgb));
+                        g.drawLine(x + 1, at + 7, x + 17, at + 7);
+                        g.setStroke(new BasicStroke(1f));
+                    } else if (r.rgb != 0) {
                         g.setColor(new Color(r.rgb));
                         g.fillRect(x, at + 1, 18, 12);
                         g.setColor(new Color(255, 255, 255, 70));
@@ -205,6 +229,22 @@ public final class Decoration {
         }
     }
 
+    /** Himmelsrichtungen statt Grad. */
+    private static void compass(Graphics2D g, FontMetrics fm, ElevationClipRange range, int x, int y, int w) {
+        String[] names = {"N", "O", "S", "W", "N"};
+        double span = (double) range.getClipMax() - range.getClipMin();
+        g.setColor(TEXT);
+        for (int i = 0; i < 5; i++) {
+            double t = (90 * i - range.getClipMin()) / span;
+            if (t >= 0 && t <= 1) {
+                int px = (int) (x + t * (w - 1));
+                int tw = fm.stringWidth(names[i]);
+                g.drawLine(px, y, px, y + 3);
+                g.drawString(names[i], Math.max(x, Math.min(x + w - tw, px - tw / 2)), y + 15);
+            }
+        }
+    }
+
     /** Runde Werte unter dem Verlauf, höchstens fünf. */
     private static void ticks(Graphics2D g, FontMetrics fm, ElevationClipRange range, int x, int y, int w) {
         double low = range.getClipMin();
@@ -215,7 +255,7 @@ public final class Decoration {
             return;
         }
         for (int most = 4; most >= 1; most--) {
-            double step = Colouring.niceStep((high - low) / most);
+            double step = RoundStep.atLeast((high - low) / most);
             List<double[]> at = new ArrayList<>();
             boolean fits = true;
             double end = Double.NEGATIVE_INFINITY;
@@ -277,9 +317,19 @@ public final class Decoration {
                     return null;
                 }
             }
-            return new Entry(l.getName(), m.getUnit(), c, List.of());
+            return new Entry(l.getName(), m.getUnit(), c, List.of(), isCompass(l));
         }
         List<Row> rows = new ArrayList<>();
+        Colouring.Contour lines = c.getContour();
+        if (lines != null) {
+            String unit = m.getUnit().isEmpty() ? "" : " " + m.getUnit();
+            for (int strong = 0; strong < 2; strong++) {
+                double step = strong == 0 ? lines.step() : lines.step() * lines.every();
+                rows.add(new Row(0xFF000000 | ContourPainter.colour(c, lines, (c.getRange().getClipMin() + c.getRange().getClipMax()) / 2).getRGB(),
+                        "alle " + label(step, step) + unit, strong == 0 ? 1.2f : 2.4f));
+            }
+            return new Entry(l.getName(), "", null, rows);
+        }
         List<Colouring.Step> steps = c.getSteps();
         boolean single = c.isDiscrete();
         // Die größten Werte stehen oben, einzelne Klassen in ihrer Reihenfolge
@@ -294,6 +344,11 @@ public final class Decoration {
             rows.add(new Row(s.rgb(), single ? FileReport.number(s.low()) : label(s.low(), digits) + " – " + label(s.high(), digits)));
         }
         return rows.isEmpty() ? null : new Entry(l.getName(), m.getUnit(), null, rows);
+    }
+
+    /** {@code true}: Die Werte sind Himmelsrichtungen. */
+    public static boolean isCompass(Layer l) {
+        return l.getRaster().getMetadata().getAnalysis() != null && l.getRaster().getMetadata().getAnalysis().isAngle();
     }
 
     private static boolean same(Colouring a, Colouring b) {

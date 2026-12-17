@@ -21,6 +21,7 @@ import com.dan.fdal.color.ColorAdminDAO;
 import com.dan.fdal.color.PaletteDTO;
 import com.dan.geotiff.GeoTiffException;
 import com.dan.geotiff.GeoTiffFile;
+import com.dan.raster.Analysis;
 import com.dan.raster.Appearance;
 import com.dan.raster.BundledRaster;
 import com.dan.raster.OracleRasterTerrainDAO;
@@ -81,6 +82,7 @@ public final class LayerLoader {
         Layer.Source source = layer.source;
         int band = layer.band;
         Style style = layer.style;
+        Analysis analysis = layer.analysis;
         boolean first = layer.raster == null;
         if (first) {
             layer.state = Layer.State.LOADING;
@@ -92,7 +94,7 @@ public final class LayerLoader {
         }
         openers.execute(() -> {
             try {
-                Opened o = open(source, band, style);
+                Opened o = open(source, band, style, analysis);
                 SwingUtilities.invokeLater(() -> {
                     if (number != layer.request || !stack.contains(layer)) {
                         LayerStack.close(o.raster);
@@ -125,7 +127,7 @@ public final class LayerLoader {
         });
     }
 
-    private static Opened open(Layer.Source source, int band, Style wanted) throws Exception {
+    private static Opened open(Layer.Source source, int band, Style wanted, Analysis analysis) throws Exception {
         File file = switch (source.kind()) {
             case FILE -> source.file();
             case BUNDLED -> BundledRaster.asFile();
@@ -137,6 +139,14 @@ public final class LayerLoader {
         Raster raster = null;
         Picture picture = null;
         Style style = wanted;
+        if (analysis != null) {
+            if (style == null || style.mode() == Style.Mode.PICTURE || style.mode() == Style.Mode.TABLE) {
+                style = keep(Style.PLAIN, wanted);
+            }
+            raster = file != null ? RasterLoader.load(file.toPath(), Math.min(band, bandCount(file) - 1), analysis)
+                    : RasterLoader.analyse(new OracleRasterTerrainDAO(TerrainDevConfig::openConnection).loadFromOracle(source.id()), analysis);
+            return new Opened(raster, null, ElevationClipRange.forDisplay(raster), file, style, values(raster, style), Palettes.nameFor(analysis));
+        }
         if (file != null) {
             Appearance look;
             int bands;
@@ -162,6 +172,12 @@ public final class LayerLoader {
         }
         boolean grey = raster.getMetadata().getAppearance().greyImage();
         return new Opened(raster, picture, ElevationClipRange.forDisplay(raster), file, style, values(raster, style), grey ? Palettes.GREY_NAME : null);
+    }
+
+    private static int bandCount(File file) throws IOException {
+        try (GeoTiffFile f = GeoTiffFile.open(file.toPath())) {
+            return f.getBandCount();
+        }
     }
 
     /** Eine andere Art der Darstellung, aber mit der gewählten Deckkraft. */
@@ -270,13 +286,26 @@ public final class LayerLoader {
         }
     }
 
+    /** Rechnet die Auswertung anders; das bisherige Ergebnis bleibt stehen, bis das neue da ist. */
+    public void setAnalysis(Layer layer, Analysis analysis) {
+        if (layer.analysis == null || analysis == null || layer.analysis.equals(analysis)) {
+            return; // aus Werten wird keine Auswertung und umgekehrt, dafür gibt es eine eigene Ebene
+        }
+        boolean other = layer.analysis.variant() != analysis.variant();
+        layer.analysis = analysis;
+        if (other && layer.getStyle().stretch() == Style.Stretch.MANUAL) {
+            layer.style = layer.style.withStretch(Style.Stretch.AUTO); // Grenzen in Grad sagen in Prozent nichts
+        }
+        load(layer);
+    }
+
     /** Ordnet der Ebene eine andere Datei zu. */
     public void setSource(Layer layer, Layer.Source source) {
-        boolean plainName = layer.name.equals(layer.source.title());
+        boolean plainName = layer.name.equals(layer.title());
         layer.source = source;
         layer.band = 0;
         if (plainName) {
-            layer.name = source.title();
+            layer.name = layer.title();
         }
         layer.drop();
         load(layer);

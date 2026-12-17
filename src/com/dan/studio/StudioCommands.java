@@ -10,6 +10,8 @@ import com.dan.f3dterrain.F3DTerrainCanvas;
 import com.dan.layer.Layer;
 import com.dan.layer.Stage;
 import com.dan.layer.Style;
+import com.dan.raster.Analysis;
+import com.dan.raster.RoundStep;
 import com.dan.steuerhaus.Befehl;
 import com.dan.steuerhaus.Befehle;
 import com.dan.steuerhaus.thema.Thema;
@@ -46,6 +48,7 @@ final class StudioCommands {
         c.file();
         c.layer();
         c.view();
+        c.analysis();
         c.tools();
         return c.all;
     }
@@ -72,7 +75,7 @@ final class StudioCommands {
         add("image.copy", "Datei", "Bild kopieren", "ctrl shift C", window::copyImage).wenn(visible);
         add("oracle.load", "Datei/Oracle", "GeoRaster laden …", "ctrl L", () -> window.oracle.load());
         add("oracle.save", "Datei/Oracle", "Ebene als GeoRaster speichern …", "ctrl shift L", () -> window.oracle.save(active()))
-                .wenn(() -> ready.getAsBoolean() && active().getFile() != null);
+                .wenn(() -> ready.getAsBoolean() && active().getFile() != null && active().getAnalysis() == null);
         add("app.settings", "Datei", "Einstellungen …", "ctrl COMMA", window::showSettings);
         add("app.exit", "Datei", "Beenden", "ctrl Q", window::exit);
     }
@@ -253,6 +256,58 @@ final class StudioCommands {
         Stage s = studio.stage;
         s.setLight(on, s.getAzimuth() + turn, s.getAltitude() + lift);
         window.display.sync();
+    }
+
+    // ------------------------------------------------------------------ Auswertung
+
+    private void analysis() {
+        String menu = "Auswertung";
+        BooleanSupplier can = () -> Studio.canAnalyse(active());
+        Analysis.Kind[] kinds = Analysis.Kind.values();
+        String[] keys = {"alt shift H", "alt shift R", "alt shift S", "alt shift U", "alt shift I", "alt shift K"};
+        String[] hints = {"Wie steil das Gelände ist", "Wohin die Hänge abfallen", "Licht und Schatten als eigenes Bild", "Wie stark die Höhen von Zelle zu Zelle wechseln",
+            "Rücken und Rinnen: Höhe über dem Mittel der Nachbarn", "Wo das Gelände gewölbt und wo es hohl ist"};
+        for (Analysis.Kind k : kinds) {
+            add("analysis." + k.name().toLowerCase(Locale.ROOT), menu, k.toString(), keys[k.ordinal()], () -> studio.analyse(k)).wenn(can).hilfe(hints[k.ordinal()]);
+        }
+        add("analysis.contours", menu, "Höhenlinien", "alt shift C", studio::contours).wenn(can).hilfe("Linien gleicher Höhe als eigene Ebene");
+        add("analysis.statistics", menu, "Statistik und Histogramm …", "alt shift T", window::showStatistics).wenn(ready)
+                .hilfe("Kennzahlen und Verteilung der Werte über alle Zellen");
+
+        String tune = "Auswertung/Anpassen";
+        BooleanSupplier made = () -> ready.getAsBoolean() && active().getAnalysis() != null;
+        add("analysis.variant", tune, "Nächstes Maß", "alt shift V", () -> analysis(a -> {
+            List<Analysis.Variant> all = a.kind().variants();
+            return a.withVariant(all.get((all.indexOf(a.variant()) + 1) % all.size()));
+        })).wenn(() -> made.getAsBoolean() && active().getAnalysis().kind().variants().size() > 1).hilfe("Etwa Grad oder Prozent, Spannweite oder TRI");
+        add("analysis.gradient", tune, "Verfahren wechseln", "alt shift W", () -> analysis(a -> a.withGradient(
+                Analysis.Gradient.values()[(a.gradient().ordinal() + 1) % Analysis.Gradient.values().length])))
+                .wenn(() -> made.getAsBoolean() && active().getAnalysis().kind().usesGradient()).hilfe("Neigung nach Horn oder nach Zevenbergen und Thorne");
+        add("analysis.light", tune, "Licht der Ansicht übernehmen", "alt shift J", () -> analysis(a -> a.withLight(Math.round(studio.stage.getAzimuth()),
+                Math.round(studio.stage.getAltitude()))))
+                .wenn(() -> made.getAsBoolean() && active().getAnalysis().kind() == Analysis.Kind.HILLSHADE);
+        BooleanSupplier lines = () -> ready.getAsBoolean() && active().isLines();
+        add("lines.denser", tune, "Höhenlinien dichter", "alt shift COMMA", () -> interval(-1)).wenn(lines);
+        add("lines.wider", tune, "Höhenlinien weiter auseinander", "alt shift PERIOD", () -> interval(1)).wenn(lines);
+        add("lines.auto", tune, "Abstand der Höhenlinien automatisch", "alt shift A", () -> lines(l -> l.withInterval(0))).wenn(lines);
+        add("lines.ink", tune, "Nächste Linienfarbe", "alt shift F", () -> lines(l -> l.withInk(Style.Ink.values()[(l.ink().ordinal() + 1) % Style.Ink.values().length])))
+                .wenn(lines);
+        add("lines.labels", tune, "Höhenlinien beschriften", "alt shift B", () -> lines(l -> l.withLabels(!l.labels()))).wenn(lines)
+                .schalter(() -> lines.getAsBoolean() && active().getStyle().lines().labels());
+    }
+
+    private void analysis(UnaryOperator<Analysis> change) {
+        studio.loader.setAnalysis(active(), change.apply(active().getAnalysis()));
+    }
+
+    private void lines(UnaryOperator<Style.Lines> change) {
+        style(s -> s.withLines(change.apply(s.lines())));
+    }
+
+    /** Der nächste runde Abstand. */
+    private void interval(int direction) {
+        double now = studio.stage.getColouring(active()).getContour().step();
+        lines(l -> l.withInterval((float) (direction > 0 ? RoundStep.atLeast(now * 1.0001) : RoundStep.below(now))));
     }
 
     // ------------------------------------------------------------------ Werkzeuge, Hilfe

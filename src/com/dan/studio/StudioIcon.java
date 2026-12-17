@@ -4,6 +4,7 @@ import java.awt.BasicStroke;
 import java.awt.Graphics2D;
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Arc2D;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.GeneralPath;
@@ -95,6 +96,35 @@ enum StudioIcon implements FIcon {
             g.fill(path(d, .60, .70, .72, .40, .78, .54, .82, .48, .87, .70));
         }
     },
+    SLOPE {
+        @Override
+        void draw(Graphics2D g, float d) {
+            body(g, path(d, .08, .82, .92, .82, .92, .20), d);
+            g.setColor(FIconPaint.INK);
+            g.setStroke(stroke(d, .06));
+            g.draw(new Arc2D.Float(d * -.18f, d * .56f, d * .52f, d * .52f, 0, 37, Arc2D.OPEN));
+            g.draw(open(d, .52, .70, .78, .70, .78, .50));
+        }
+    },
+    CONTOURS {
+        @Override
+        void draw(Graphics2D g, float d) {
+            body(g, blob(d, .42, .50, 1), d);
+            g.setColor(FIconPaint.INK);
+            g.setStroke(stroke(d, .055));
+            g.draw(blob(d, .44, .50, .68));
+            g.draw(blob(d, .46, .49, .36));
+        }
+    },
+    HISTOGRAM {
+        @Override
+        void draw(Graphics2D g, float d) {
+            double[] tops = {.62, .34, .14, .42, .70};
+            for (int i = 0; i < tops.length; i++) {
+                body(g, round(d, .09 + .168 * i, tops[i], .135, .88 - tops[i], .03), d);
+            }
+        }
+    },
     COORDINATES {
         @Override
         void draw(Graphics2D g, float d) {
@@ -177,6 +207,24 @@ enum StudioIcon implements FIcon {
         FIconPaint.shine(g, x, y, w, h);
         g.setClip(clip);
         FIconPaint.rim(g, s, d * .04f);
+    }
+
+    /** Ein unregelmäßiger Ring, wie ihn eine Höhenlinie um einen Berg zieht. */
+    private static Shape blob(float d, double x, double y, double size) {
+        Path2D s = new Path2D.Double();
+        for (int i = 0; i < 48; i++) {
+            double a = i * Math.PI / 24;
+            double r = size * (.37 + .05 * Math.cos(2 * a + .6) + .035 * Math.sin(3 * a));
+            double px = d * (x + .04 + r * 1.12 * Math.cos(a));
+            double py = d * (y + r * .92 * Math.sin(a));
+            if (i == 0) {
+                s.moveTo(px, py);
+            } else {
+                s.lineTo(px, py);
+            }
+        }
+        s.closePath();
+        return s;
     }
 
     private static BasicStroke stroke(float d, double w) {

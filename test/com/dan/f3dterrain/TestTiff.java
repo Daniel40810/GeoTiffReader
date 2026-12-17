@@ -61,11 +61,11 @@ public final class TestTiff {
     /** Kantenlänge der Kacheln oder 0 für Streifen. */
     int tile = 256;
     int stripRows = 16;
-    boolean deflate = true;
+    public boolean deflate = true;
     /** Übersichten durch fortgesetztes Halbieren, jeweils Mittelwerte, bis 256 Zellen. */
     boolean overviews;
     /** {@code null} = kein Vermerk in der Datei. */
-    Double noData;
+    public Double noData;
     double scale = 1;
     double offset;
     /** Zellgröße nach Osten und Norden, in der Einheit des Koordinatensystems. */
@@ -77,6 +77,8 @@ public final class TestTiff {
     /** 0 = keine Lage; sonst ETRS89 / UTM 32N, ein anderes System aus Metern oder 4326 für Länge und Breite. */
     public int epsg = 25832;
     boolean southUp;
+    /** Vollständige Abbildung in der Reihenfolge von GDAL, etwa für gedrehte Raster; geht vor, oder {@code null}. */
+    public double[] transform;
 
     private FileChannel out;
     private long end;
@@ -235,7 +237,10 @@ public final class TestTiff {
             t.put(42113, text(noData == Math.rint(noData) ? String.valueOf(noData.longValue()) : noData.toString()));
         }
         if (!overview && epsg != 0) {
-            if (southUp) {
+            if (transform != null) {
+                double[] m = transform;
+                t.put(34264, doubles(m[1], m[2], 0, m[0], m[4], m[5], 0, m[3], 0, 0, 0, 0, 0, 0, 0, 1));
+            } else if (southUp) {
                 t.put(34264, doubles(cellX, 0, 0, west, 0, cellY, 0, north, 0, 0, 0, 0, 0, 0, 0, 1));
             } else {
                 t.put(33550, doubles(cellX, cellY, 0));

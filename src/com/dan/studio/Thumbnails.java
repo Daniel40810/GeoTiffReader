@@ -68,7 +68,7 @@ final class Thumbnails {
         List<MapRenderer.Item> items = List.of(new MapRenderer.Item(l, r, l.getPicture(), c, f.place(place), 1, 0));
         background.execute(() -> {
             try {
-                BufferedImage image = MapRenderer.render(region, items, null, () -> false);
+                BufferedImage image = MapRenderer.render(region, items, null, 0.7, false, () -> false);
                 SwingUtilities.invokeLater(() -> {
                     made.put(l, new Made(c, image));
                     ready.run();

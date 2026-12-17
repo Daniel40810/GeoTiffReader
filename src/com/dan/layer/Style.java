@@ -18,12 +18,13 @@ import com.dan.raster.Appearance;
  * @param reversed die Palette läuft rückwärts
  * @param opacity  Deckkraft, 0 bis 1
  * @param relief   die Werte formen das Gelände im 3D-Bild; {@code null}: wenn sie Höhen sind
+ * @param lines    Aussehen der Linien bei {@link Mode#LINES}
  */
 public record Style(Mode mode, int red, int green, int blue, Stretch stretch, float low, float high, int classes, Division division, boolean reversed,
-                    float opacity, Boolean relief) {
+                    float opacity, Boolean relief, Lines lines) {
 
     public enum Mode {
-        RAMP("Farbverlauf"), CLASSES("Klassen"), PICTURE("Farbbild aus drei Bändern"), TABLE("Farbtabelle der Datei");
+        RAMP("Farbverlauf"), CLASSES("Klassen"), PICTURE("Farbbild aus drei Bändern"), TABLE("Farbtabelle der Datei"), LINES("Höhenlinien");
 
         private final String label;
 
@@ -61,16 +62,64 @@ public record Style(Mode mode, int red, int green, int blue, Stretch stretch, fl
         public String toString() { return label; }
     }
 
+    /** Farbe der Höhenlinien. */
+    public enum Ink {
+        BROWN("Braun"), BLACK("Schwarz"), WHITE("Weiß"), PALETTE("Nach Höhe, aus der Palette");
+
+        private final String label;
+
+        Ink(String label) {
+            this.label = label;
+        }
+
+        @Override
+        public String toString() { return label; }
+    }
+
+    /**
+     * Wie Höhenlinien aussehen.
+     *
+     * @param interval Abstand in der Einheit der Werte, 0 = passend zum Raster
+     * @param width    Strichstärke in Bildpunkten; jede vierte oder fünfte Linie ist stärker
+     * @param labels   die stärkeren Linien tragen auf der Karte ihre Höhe
+     */
+    public record Lines(float interval, Ink ink, float width, boolean labels) {
+
+        public static final Lines PLAIN = new Lines(0, Ink.BROWN, 1, true);
+        public static final float LEAST_WIDTH = 0.5f;
+        public static final float MOST_WIDTH = 4;
+
+        public Lines {
+            interval = interval > 0 && interval < Float.MAX_VALUE ? interval : 0;
+            width = width >= LEAST_WIDTH ? Math.min(MOST_WIDTH, width) : width > 0 ? LEAST_WIDTH : 1;
+        }
+
+        public Lines withInterval(float i) { return new Lines(i, ink, width, labels); }
+
+        public Lines withInk(Ink i) { return new Lines(interval, i, width, labels); }
+
+        public Lines withWidth(float w) { return new Lines(interval, ink, w, labels); }
+
+        public Lines withLabels(boolean on) { return new Lines(interval, ink, width, on); }
+    }
+
     public static final int MAX_CLASSES = 20;
 
-    public static final Style PLAIN = new Style(Mode.RAMP, 0, 1, 2, Stretch.AUTO, 0, 1, 7, Division.ROUND, false, 1, null);
+    public static final Style PLAIN = new Style(Mode.RAMP, 0, 1, 2, Stretch.AUTO, 0, 1, 7, Division.ROUND, false, 1, null, Lines.PLAIN);
 
     public Style {
         classes = Math.max(2, Math.min(MAX_CLASSES, classes));
         opacity = opacity >= 0 ? Math.min(1, opacity) : 1;
+        lines = lines == null ? Lines.PLAIN : lines;
         if (!(low < high)) {
             high = Math.nextUp(low);
         }
+    }
+
+    /** Ohne Angaben zu Höhenlinien. */
+    public Style(Mode mode, int red, int green, int blue, Stretch stretch, float low, float high, int classes, Division division, boolean reversed,
+                 float opacity, Boolean relief) {
+        this(mode, red, green, blue, stretch, low, high, classes, division, reversed, opacity, relief, Lines.PLAIN);
     }
 
     /** So, wie die Datei es nahelegt. */
@@ -96,39 +145,43 @@ public record Style(Mode mode, int red, int green, int blue, Stretch stretch, fl
     }
 
     public Style withMode(Mode m) {
-        return new Style(m, red, green, blue, stretch, low, high, classes, division, reversed, opacity, relief);
+        return new Style(m, red, green, blue, stretch, low, high, classes, division, reversed, opacity, relief, lines);
     }
 
     public Style withBands(int r, int g, int b) {
-        return new Style(mode, r, g, b, stretch, low, high, classes, division, reversed, opacity, relief);
+        return new Style(mode, r, g, b, stretch, low, high, classes, division, reversed, opacity, relief, lines);
     }
 
     public Style withStretch(Stretch s) {
-        return new Style(mode, red, green, blue, s, low, high, classes, division, reversed, opacity, relief);
+        return new Style(mode, red, green, blue, s, low, high, classes, division, reversed, opacity, relief, lines);
     }
 
     /** Grenzen von Hand. */
     public Style withRange(float from, float to) {
-        return new Style(mode, red, green, blue, Stretch.MANUAL, from, to, classes, division, reversed, opacity, relief);
+        return new Style(mode, red, green, blue, Stretch.MANUAL, from, to, classes, division, reversed, opacity, relief, lines);
     }
 
     public Style withClasses(int n) {
-        return new Style(mode, red, green, blue, stretch, low, high, n, division, reversed, opacity, relief);
+        return new Style(mode, red, green, blue, stretch, low, high, n, division, reversed, opacity, relief, lines);
     }
 
     public Style withDivision(Division d) {
-        return new Style(mode, red, green, blue, stretch, low, high, classes, d, reversed, opacity, relief);
+        return new Style(mode, red, green, blue, stretch, low, high, classes, d, reversed, opacity, relief, lines);
     }
 
     public Style withReversed(boolean r) {
-        return new Style(mode, red, green, blue, stretch, low, high, classes, division, r, opacity, relief);
+        return new Style(mode, red, green, blue, stretch, low, high, classes, division, r, opacity, relief, lines);
     }
 
     public Style withOpacity(float o) {
-        return new Style(mode, red, green, blue, stretch, low, high, classes, division, reversed, o, relief);
+        return new Style(mode, red, green, blue, stretch, low, high, classes, division, reversed, o, relief, lines);
+    }
+
+    public Style withLines(Lines l) {
+        return new Style(mode, red, green, blue, stretch, low, high, classes, division, reversed, opacity, relief, l);
     }
 
     public Style withRelief(Boolean r) {
-        return new Style(mode, red, green, blue, stretch, low, high, classes, division, reversed, opacity, r);
+        return new Style(mode, red, green, blue, stretch, low, high, classes, division, reversed, opacity, r, lines);
     }
 }

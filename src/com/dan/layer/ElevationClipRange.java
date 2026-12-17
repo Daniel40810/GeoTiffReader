@@ -1,5 +1,6 @@
 package com.dan.layer;
 
+import com.dan.raster.Analysis;
 import com.dan.raster.Raster;
 import com.dan.raster.RasterLocation;
 import com.dan.raster.RasterMetadataDTO;
@@ -38,7 +39,8 @@ public final class ElevationClipRange {
     /**
      * Grenzen für die Darstellung. Höhen erscheinen vom tiefsten bis zum höchsten Punkt, kein Gipfel wird abgeschnitten;
      * nur einzelne Werte, die weit abgesetzt vom Rest liegen (Messfehler, nicht vermerktes NoData), bleiben außen vor.
-     * Sind die Werte offenbar keine Höhen, gelten das 2. und das 98. Perzentil.
+     * Sind die Werte offenbar keine Höhen, gelten das 2. und das 98. Perzentil. Richtungen reichen immer einmal im Kreis,
+     * und wo beide Vorzeichen gleich viel zählen, liegt die Null in der Mitte.
      */
     public static ElevationClipRange forDisplay(Raster raster) {
         if (raster.getMetadata().getAppearance().greyImage()) {
@@ -46,7 +48,15 @@ public final class ElevationClipRange {
             ElevationClipRange all = exact(raster);
             return all.rawMax - all.rawMin < 64 ? all : between(0, 255, raster);
         }
+        Analysis analysis = raster.getMetadata().getAnalysis();
+        if (analysis != null && analysis.isAngle()) {
+            return between(0, 360, raster);
+        }
         ElevationClipRange middle = computePercentile(raster, 2, 98);
+        if (analysis != null && analysis.kind().isSigned()) {
+            float most = Math.max(Math.abs(middle.clipMin), Math.abs(middle.clipMax));
+            return most > 0 ? between(-most, most, raster) : middle;
+        }
         if (middle.rawMax <= middle.rawMin) {
             return middle;
         }
@@ -88,11 +98,12 @@ public final class ElevationClipRange {
     }
 
     /**
-     * {@code false}: Die Werte sind vermutlich keine Höhen – sie haben eine andere Einheit, oder ihr Unterschied wäre
-     * größer als das ganze Raster lang ist.
+     * {@code false}: Die Werte sind vermutlich keine Höhen – sie sind das Ergebnis einer Auswertung, haben eine andere
+     * Einheit, oder ihr Unterschied wäre größer als das ganze Raster lang ist.
      */
     public boolean looksLikeElevation(Raster raster) {
-        return !Double.isNaN(raster.getMetadata().getMetresPerValue()) && relief(raster) < 1.5;
+        RasterMetadataDTO m = raster.getMetadata();
+        return m.getAnalysis() == null && !Double.isNaN(m.getMetresPerValue()) && relief(raster) < 1.5;
     }
 
     /** {@code true}: Breite, Tiefe und Höhe sind in Metern bekannt, ein Faktor 1 ist wirklich maßstäblich. */

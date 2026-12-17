@@ -5,6 +5,7 @@ import com.dan.fdal.color.ColorAdminException;
 import com.dan.fdal.color.ColorDTO;
 import com.dan.fdal.color.ConnectionProvider;
 import com.dan.fdal.color.PaletteDTO;
+import com.dan.raster.Analysis;
 
 import java.awt.Color;
 import java.sql.Connection;
@@ -36,6 +37,10 @@ public final class Palettes {
     /** Für Graustufenbilder. */
     public static final String GREY_NAME = "Graustufen" + SUFFIX;
 
+    private static final String DEVIATION = "Abweichung";
+    private static final String STEEPNESS = "Steilheit";
+    private static final String DIRECTION = "Himmelsrichtung";
+
     private static final Map<String, PaletteDTO> BUILT_IN = new LinkedHashMap<>();
 
     static {
@@ -45,7 +50,19 @@ public final class Palettes {
         add("Viridis", "Gleichmäßig heller, auch bei Farbenblindheit lesbar", 0x440154, 0x472D7B, 0x3B528B, 0x2C728E, 0x21918C, 0x28AE80, 0x5EC962, 0xADDC30, 0xFDE725);
         add("Glut", "Von Schwarz über Rot bis Hellgelb", 0x05040F, 0x3B0F55, 0x7A1C6D, 0xB5325C, 0xE4573C, 0xF98E25, 0xFBC83B, 0xFCFDBF);
         add("Graustufen", "Von Schwarz bis Weiß", 0x000000, 0xFFFFFF);
-        add("Abweichung", "Blau unter, rot über der Mitte", 0x2B5C9E, 0x7FA9D1, 0xD6E3EE, 0xF7F4EE, 0xF1CDBB, 0xD87B63, 0xA4262C);
+        add(DEVIATION, "Blau unter, rot über der Mitte", 0x2B5C9E, 0x7FA9D1, 0xD6E3EE, 0xF7F4EE, 0xF1CDBB, 0xD87B63, 0xA4262C);
+        add(STEEPNESS, "Von hellgrünem Flachland bis zur dunklen Wand", 0xEDF4DC, 0xC9DE93, 0xF3D55B, 0xEE9A48, 0xD4533F, 0x8E2A4F, 0x3A1238);
+        add(DIRECTION, "Im Kreis: Norden blau, Osten grün, Süden gelb, Westen rot", 0x3F6FB5, 0x35A3A0, 0x6BB94E, 0xC6CE45, 0xF3BE3A, 0xE2763C, 0xC6405F, 0x8350A5, 0x3F6FB5);
+    }
+
+    /** Die Palette, in der sich das Ergebnis einer Auswertung am besten lesen lässt. */
+    public static String nameFor(Analysis a) {
+        return switch (a.kind()) {
+            case HILLSHADE -> GREY_NAME;
+            case SLOPE, ROUGHNESS -> STEEPNESS + SUFFIX;
+            case ASPECT -> DIRECTION + SUFFIX;
+            case POSITION, CURVATURE -> DEVIATION + SUFFIX;
+        };
     }
 
     private Palettes() { }

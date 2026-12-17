@@ -20,7 +20,7 @@ public record BandStatistics(long valid, long empty, double min, double max, dou
      * @return {@code null}, wenn abgebrochen
      */
     public static BandStatistics compute(GeoTiffFile file, int band, BooleanSupplier cancelled, DoubleConsumer progress) throws IOException {
-        BandScan scan = new BandScan(file, band, null);
+        BandScan scan = new BandScan(new FileCells(file, band), null);
         return scan.run(cancelled, progress) ? scan.statistics() : null;
     }
 }

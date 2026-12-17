@@ -41,6 +41,8 @@ public final class TerrainSceneBuilder implements Stage.View {
     /** Längere Seite des Kartenbildes über die ganze Szene und des feineren über den sichtbaren Teil. */
     private static final int DRAPE_SIZE = 2048;
     private static final int DRAPE_DETAIL = 2400;
+    /** Das Bild über die ganze Szene ist etwa doppelt so fein wie der Bildschirm. */
+    private static final double BASE_STROKE = 1.8;
 
     /** Was für eine Ebene schon gelesen und gebaut ist. */
     private record Built(Raster raster, boolean complete, int budget, boolean skirts, boolean flat, RasterGrid base, RasterGrid detail,
@@ -275,7 +277,7 @@ public final class TerrainSceneBuilder implements Stage.View {
                 grow(b, m[0], m[1]);
                 grow(b, m[3], m[4]);
             }
-            base = paint(number, b, Math.max(b[2] - b[0], b[3] - b[1]) / DRAPE_SIZE, DRAPE_SIZE, map);
+            base = paint(number, b, Math.max(b[2] - b[0], b[3] - b[1]) / DRAPE_SIZE, DRAPE_SIZE, map, BASE_STROKE);
             if (base == null) {
                 return null;
             }
@@ -296,7 +298,7 @@ public final class TerrainSceneBuilder implements Stage.View {
             } else if (!enough) {
                 double mx = (b[2] - b[0]) * 0.15;
                 double my = (b[3] - b[1]) * 0.15;
-                detail = paint(number, new double[] {b[0] - mx, b[1] - my, b[2] + mx, b[3] + my}, wanted, DRAPE_DETAIL, map);
+                detail = paint(number, new double[] {b[0] - mx, b[1] - my, b[2] + mx, b[3] + my}, wanted, DRAPE_DETAIL, map, Math.max(1, pixel / wanted));
                 if (detail == null) {
                     return null;
                 }
@@ -312,12 +314,13 @@ public final class TerrainSceneBuilder implements Stage.View {
         b[3] = Math.max(b[3], y);
     }
 
-    private Drape paint(int number, double[] b, double step, int limit, List<MapRenderer.Item> map) throws IOException {
+    /** @param stroke Faktor für die Höhenlinien, damit sie im 3D-Bild so stark sind wie auf der Karte */
+    private Drape paint(int number, double[] b, double step, int limit, List<MapRenderer.Item> map, double stroke) throws IOException {
         double s = step > 0 ? step : 1;
         int w = Math.max(2, Math.min(limit, (int) Math.ceil((b[2] - b[0]) / s)));
         int h = Math.max(2, Math.min(limit, (int) Math.ceil((b[3] - b[1]) / s)));
         MapRenderer.Region r = new MapRenderer.Region(b[0], b[3], s, w, h);
-        BufferedImage image = MapRenderer.render(r, map, null, MapRenderer.outdated(() -> number != requested));
+        BufferedImage image = MapRenderer.render(r, map, null, stroke, false, MapRenderer.outdated(() -> number != requested));
         return image == null ? null : new Drape(r, image);
     }
 

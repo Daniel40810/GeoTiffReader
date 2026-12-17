@@ -11,6 +11,7 @@ import java.util.Set;
 import javax.swing.SwingUtilities;
 
 import com.dan.fdal.color.PaletteDTO;
+import com.dan.raster.Analysis;
 import com.dan.raster.Raster;
 import com.dan.raster.RasterLocation;
 
@@ -202,6 +203,9 @@ public final class Stage {
     public List<Layer> getCarriers() {
         List<Layer> visible = stack.getVisible();
         List<Layer> heights = visible.stream().filter(Layer::isRelief).toList();
+        if (heights.isEmpty()) {
+            heights = visible.stream().filter(l -> l.isLines() && l.hasScale()).limit(1).toList(); // die Linien bringen ihre Höhen mit
+        }
         return !heights.isEmpty() || visible.isEmpty() ? heights : List.of(visible.get(0));
     }
 
@@ -216,9 +220,10 @@ public final class Stage {
         return getCarriers().stream().allMatch(Stage::isFlat);
     }
 
-    /** {@code true}: Diese Ebene liegt im 3D-Bild glatt, weil ihre Werte Farben oder Klassen sind. */
+    /** {@code true}: Diese Ebene liegt im 3D-Bild glatt, weil ihre Werte Farben, Klassen oder das Ergebnis einer Auswertung sind. */
     public static boolean isFlat(Layer l) {
-        return l.getStyle().mode() == Style.Mode.PICTURE || l.getStyle().isCategories() || l.getRaster().getMetadata().getAppearance().greyImage() && !l.isRelief();
+        return l.getStyle().mode() == Style.Mode.PICTURE || l.getStyle().isCategories()
+                || (l.getRaster().getMetadata().getAppearance().greyImage() || l.getRaster().getMetadata().getAnalysis() != null) && !l.isRelief();
     }
 
     public float getExaggeration() { return exaggeration; }
@@ -330,7 +335,7 @@ public final class Stage {
         ElevationClipRange r = Colouring.rangeFor(l.getStyle(), l.getRaster(), l.getRange());
         if (commonRange && l.isVisible() && shares(l)) {
             for (Layer o : stack.getVisible()) {
-                if (o != l && shares(o) && o.isRelief() == l.isRelief() && o.getRaster().getMetadata().getUnit().equals(l.getRaster().getMetadata().getUnit())) {
+                if (o != l && shares(o) && o.isRelief() == l.isRelief() && measures(o) == measures(l) && o.getRaster().getMetadata().getUnit().equals(l.getRaster().getMetadata().getUnit())) {
                     r = r.union(o.getRange());
                 }
             }
@@ -338,9 +343,15 @@ public final class Stage {
         return r;
     }
 
-    /** Eigene Grenzen, Farbbilder und einzelne Klassen haben in der gemeinsamen Skala nichts zu suchen. */
+    /** Was die Ebene misst; {@code null} = die Werte der Datei. Vergleichbar ist nur Gleiches mit Gleichem. */
+    private static Object measures(Layer l) {
+        Analysis a = l.getRaster().getMetadata().getAnalysis();
+        return a == null ? null : a.variant();
+    }
+
+    /** Eigene Grenzen, Farbbilder, einzelne Klassen und Höhenlinien haben in der gemeinsamen Skala nichts zu suchen. */
     private static boolean shares(Layer l) {
-        return l.getStyle().stretch() == Style.Stretch.AUTO && l.getStyle().mode() != Style.Mode.PICTURE && !l.getStyle().isCategories()
+        return l.getStyle().stretch() == Style.Stretch.AUTO && l.getStyle().mode() != Style.Mode.PICTURE && !l.getStyle().isCategories() && !l.isLines()
                 && !l.getRaster().getMetadata().getAppearance().greyImage();
     }
 

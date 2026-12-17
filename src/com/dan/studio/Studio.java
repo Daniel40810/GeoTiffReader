@@ -20,8 +20,10 @@ import com.dan.layer.Prober;
 import com.dan.layer.SceneFrame;
 import com.dan.layer.Stage;
 import com.dan.layer.Stage.ViewState;
+import com.dan.layer.Style;
 import com.dan.map.Decoration;
 import com.dan.map.MapCanvas;
+import com.dan.raster.Analysis;
 import com.dan.raster.Raster;
 import com.dan.raster.RasterLocation;
 
@@ -67,7 +69,7 @@ public final class Studio {
             if (!restoring && layer.isVisible()) {
                 makeRoom(layer, false);
             }
-            say("„" + layer + "“ geöffnet: " + LayerPanel.describe(layer), Tone.INFO);
+            say("„" + layer + "“ " + (layer.getAnalysis() == null ? "geöffnet: " : "gerechnet: ") + LayerPanel.describe(layer), Tone.INFO);
         });
         String empty = "Noch nichts geöffnet\nRaster oder Projekt hierher ziehen\noder mit Strg+O eine Datei öffnen";
         canvas.setEmptyText(empty);
@@ -433,13 +435,49 @@ public final class Studio {
     // ------------------------------------------------------------------ Ebenen
 
     void duplicate(Layer l) {
-        Layer copy = new Layer(l.getSource(), l.getBand(), l.getPaletteName(), l.getStyle());
+        Layer copy = new Layer(l.getSource(), l.getBand(), l.getPaletteName(), l.getStyle(), l.getAnalysis());
         restoring = false;
         layers.add(copy, layers.getLayers().indexOf(l));
         layers.rename(copy, copyName(l.getName()));
         layers.setVisible(copy, l.isVisible());
         layers.setActive(copy);
         loader.load(copy);
+    }
+
+    /** {@code true}: Aus dieser Ebene lässt sich etwas rechnen; Farbbilder und Farbnummern sind keine Messwerte. */
+    static boolean canAnalyse(Layer l) {
+        return l != null && l.isReady() && l.getPicture() == null && l.getRaster().getMetadata().getAppearance().colourTable() == null;
+    }
+
+    /**
+     * Legt das Ergebnis einer Auswertung als eigene Ebene über die ausgewählte. Ist die selbst schon eine Auswertung, gelten
+     * die Höhen, aus denen sie stammt.
+     */
+    void analyse(Analysis.Kind kind) {
+        Layer from = layers.getActive();
+        Analysis a = Analysis.of(kind).withLight(Math.round(stage.getAzimuth()), Math.round(stage.getAltitude()));
+        if (from.getAnalysis() == null && !from.hasScale()) {
+            say(from.getRaster().getMetadata().getLocation().isMetric() ? "Die Werte von „" + from + "“ sind vermutlich keine Höhen; gerechnet wird, als wären es Meter"
+                    : "„" + from + "“ nennt keine Lage; gerechnet wird, als wäre jede Zelle 1 × 1 m groß", Tone.INFO);
+        }
+        place(new Layer(from.getSource(), from.getBand(), null, null, a), from);
+    }
+
+    /** Legt Höhenlinien der ausgewählten Ebene als eigene Ebene darüber. */
+    void contours() {
+        Layer from = layers.getActive();
+        String palette = from.getAnalysis() == null ? from.getPaletteName() : null;
+        Layer made = new Layer(from.getSource(), from.getBand(), palette, Style.PLAIN.withMode(Style.Mode.LINES));
+        place(made, from);
+        layers.rename(made, "Höhenlinien · " + from.getSource().title());
+    }
+
+    /** Fügt eine Ebene über einer anderen ein, ohne den Blick zu ändern. */
+    private void place(Layer made, Layer above) {
+        restoring = false;
+        layers.add(made, layers.getLayers().indexOf(above));
+        layers.setActive(made);
+        loader.load(made);
     }
 
     /** „Harz“ wird zu „Harz (2)“, das wieder zu „Harz (3)“. */
@@ -486,7 +524,7 @@ public final class Studio {
     Project snapshot() {
         List<Project.Entry> entries = new ArrayList<>();
         for (Layer l : layers.getLayers()) {
-            entries.add(new Project.Entry(l.getSource(), l.getBand(), l.getPaletteName() == null ? "" : l.getPaletteName(), l.getName(), l.isVisible(), l.getChosenStyle()));
+            entries.add(new Project.Entry(l.getSource(), l.getBand(), l.getPaletteName() == null ? "" : l.getPaletteName(), l.getName(), l.isVisible(), l.getChosenStyle(), l.getAnalysis()));
         }
         ViewState v = getView();
         Project.View view = v == null ? null : new Project.View(layers.getLayers().indexOf(v.reference()), v.yaw(), v.pitch(), v.x(), v.y(), v.metres(),
@@ -501,7 +539,7 @@ public final class Studio {
         setLight(p.light());
         List<Layer> made = new ArrayList<>();
         for (Project.Entry e : p.layers()) {
-            Layer l = new Layer(e.source(), e.band(), e.palette().isBlank() ? null : e.palette(), e.style());
+            Layer l = new Layer(e.source(), e.band(), e.palette().isBlank() ? null : e.palette(), e.style(), e.analysis());
             made.add(l);
             layers.add(l, layers.size());
             layers.rename(l, e.name());

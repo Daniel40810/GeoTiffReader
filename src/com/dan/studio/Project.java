@@ -17,6 +17,7 @@ import java.util.Properties;
 
 import com.dan.layer.Layer;
 import com.dan.layer.Style;
+import com.dan.raster.Analysis;
 
 /**
  * Ein Projekt, wie es in der Datei steht: Ebenen, Ansicht und Licht. Die Datei
@@ -31,13 +32,24 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
 
     /** Endung der Projektdateien. */
     public static final String EXTENSION = "gtstudio";
-    private static final int VERSION = 1;
+    /** Fassung 2 kennt Auswertungen und Höhenlinien. Ohne sie bleibt es bei 1, dann öffnet auch ein älteres Programm die Datei. */
+    private static final int VERSION = 2;
 
     /**
      * @param palette leer: die für neue Dateien übliche
-     * @param style   {@code null}: wie die Datei es nahelegt
+     * @param style    {@code null}: wie die Datei es nahelegt
+     * @param analysis was aus dem Band gerechnet wird, oder {@code null}
      */
-    public record Entry(Layer.Source source, int band, String palette, String name, boolean visible, Style style) { }
+    public record Entry(Layer.Source source, int band, String palette, String name, boolean visible, Style style, Analysis analysis) {
+
+        public Entry(Layer.Source source, int band, String palette, String name, boolean visible, Style style) {
+            this(source, band, palette, name, visible, style, null);
+        }
+
+        private boolean isNew() {
+            return analysis != null || style != null && (style.mode() == Style.Mode.LINES || !style.lines().equals(Style.Lines.PLAIN));
+        }
+    }
 
     /**
      * @param reference Nummer der Ebene, in deren Koordinatensystem der Blickpunkt steht
@@ -69,7 +81,7 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
     /** @param folder Ordner, auf den sich Pfade beziehen, oder {@code null} für absolute */
     String toText(Path folder) {
         StringBuilder sb = new StringBuilder("# GeoTIFF Studio, Projekt\n");
-        put(sb, "version", VERSION);
+        put(sb, "version", layers.stream().anyMatch(Entry::isNew) ? VERSION : 1);
         put(sb, "ebenen", layers.size());
         put(sb, "ausgewaehlt", active + 1);
         for (int i = 0; i < layers.size(); i++) {
@@ -94,6 +106,9 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
             put(sb, k + "band", e.band + 1);
             put(sb, k + "palette", e.palette);
             put(sb, k + "sichtbar", e.visible ? "ja" : "nein");
+            if (e.analysis != null) {
+                analysis(sb, k, e.analysis);
+            }
             if (e.style != null) {
                 style(sb, k, e.style);
             }
@@ -116,6 +131,42 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
         put(sb, "licht.hoehe", light.altitude);
         put(sb, "farbskala.gemeinsam", light.commonRange ? "ja" : "nein");
         return sb.toString();
+    }
+
+    private static void analysis(StringBuilder sb, String k, Analysis a) {
+        put(sb, k + "auswertung", word(a.kind()));
+        put(sb, k + "mass", word(a.variant()));
+        if (a.kind().usesGradient()) {
+            put(sb, k + "verfahren", word(a.gradient()));
+        }
+        if (a.kind() == Analysis.Kind.HILLSHADE) {
+            put(sb, k + "licht.richtung", a.azimuth());
+            put(sb, k + "licht.hoehe", a.altitude());
+            put(sb, k + "ueberhoehung", a.factor());
+        }
+    }
+
+    private static Analysis analysis(Properties p, String k) {
+        Analysis.Kind kind = named(Analysis.Kind.class, p.getProperty(k + "auswertung"), null);
+        if (kind == null) {
+            return null;
+        }
+        Analysis d = Analysis.of(kind);
+        return new Analysis(kind, named(Analysis.Variant.class, p.getProperty(k + "mass"), d.variant()), named(Analysis.Gradient.class, p.getProperty(k + "verfahren"), d.gradient()),
+                whole(p, k + "licht.richtung", d.azimuth()), whole(p, k + "licht.hoehe", d.altitude()), (float) number(p, k + "ueberhoehung", 1));
+    }
+
+    private static void lines(StringBuilder sb, String k, Style.Lines l) {
+        put(sb, k + "linien.abstand", l.interval());
+        put(sb, k + "linien.farbe", word(l.ink()));
+        put(sb, k + "linien.staerke", l.width());
+        put(sb, k + "linien.zahlen", l.labels() ? "ja" : "nein");
+    }
+
+    private static Style.Lines lines(Properties p, String k) {
+        Style.Lines d = Style.Lines.PLAIN;
+        return new Style.Lines((float) number(p, k + "linien.abstand", d.interval()), named(Style.Ink.class, p.getProperty(k + "linien.farbe"), d.ink()),
+                (float) number(p, k + "linien.staerke", d.width()), yes(p, k + "linien.zahlen", d.labels()));
     }
 
     /** Geschrieben wird nur, was für die gewählte Darstellung von Belang oder verändert ist. */
@@ -145,6 +196,9 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
         if (s.relief() != null) {
             put(sb, k + "gelaende", s.relief() ? "ja" : "nein");
         }
+        if (s.mode() == Style.Mode.LINES || !s.lines().equals(d.lines())) {
+            lines(sb, k, s.lines());
+        }
     }
 
     private static Style style(Properties p, String k) {
@@ -165,14 +219,22 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
         String relief = p.getProperty(k + "gelaende");
         return new Style(mode, b[0], b[1], b[2], named(Style.Stretch.class, p.getProperty(k + "wertebereich"), d.stretch()), (float) number(p, k + "von", d.low()),
                 (float) number(p, k + "bis", d.high()), whole(p, k + "klassen", d.classes()), named(Style.Division.class, p.getProperty(k + "einteilung"), d.division()),
-                yes(p, k + "umgekehrt", false), (float) number(p, k + "deckkraft", 1), relief == null ? null : (Boolean) relief.trim().equals("ja"));
+                yes(p, k + "umgekehrt", false), (float) number(p, k + "deckkraft", 1), relief == null ? null : (Boolean) relief.trim().equals("ja"), lines(p, k));
     }
 
     private static final Map<Enum<?>, String> WORDS = Map.ofEntries(Map.entry(Style.Mode.RAMP, "verlauf"), Map.entry(Style.Mode.CLASSES, "klassen"),
             Map.entry(Style.Mode.PICTURE, "farbbild"), Map.entry(Style.Mode.TABLE, "farbtabelle"), Map.entry(Style.Stretch.AUTO, "automatisch"),
             Map.entry(Style.Stretch.FULL, "alles"), Map.entry(Style.Stretch.CUT, "ohne2prozent"), Map.entry(Style.Stretch.MANUAL, "vonhand"),
             Map.entry(Style.Division.ROUND, "rund"), Map.entry(Style.Division.EQUAL, "gleichbreit"), Map.entry(Style.Division.COUNT, "gleichviele"),
-            Map.entry(Style.Division.VALUES, "einzeln"));
+            Map.entry(Style.Division.VALUES, "einzeln"), Map.entry(Style.Mode.LINES, "linien"), Map.entry(Style.Ink.BROWN, "braun"), Map.entry(Style.Ink.BLACK, "schwarz"),
+            Map.entry(Style.Ink.WHITE, "weiss"), Map.entry(Style.Ink.PALETTE, "palette"), Map.entry(Analysis.Kind.SLOPE, "neigung"),
+            Map.entry(Analysis.Kind.ASPECT, "richtung"), Map.entry(Analysis.Kind.HILLSHADE, "schummerung"), Map.entry(Analysis.Kind.ROUGHNESS, "rauheit"),
+            Map.entry(Analysis.Kind.POSITION, "lageindex"), Map.entry(Analysis.Kind.CURVATURE, "kruemmung"), Map.entry(Analysis.Variant.DEGREES, "grad"),
+            Map.entry(Analysis.Variant.PERCENT, "prozent"), Map.entry(Analysis.Variant.DIRECTION, "azimut"), Map.entry(Analysis.Variant.SINGLE, "einfach"),
+            Map.entry(Analysis.Variant.COMBINED, "mitneigung"), Map.entry(Analysis.Variant.MULTIPLE, "vierlichter"), Map.entry(Analysis.Variant.SOFT, "weich"),
+            Map.entry(Analysis.Variant.RANGE, "spannweite"), Map.entry(Analysis.Variant.RILEY, "riley"), Map.entry(Analysis.Variant.WILSON, "wilson"),
+            Map.entry(Analysis.Variant.TPI, "tpi"), Map.entry(Analysis.Variant.PROFILE, "fallrichtung"), Map.entry(Analysis.Variant.TANGENT, "quer"),
+            Map.entry(Analysis.Variant.MEAN, "mittel"), Map.entry(Analysis.Gradient.HORN, "horn"), Map.entry(Analysis.Gradient.ZEVENBERGEN_THORNE, "zevenbergen"));
 
     private static String word(Enum<?> e) {
         return WORDS.get(e);
@@ -242,7 +304,7 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
             Layer.Source s = source(p, k, folder);
             if (s != null) {
                 String name = p.getProperty(k + "name", s.title());
-                layers.add(new Entry(s, Math.max(0, whole(p, k + "band", 1) - 1), p.getProperty(k + "palette", ""), name, yes(p, k + "sichtbar", true), style(p, k)));
+                layers.add(new Entry(s, Math.max(0, whole(p, k + "band", 1) - 1), p.getProperty(k + "palette", ""), name, yes(p, k + "sichtbar", true), style(p, k), analysis(p, k)));
             }
         }
         View view = p.containsKey("ansicht.drehung") ? new View(whole(p, "ansicht.bezug", 1) - 1, (float) number(p, "ansicht.drehung", 45),

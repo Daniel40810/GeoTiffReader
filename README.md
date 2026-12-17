@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="#rundgang">Rundgang</a> ·
+  <a href="#-auswertung">Auswertung</a> ·
   <a href="#was-sich-öffnen-lässt">Formate</a> ·
   <a href="#schnellstart">Schnellstart</a> ·
   <a href="#bedienung">Bedienung</a> ·
@@ -21,7 +22,7 @@
 
 **GeoTIFF Studio** öffnet GeoTIFF-Raster jeder gängigen Bauart, gibt Auskunft über ihren Inhalt, rechnet ihre
 Koordinaten in über 6000 Systeme um und zeigt sie als Karte und als maßstäbliches 3D-Gelände, vom Überblick bis zur
-einzelnen Zelle. Höhenraster, Luftbilder und Satellitenszenen liegen als Ebenen übereinander oder nebeneinander. Auch
+einzelnen Zelle. Aus Höhen rechnet es Hangneigung, Hangrichtung, Schummerung, Rauheit, Krümmung und Höhenlinien. Höhenraster, Luftbilder und Satellitenszenen liegen als Ebenen übereinander oder nebeneinander. Auch
 Raster mit hundert Millionen Zellen erscheinen in rund einer Sekunde. Geschrieben in Java mit Swing, mit eigenem
 TIFF-Leser, ohne Grafikkarte und ohne 3D-Bibliothek.
 
@@ -29,7 +30,7 @@ Zum Start braucht das Programm nichts außer sich selbst: Ein Beispielraster und
 Oracle und GDAL sind optional. Das Programm wächst weiter; Ziel und Fahrplan stehen im [Werkbuch](docs/WERKBUCH.md).
 
 <p align="center">
-  <img src="docs/bilder/studio.png" width="920" alt="Programmfenster mit Karte und 3D-Gelände des Mount St. Helens nebeneinander: Ein Luftbild liegt über dem Höhenmodell, ein Fadenkreuz zeigt die Stelle unter der Maus auch im Gelände">
+  <img src="docs/bilder/studio.png" width="920" alt="Programmfenster mit Karte und 3D-Gelände nebeneinander: Hangneigung und Höhenlinien liegen über dem Höhenmodell einer Bergkette bei Jacksboro, Tennessee; links die Ebenen und die Einstellungen der Auswertung">
 </p>
 
 ---
@@ -44,6 +45,54 @@ wieder beide. Legende, Maßstab und Nordpfeil stehen mit im Bild, auch im gespei
 
 <p align="center">
   <img src="docs/bilder/karte.png" width="920" alt="Drei Karten: Höhenraster mit Farbverlauf, Satellitenszene in natürlichen Farben und dieselbe Szene mit Infrarot als Falschfarbenbild">
+</p>
+
+### 📐 Auswertung
+
+Aus einem Höhenraster entsteht mit einem Klick eine neue Ebene: im Menü **Auswertung**, in der Werkzeugleiste oder mit
+der rechten Maustaste auf der Ebene. Jede Zelle wird in voller Auflösung gerechnet und mit ihrer wirklichen Größe am
+Boden, auch bei Rastern in Länge und Breite, in Web-Mercator und bei gedrehten.
+
+<p align="center">
+  <img src="docs/bilder/auswertung.png" width="920" alt="Sechs Karten derselben Bergkette: Hangneigung, Hangrichtung, Schummerung, Rauheit, Lageindex und Krümmung">
+</p>
+
+| Auswertung | Was sie zeigt | Maße |
+| :-- | :-- | :-- |
+| **Hangneigung** | wie steil es ist | Grad, Prozent |
+| **Hangrichtung** | wohin die Hänge abfallen | Grad von Nord |
+| **Schummerung** | Licht und Schatten als eigenes Bild | eine Lichtquelle, mit Neigung, vier Lichtquellen, weich |
+| **Rauheit** | wie stark die Höhen von Zelle zu Zelle wechseln | Spannweite, TRI nach Riley oder Wilson |
+| **Lageindex** | Rücken und Rinnen | TPI |
+| **Krümmung** | wo das Gelände gewölbt und wo es hohl ist | in Fallrichtung, quer zum Hang, im Mittel |
+
+Maß, Verfahren (Horn oder Zevenbergen und Thorne) und Licht änderst du danach links unter **Ausgewählte Ebene**, das
+Bild folgt sofort. Das Ergebnis belegt keinen Platz auf der Platte: Im Projekt steht nur, was zu rechnen ist. Auf dem
+Gelände liegt es wie ein Luftbild, solange die Höhen darunter sichtbar sind.
+
+Die Werte stimmen Zelle für Zelle mit denen von GDAL überein. Kleine Unterschiede gibt es dort, wo GDAL ohne weitere Angaben mit
+Kartenmetern rechnet und dieses Programm mit Metern am Boden: in UTM höchstens 0,03°, in Web-Mercator bei 54° Nord
+dagegen wird ein Hang von 30° bei GDAL zu 19°.
+
+### 🏔️ Höhenlinien
+
+Der Abstand passt sich dem Raster an oder kommt von dir. Jede vierte oder fünfte Linie ist stärker und trägt ihre Höhe;
+wird es beim Herauszoomen zu eng, bleiben nur die starken stehen. Farbe und Strichstärke sind wählbar, auch nach der Höhe
+gefärbt.
+
+<p align="center">
+  <img src="docs/bilder/hoehenlinien.png" width="920" alt="Höhenlinien auf der schattierten Karte mit beschrifteten Linien, auf dem farbigen 3D-Gelände und allein auf grauem Gelände">
+</p>
+
+### 📊 Statistik und Histogramm
+
+Verteilung und Kennzahlen jeder Ebene über alle Zellen, auch die einer Auswertung. Die Balken tragen die Farben der
+Karte; zeigst du auf einen, siehst du seinen Anteil und wie viele Zellen darunter liegen. **Kopieren** legt alles als
+Tabelle in die Zwischenablage. Bei Himmelsrichtungen steht dort die mittlere Richtung statt eines Mittelwerts, der
+zwischen 350° und 10° auf Süden käme.
+
+<p align="center">
+  <img src="docs/bilder/statistik.png" width="620" alt="Fenster Statistik und Histogramm einer Hangneigung: Balken von hellgrün bis dunkelviolett, darunter neun Kennzahlen">
 </p>
 
 ### 🛰️ Luftbild und Satellitenszene
@@ -61,7 +110,7 @@ Deckkraft scheint durch, was darunter liegt.
 
 ### 🎨 Farben und Klassen
 
-Sieben Paletten sind eingebaut, von klassischen Höhenstufen über Viridis bis zur Meerestiefe, jede auch umgekehrt. Ist
+Neun Paletten sind eingebaut, von klassischen Höhenstufen über Viridis bis zur Meerestiefe, jede auch umgekehrt. Ist
 Oracle erreichbar, kommen die aus dem Schema `COLOR_ADMIN` dazu. Statt eines Verlaufs zeigt eine Ebene auf Wunsch
 Klassen: mit runden Grenzen, gleichen Abständen, gleich vielen Zellen oder einer Farbe je Wert. Bringt die Datei eine
 Farbtabelle mit, gilt diese.
@@ -204,6 +253,9 @@ Geprüft wird das im Ordner `test`, in NetBeans mit Umschalt+F6:
   und Speicherbedarf mit 10 000 × 10 000 Zellen
 - **`Phase4Check`:** bedient das ganze Programm unsichtbar: alle Befehle, Ebenen in verschiedenen Koordinatensystemen,
   Wert unter der Maus gegen eine Formel, Projekt und Sitzung, dazu fünf Sekunden zufällige Handgriffe in schneller Folge
+- **`Phase6Check`:** jede Auswertung Zelle für Zelle gegen GDAL, 556 Höhenlinien, Kennzahlen und Histogramme; Ebene, Kugel,
+  Walze und Kegel mit bekannter Neigung und Krümmung; 10 000 × 10 000 Zellen mit begrenztem Speicher; dazu die Auswertungen
+  im laufenden Programm, im Projekt und im Dauerlauf
 - **`Phase5Check`:** Höhenraster, Luftbild und Satellitenszene Bildpunkt für Bildpunkt gegen die Formel, Karte und Gelände
   gegeneinander, Maßstab in drei Koordinatensystemen, die Kopplung der Ansichten und die Darstellung im Projekt
 
@@ -267,8 +319,13 @@ java -cp "dist/GeoTiffReader.jar;lib/*" com.dan.f3dterrain.TerrainRenderDemo `
 | ⌨️ `Strg+S`, `Strg+Umschalt+O` | Projekt speichern, Projekt öffnen |
 | ⌨️ `Strg+H`, `Entf` | Ebene aus- und einblenden, aus der Liste nehmen |
 | ⌨️ `Strg+I`, `Strg+G` | Dateiauskunft, Koordinaten |
+| ⌨️ `Alt+Umschalt+H`, `R`, `S` | Hangneigung, Hangrichtung, Schummerung als neue Ebene |
+| ⌨️ `Alt+Umschalt+U`, `I`, `K` | Rauheit, Lageindex, Krümmung |
+| ⌨️ `Alt+Umschalt+C`, `T` | Höhenlinien, Statistik und Histogramm |
+| ⌨️ `Alt+Umschalt+V`, `W` | Nächstes Maß, Verfahren wechseln |
+| ⌨️ `Alt+Umschalt+Komma`, `Punkt` | Höhenlinien dichter, weiter auseinander |
 | ⌨️ `F8`, `Strg+B` | Nächste Palette, nächstes Band |
-| ⌨️ `Alt+Umschalt+1` bis `4` | Darstellung: Farbverlauf, Klassen, Farbbild, Farbtabelle |
+| ⌨️ `Alt+Umschalt+1` bis `5` | Darstellung: Farbverlauf, Klassen, Farbbild, Farbtabelle, Höhenlinien |
 | ⌨️ `Strg+Umschalt+R`, `Strg+U` | Nächster Wertebereich, Palette umkehren |
 | ⌨️ `Alt+Bild↑`, `Alt+Bild↓` | Deckkraft der Ebene |
 | ⌨️ `F6`, `F7` | Gelände senkrecht von oben, Schrägansicht |
@@ -302,18 +359,18 @@ Programm mit den eingebauten Paletten weiter. GeoRaster lädst und speicherst du
 ## Aufbau
 
 <p align="center">
-  <img src="docs/terrain-pipeline.svg" width="100%" alt="Datenfluss von der Quelle über GeoTiffFile, RasterLocation, ElevationClipRange, TerrainMeshBuilder und Colouring zu MapRenderer und F3DRenderer">
+  <img src="docs/terrain-pipeline.svg" width="100%" alt="Datenfluss von der Quelle über GeoTiffFile, RasterLocation, AnalysisCells, ElevationClipRange, TerrainMeshBuilder und Colouring zu MapRenderer und F3DRenderer">
 </p>
 
 | Ordner | Inhalt |
 | :-- | :-- |
 | `src/com/dan/studio/` | Anwendung: Fenster, Befehle, Projektdatei, Einstellungen, Symbol |
 | `src/com/dan/f3dterrain/` | Gelände: Szene aus mehreren Ebenen, Netz, feinere Ausschnitte, Schummerung, Renderer |
-| `src/com/dan/map/` | Karte: Umrechnung auf ein gemeinsames Maß, Zeichnen im Hintergrund, Legende, Maßstab, Nordpfeil |
+| `src/com/dan/map/` | Karte: Umrechnung auf ein gemeinsames Maß, Zeichnen im Hintergrund, Höhenlinien, Legende, Maßstab, Nordpfeil |
 | `src/com/dan/layer/` | Ebenen: Liste, Laden im Hintergrund, Darstellung, Farben, gemeinsamer Stand beider Ansichten |
 | `src/com/dan/crs/` | Koordinatensysteme: Register, Projektionen, Umrechnung; nur auf Java aufgebaut |
 | `src/com/dan/geotiff/` | Eigener GeoTIFF-Leser mit Begleitdateien |
-| `src/com/dan/raster/` | Raster öffnen, Übersichten und Ausschnitte, Statistik, Dateiauskunft, GeoRaster in Oracle |
+| `src/com/dan/raster/` | Raster öffnen, Übersichten und Ausschnitte, Auswertungen, Statistik, Dateiauskunft, GeoRaster in Oracle |
 | `test/` | Prüfläufe und Testdateien |
 | `tools/` | Skripte, die Register und Prüfdaten aus PROJ und GDAL erzeugen |
 | `oracle/` | Prozeduren für GeoRaster-Export und -Import |
@@ -348,11 +405,15 @@ Aktiv ist „Kachel“ (links). Den Entwurf wechselst du mit `DEFAULT` in
 - **Nicht eingebaute Systeme:** 119 Systeme des Registers werden erkannt, aber nicht umgerechnet, vor allem solche mit
   nach Westen oder Süden zählenden Achsen und die kolumbianischen Stadtnetze.
 - **Passpunkte:** Raster, die statt einer Abbildung nur Passpunkte enthalten, gelten als Raster ohne Lage.
+- **Auswertung neben Löchern:** Fehlt ein Nachbar, gilt an seiner Stelle die Höhe der Zelle selbst, wie in GDAL; die Neigung
+  fällt dort etwas zu klein aus. Eine Krümmung bleibt an solchen Stellen und am Rand des Rasters leer.
+- **Auswertung von Auswertungen:** Gerechnet wird immer aus den Werten der Datei, nicht aus einem anderen Ergebnis.
 - **Projektion:** Die Ansicht ist orthografisch, also ohne perspektivische Verkürzung.
 
 ---
 
-Höhendaten der Beispielbilder: Mount St. Helens, USGS (gemeinfrei), nicht Teil des Projekts. Luftbild, Satellitenszene
+Höhendaten der Beispielbilder: Mount St. Helens, USGS, und Jacksboro, Tennessee, SRTM der NASA (beide gemeinfrei), nicht
+Teil des Projekts. Luftbild, Satellitenszene
 und Landbedeckung sind daraus errechnet und zeigen keine echten Aufnahmen.<br>
 Koordinatensysteme: abgeleitet aus dem EPSG-Register der [IOGP](https://epsg.org), Fassung 12.029, über die Datenbank von
 [PROJ](https://proj.org).

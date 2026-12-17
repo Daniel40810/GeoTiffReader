@@ -175,6 +175,17 @@ public final class ValueDistribution {
     /** Werte, die Programme als „keine Daten“ schreiben, ohne es in der Datei zu vermerken. */
     private static final float[] SENTINELS = {-9999, -99999, -32768, -32767};
 
+    /** {@code true}: Unter den Werten ist einer, der nach „keine Daten“ aussieht; sicher ist das erst mit {@link #guessNoData}. */
+    static boolean mayHideNoData(float[] values, int n) {
+        for (int i = 0; i < n; i++) {
+            float v = values[i];
+            if (v <= -9999 && (v == -9999 || v == -99999 || v == -32768 || v == -32767 || v <= -1e30f)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Erkennt einen nicht vermerkten NoData-Wert: Er muss zu den üblichen gehören, der kleinste Wert sein und mit großem
      * Abstand vom Rest liegen.

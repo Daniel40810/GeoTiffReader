@@ -7,8 +7,6 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleConsumer;
 
-import com.dan.geotiff.GeoTiffFile;
-
 /**
  * Ein Durchgang durch alle Zellen eines Bandes auf allen Kernen. Dabei
  * entstehen zugleich die Kennzahlen, die Verteilung der Werte und auf Wunsch
@@ -16,11 +14,7 @@ import com.dan.geotiff.GeoTiffFile;
  */
 final class BandScan {
 
-    /** So viele Zellen gehen höchstens auf einmal durch; danach lässt sich abbrechen und der Fortschritt melden. */
-    private static final int STEP_CELLS = 16 << 20;
-
-    private final GeoTiffFile file;
-    private final int band;
+    private final Cells cells;
     private final double scale;
     private final double offset;
     private final boolean scaled;
@@ -31,11 +25,10 @@ final class BandScan {
     private boolean distribution;
 
     /** @param sentinel Wert, der zusätzlich als „keine Daten“ gilt, so wie er in der Datei steht, oder {@code null} */
-    BandScan(GeoTiffFile file, int band, Float sentinel) {
-        this.file = file;
-        this.band = band;
-        this.scale = file.getMetadata().getScale(band);
-        this.offset = file.getMetadata().getOffset(band);
+    BandScan(Cells cells, Float sentinel) {
+        this.cells = cells;
+        this.scale = cells.getScale();
+        this.offset = cells.getOffset();
         this.scaled = scale != 1 || offset != 0;
         this.sentinel = sentinel;
     }
@@ -47,8 +40,8 @@ final class BandScan {
     }
 
     /** Legt eine verkleinerte Fassung an, {@code factor × factor} Zellen werden zu einer. */
-    BandScan withReduction(int factor, boolean nearest) {
-        reduction = new Reduction(file.getWidth(), file.getHeight(), factor, nearest);
+    BandScan withReduction(int factor, Mix mix) {
+        reduction = new Reduction(cells.getWidth(0), cells.getHeight(0), factor, mix);
         return this;
     }
 
@@ -110,35 +103,20 @@ final class BandScan {
      * @return {@code false}, wenn abgebrochen
      */
     boolean run(BooleanSupplier cancelled, DoubleConsumer progress) throws IOException {
-        int w = file.getWidth();
-        int h = file.getHeight();
-        int block = file.getBlockSize(0)[1];
-        int few = Math.max(1, STEP_CELLS / w);
-        int step = block >= h ? h : Math.max(1, (few + block - 1) / block) * block;
-        for (int y = 0; y < h; y += step) {
-            if (cancelled.getAsBoolean()) {
-                return false;
-            }
-            int top = y;
-            file.scan(0, band, 0, y, w, Math.min(step, h - y), (cx, cy, v, n) -> {
-                Part p = idle.poll();
-                if (p == null) {
-                    p = new Part();
-                    synchronized (parts) {
-                        parts.add(p);
-                    }
+        return cells.pass(cancelled, progress, (x, y, v, n) -> {
+            Part p = idle.poll();
+            if (p == null) {
+                p = new Part();
+                synchronized (parts) {
+                    parts.add(p);
                 }
-                p.add(v, n);
-                if (reduction != null) {
-                    reduction.add(cx, top + cy, p.shown, n);
-                }
-                idle.add(p);
-            });
-            if (progress != null) {
-                progress.accept(Math.min(1, (double) (y + (long) step) / h));
             }
-        }
-        return true;
+            p.add(v, n);
+            if (reduction != null) {
+                reduction.add(x, y, p.shown, n);
+            }
+            idle.add(p);
+        });
     }
 
     BandStatistics statistics() {
@@ -160,7 +138,7 @@ final class BandScan {
             min = Math.min(min, p.min);
             max = Math.max(max, p.max);
         }
-        long total = (long) file.getWidth() * file.getHeight();
+        long total = (long) cells.getWidth(0) * cells.getHeight(0);
         return n == 0 ? new BandStatistics(0, total, Double.NaN, Double.NaN, Double.NaN, Double.NaN)
                 : new BandStatistics(n, total - n, min, max, mean, Math.sqrt(Math.max(0, squares / n)));
     }
@@ -187,34 +165,37 @@ final class BandScan {
         return reduction == null ? List.of() : reduction.levels();
     }
 
-    /** Sammelt Mittelwerte von Feldern aus {@code factor × factor} Zellen, oder nimmt deren mittlere Zelle. */
+    /** Macht aus Feldern von {@code factor × factor} Zellen eine, auf die Art von {@link Mix}. */
     private static final class Reduction {
         private static final int LOCKS = 1024;
         private final int factor;
-        private final boolean nearest;
+        private final Mix mix;
         private final int fullWidth;
         private final int fullHeight;
         private final int width;
         private final int height;
         private final float[] sums;
+        /** Bei verkleinerten Richtungen die Summe der Anteile nach Osten; die nach Norden steht in {@link #sums}. */
+        private final float[] easts;
         private final short[] counts;
         private final Object[] locks = new Object[LOCKS];
 
-        Reduction(int fullWidth, int fullHeight, int factor, boolean nearest) {
+        Reduction(int fullWidth, int fullHeight, int factor, Mix mix) {
             this.factor = factor;
-            this.nearest = nearest;
+            this.mix = mix;
             this.fullWidth = fullWidth;
             this.fullHeight = fullHeight;
             width = (fullWidth + factor - 1) / factor;
             height = (fullHeight + factor - 1) / factor;
             sums = new float[Math.multiplyExact(width, height)];
+            easts = mix == Mix.ANGLE && factor > 1 ? new float[sums.length] : null; // sonst bleibt jede Zelle, wie sie ist
             counts = new short[sums.length];
             java.util.Arrays.setAll(locks, i -> new Object());
         }
 
         void add(int x, int y, float[] v, int n) {
             int line = y / factor;
-            if (nearest) {
+            if (mix == Mix.NEAREST) {
                 if (y == Math.min(line * factor + factor / 2, fullHeight - 1)) {
                     pick(x, line * width, v, n);
                 }
@@ -226,14 +207,19 @@ final class BandScan {
                 for (int i = 0; i < n; at++) {
                     int end = Math.min(n, i + left);
                     double s = 0;
+                    double e = 0;
                     int c = 0;
                     for (; i < end; i++) {
                         if (v[i] == v[i]) {
-                            s += v[i];
+                            s += easts == null ? v[i] : Mix.north(v[i]);
+                            e += easts == null ? 0 : Mix.east(v[i]);
                             c++;
                         }
                     }
                     sums[at] += (float) s;
+                    if (easts != null) {
+                        easts[at] += (float) e;
+                    }
                     counts[at] += (short) c;
                     left = factor;
                 }
@@ -257,6 +243,7 @@ final class BandScan {
         List<MemoryLevel> levels() {
             List<MemoryLevel> out = new ArrayList<>();
             float[] s = sums;
+            float[] e = easts;
             short[] c = counts;
             int w = width;
             int h = height;
@@ -266,19 +253,29 @@ final class BandScan {
                 int nh = (h + 1) / 2;
                 boolean more = (long) w * h > 1 << 16 && w > 2 && h > 2;
                 float[] s2 = more ? new float[nw * nh] : null;
+                float[] e2 = more && mix == Mix.ANGLE ? new float[nw * nh] : null;
                 short[] c2 = more ? new short[nw * nh] : null;
                 for (int y = 0; y < h; y++) {
                     for (int x = 0; x < w; x++) {
                         int i = y * w + x;
                         float mean = c[i] == 0 ? Float.NaN : s[i] / (c[i] & 0xFFFF);
+                        float east = e == null || c[i] == 0 ? 0 : e[i] / (c[i] & 0xFFFF);
+                        float shown = e == null ? mean : Mix.direction(mean, east);
+                        if (more && e == null && mix == Mix.ANGLE && c[i] != 0) {
+                            east = Mix.east(mean);
+                            mean = Mix.north(mean);
+                        }
                         if (more) {
                             int j = (y >> 1) * nw + (x >> 1);
-                            if (nearest ? c2[j] == 0 && c[i] != 0 : c[i] != 0) {
+                            if (mix == Mix.NEAREST ? c2[j] == 0 && c[i] != 0 : c[i] != 0) {
                                 s2[j] += mean;
                                 c2[j]++;
+                                if (e2 != null) {
+                                    e2[j] += east;
+                                }
                             }
                         }
-                        s[i] = mean;
+                        s[i] = shown;
                     }
                 }
                 out.add(new MemoryLevel(f, w, h, s));
@@ -286,6 +283,7 @@ final class BandScan {
                     return out;
                 }
                 s = s2;
+                e = e2;
                 c = c2;
                 w = nw;
                 h = nh;

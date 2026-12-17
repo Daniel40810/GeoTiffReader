@@ -3,6 +3,7 @@ package com.dan.studio;
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Composite;
 import java.awt.Dimension;
@@ -37,9 +38,12 @@ import javax.swing.TransferHandler;
 import com.dan.crs.Crs;
 import com.dan.layer.Layer;
 import com.dan.layer.LayerStack;
+import com.dan.raster.Analysis;
+import com.dan.raster.CoordinateText;
 import com.dan.raster.RasterMetadataDTO;
 import com.dan.steuerhaus.Befehl;
 import com.dan.steuerhaus.Befehle;
+import com.dan.steuerhaus.thema.Thema;
 
 /**
  * Die Liste der Ebenen, die oberste zuerst. Das Kästchen blendet eine Ebene
@@ -235,7 +239,33 @@ final class LayerPanel extends JPanel {
         JPopupMenu menu = new JPopupMenu();
         menu.setBackground(Look.surface());
         menu.setBorder(BorderFactory.createLineBorder(Look.line()));
-        for (Befehl b : register.get().inGruppe("Ebene")) {
+        for (String group : new String[] {"Ebene", "Auswertung"}) {
+            if (menu.getComponentCount() > 0) {
+                menu.add(new Line());
+            }
+            commands(menu, group);
+        }
+        menu.show(list, e.getX(), e.getY());
+    }
+
+    /** Ein feiner Strich zwischen zwei Gruppen von Befehlen. */
+    private static final class Line extends JComponent {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(10, 7);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            g.setColor(Look.line());
+            g.drawLine(8, 3, getWidth() - 9, 3);
+        }
+    }
+
+    private void commands(JPopupMenu menu, String group) {
+        for (Befehl b : register.get().inGruppe(group)) {
             if (b.geht()) {
                 JMenuItem item = new JMenuItem(b.name);
                 item.setOpaque(true);
@@ -247,7 +277,6 @@ final class LayerPanel extends JPanel {
                 menu.add(item);
             }
         }
-        menu.show(list, e.getX(), e.getY());
     }
 
     // ------------------------------------------------------------------ Zeichnen
@@ -288,13 +317,18 @@ final class LayerPanel extends JPanel {
     /** Zweite Zeile: was die Ebene ist oder warum sie nicht zu sehen ist. */
     static String describe(Layer l) {
         if (l.getState() == Layer.State.LOADING) {
-            return "wird geöffnet …";
+            return l.getAnalysis() == null ? "wird geöffnet …" : "wird gerechnet …";
         }
         if (l.getState() == Layer.State.FAILED) {
             return l.getError();
         }
         if (l.getProgress() < 1) {
-            return "wird gelesen, " + (int) (l.getProgress() * 100) + " %";
+            return (l.getAnalysis() == null ? "wird gelesen, " : "wird gerechnet, ") + (int) (l.getProgress() * 100) + " %";
+        }
+        Analysis a = l.getAnalysis();
+        if (a != null) {
+            return a.variant() + (a.kind() == Analysis.Kind.SLOPE || a.kind() == Analysis.Kind.ASPECT ? ", n" + a.gradient().toString().substring(1)
+                    : a.usesAzimuth() ? ", Licht aus " + CoordinateText.direction(a.azimuth()) : "");
         }
         RasterMetadataDTO m = l.getRaster().getMetadata();
         Crs crs = m.getLocation().getCrs();
@@ -343,7 +377,7 @@ final class LayerPanel extends JPanel {
                 g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 g.drawPolyline(new int[] {14, 17, 23}, new int[] {y + 8, y + 12, y + 4}, 3);
             }
-            preview(g, failed ? null : thumbnails.get(layer), BOX, (h - THUMB) / 2, on);
+            preview(g, failed ? null : thumbnails.get(layer), BOX, (h - THUMB) / 2, on, layer.isLines());
             int x = BOX + THUMB + 12;
             g.setFont(selected ? Look.bold(13f) : Look.font(13f));
             FontMetrics fm = g.getFontMetrics();
@@ -363,9 +397,11 @@ final class LayerPanel extends JPanel {
         }
     }
 
+    private static final Color PAPER = new Color(0xEC, 0xE6, 0xD6);
+
     /** Das Vorschaubild, bis dahin ein leeres Feld. */
-    private static void preview(Graphics2D g, BufferedImage image, int x, int y, boolean bright) {
-        g.setColor(Look.deep());
+    private static void preview(Graphics2D g, BufferedImage image, int x, int y, boolean bright, boolean paper) {
+        g.setColor(!paper ? Look.deep() : bright ? PAPER : Thema.mische(Look.deep(), PAPER, 0.35)); // dunkle Linien wären sonst nicht zu sehen
         g.fillRect(x, y, THUMB, THUMB);
         if (image != null) {
             Composite all = g.getComposite();

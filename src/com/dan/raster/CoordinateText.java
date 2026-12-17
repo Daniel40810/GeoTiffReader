@@ -14,7 +14,14 @@ public final class CoordinateText {
     private static final Pattern DMS = Pattern.compile(
             "([+\\-−]?\\d+(?:[.,]\\d+)?)\\s*°?\\s*(?:(\\d+(?:[.,]\\d+)?)\\s*['′’]\\s*)?(?:(\\d+(?:[.,]\\d+)?)\\s*(?:\"|″|''|”)\\s*)?");
 
+    private static final String[] DIRECTIONS = {"Norden", "Nordosten", "Osten", "Südosten", "Süden", "Südwesten", "Westen", "Nordwesten"};
+
     private CoordinateText() { }
+
+    /** Name der nächsten Himmelsrichtung; 0 = Norden, 90 = Osten. */
+    public static String direction(double azimuth) {
+        return DIRECTIONS[Math.floorMod(Math.round(azimuth / 45), 8)];
+    }
 
     private static DecimalFormatSymbols symbols() {
         DecimalFormatSymbols de = DecimalFormatSymbols.getInstance(Locale.GERMANY);

@@ -131,7 +131,7 @@ public final class LayerStack {
 
     /** Ein leerer Name stellt den der Datei wieder her. */
     public void rename(Layer layer, String name) {
-        String n = name == null || name.isBlank() ? layer.source.title() : name.strip();
+        String n = name == null || name.isBlank() ? layer.title() : name.strip();
         if (!n.equals(layer.name)) {
             layer.name = n;
             fire(layer, Change.NAME);

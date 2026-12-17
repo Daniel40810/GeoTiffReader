@@ -63,7 +63,7 @@ public final class RasterLocation {
             basis = Basis.ASSUMED;
             crs = looksLikeDegrees(t, width, height) ? CrsRegistry.wgs84() : null;
         }
-        return new RasterLocation(width, height, t, crs, basis, ground(t, width, height, crs));
+        return new RasterLocation(width, height, t, crs, basis, ground(t, width / 2.0, height / 2.0, crs));
     }
 
     /** Alle Ecken im Bereich von Länge und Breite und Zellen kleiner als ein Grad: dann sind es wohl Grad. */
@@ -80,14 +80,15 @@ public final class RasterLocation {
         return Math.hypot(t[1], t[4]) < 1 && Math.hypot(t[2], t[5]) < 1;
     }
 
-    private static double[] ground(double[] t, int w, int h, Crs crs) {
+    /** Meter am Boden je Spalte und Zeile an einer Stelle des Rasters. */
+    private static double[] ground(double[] t, double col, double row, Crs crs) {
         double unit = crs == null ? 1 : crs.getMetresPerUnit();
         double[] plain = {t[1] * unit, t[2] * unit, t[4] * unit, t[5] * unit};
         if (crs == null || !crs.isComputable()) {
             return plain;
         }
-        double x = t[0] + w / 2.0 * t[1] + h / 2.0 * t[2];
-        double y = t[3] + w / 2.0 * t[4] + h / 2.0 * t[5];
+        double x = t[0] + col * t[1] + row * t[2];
+        double y = t[3] + col * t[4] + row * t[5];
         GroundScale s = crs.groundScale(x, y);
         if (!s.isValid()) {
             return plain;
@@ -138,6 +139,14 @@ public final class RasterLocation {
     /** Meter nach Norden (Gitterrichtung y) je Schritt um eine Spalte und um eine Zeile. */
     public double getNorthPerColumn() { return ground[2]; }
     public double getNorthPerRow() { return ground[3]; }
+
+    /**
+     * Wie {@link #getEastPerColumn} und die drei folgenden, aber an einer beliebigen Stelle: Ost je Spalte, Ost je Zeile,
+     * Nord je Spalte, Nord je Zeile.
+     */
+    public double[] groundAt(double col, double row) {
+        return basis == Basis.NONE ? ground.clone() : ground(transform, col, row, crs);
+    }
 
     /** Breite einer Zelle am Boden in Metern. */
     public double getCellWidth() { return Math.hypot(ground[0], ground[2]); }

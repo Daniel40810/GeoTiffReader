@@ -7,6 +7,7 @@ import java.util.List;
 import com.dan.fdal.color.PaletteDTO;
 import com.dan.raster.Appearance;
 import com.dan.raster.Raster;
+import com.dan.raster.RoundStep;
 import com.dan.raster.ValueDistribution;
 
 /**
@@ -25,6 +26,23 @@ public final class Colouring {
      */
     public record Step(float low, float high, int rgb) { }
 
+    /**
+     * Höhenlinien, wie sie zu zeichnen sind.
+     *
+     * @param step  Abstand in der Einheit der Werte
+     * @param every jede wievielte Linie stärker ist
+     * @param style Farbe, Strichstärke, Beschriftung
+     */
+    public record Contour(double step, int every, Style.Lines style) {
+
+        static Contour of(Style.Lines l, ElevationClipRange range) {
+            double span = (double) range.getClipMax() - range.getClipMin();
+            double step = l.interval() > 0 ? Double.parseDouble(Float.toString(l.interval())) : span > 0 ? RoundStep.atLeast(span / 24) : 1;
+            double leading = step / Math.pow(10, Math.floor(Math.log10(step) + 1e-9));
+            return new Contour(step, Math.abs(leading - 2.5) < 1e-6 ? 4 : 5, l); // so sind auch die stärkeren Linien runde Höhen
+        }
+    }
+
     private static final int SHADES = 2048;
     private static final int OPAQUE = 0xFF000000;
 
@@ -38,6 +56,7 @@ public final class Colouring {
     /** Je Farbe unteres Ende und Faktor auf 0 bis 255. */
     private final float[][] channels;
     private final float alphaScale;
+    private Contour contour;
 
     private Colouring(Style style, ElevationClipRange range, int[] ramp, List<Step> steps, int[] table, float[][] channels, float alphaScale) {
         this.style = style;
@@ -88,7 +107,9 @@ public final class Colouring {
             }
             return new Colouring(s, range, ramp, present, look.colourTable(), null, 1);
         }
-        return new Colouring(s, range, ramp, s.mode() == Style.Mode.CLASSES ? classes(s, raster, range, p, values) : List.of(), null, null, 1);
+        Colouring c = new Colouring(s, range, ramp, s.mode() == Style.Mode.CLASSES ? classes(s, raster, range, p, values) : List.of(), null, null, 1);
+        c.contour = s.mode() == Style.Mode.LINES ? Contour.of(s.lines(), range) : null;
+        return c;
     }
 
     /** Ein stufenloser Verlauf der Palette, ohne Ebene. */
@@ -164,9 +185,9 @@ public final class Colouring {
         if (!(high > low)) {
             return new double[] {low, high};
         }
-        double step = niceStep((high - low) / n);
+        double step = RoundStep.atLeast((high - low) / n);
         while (Math.ceil(high / step - 1e-9) - Math.floor(low / step + 1e-9) > n) {
-            step = niceStep(step * 1.01);
+            step = RoundStep.atLeast(step * 1.01);
         }
         double from = Math.floor(low / step + 1e-9);
         int count = (int) Math.max(1, Math.ceil(high / step - 1e-9) - from);
@@ -175,17 +196,6 @@ public final class Colouring {
             b[i] = (from + i) * step;
         }
         return b;
-    }
-
-    /** Die kleinste runde Schrittweite, die nicht kleiner ist als {@code least}. */
-    public static double niceStep(double least) {
-        double power = Math.pow(10, Math.floor(Math.log10(least)));
-        for (double f : new double[] {1, 2, 2.5, 5, 10}) {
-            if (f * power >= least * (1 - 1e-9)) {
-                return f * power;
-            }
-        }
-        return 10 * power;
     }
 
     private static double[] counted(ValueDistribution d, double low, double high, int n) {
@@ -248,7 +258,13 @@ public final class Colouring {
     public boolean isDiscrete() { return table != null || borders.length > 0 && style.division() == Style.Division.VALUES; }
 
     /** {@code true}: Die Farbe läuft stufenlos über den Wertebereich. */
-    public boolean isRamp() { return channels == null && table == null && borders.length == 0; }
+    public boolean isRamp() { return channels == null && table == null && borders.length == 0 && contour == null; }
+
+    /** {@code true}: Jede Zelle mit einem Wert bekommt eine deckende Farbe. */
+    public boolean isFilling() { return channels == null && table == null && contour == null; }
+
+    /** Die Höhenlinien, oder {@code null}, wenn die Ebene Flächen zeigt. */
+    public Contour getContour() { return contour; }
 
     public Style getStyle() { return style; }
 

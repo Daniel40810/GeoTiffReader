@@ -169,9 +169,12 @@ abstract class Bench {
 
     /** Was in dieser Ansicht unter einem Bildpunkt liegt, oder {@code null}. */
     static Probe under(Component view, int x, int y) throws Exception {
-        int before = probes;
-        ui(() -> view.dispatchEvent(new MouseEvent(view, MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0, x, y, 0, false)));
-        for (int i = 0; i < 2000 && probes == before; i++) {
+        int[] before = new int[1];
+        ui(() -> {
+            before[0] = probes; // erst hier: Eine ältere Antwort kann noch unterwegs gewesen sein
+            view.dispatchEvent(new MouseEvent(view, MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0, x, y, 0, false));
+        });
+        for (int i = 0; i < 2000 && probes == before[0]; i++) {
             Thread.sleep(1);
         }
         ui(() -> { });

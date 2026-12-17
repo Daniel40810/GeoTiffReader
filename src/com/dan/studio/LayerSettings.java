@@ -29,19 +29,32 @@ import com.dan.layer.Layer;
 import com.dan.layer.LayerStack;
 import com.dan.layer.Style;
 import com.dan.map.Decoration;
+import com.dan.raster.Analysis;
 import com.dan.raster.Appearance;
 import com.dan.raster.CoordinateText;
 import com.dan.raster.FileReport;
 import com.dan.raster.RasterLocation;
 import com.dan.raster.RasterMetadataDTO;
 
-/** Wie die ausgewählte Ebene aussieht: Darstellung, Bänder, Palette, Wertebereich, Deckkraft. */
+/** Wie die ausgewählte Ebene entsteht und aussieht: Auswertung, Darstellung, Bänder, Palette, Wertebereich, Deckkraft. */
 final class LayerSettings extends JPanel {
 
     private static final long serialVersionUID = 1L;
+    /** Bis zu dieser Größe ist eine Auswertung so schnell gerechnet, dass das Bild dem Regler schon beim Ziehen folgt. */
+    private static final long QUICK_CELLS = 3_000_000;
+    /** Teilung des Reglers für die Überhöhung: Zehntel. */
+    private static final int TENTHS = 10;
 
     private final transient Studio studio;
     private final FLabel name = Dialogs.label("", Look.text());
+    private final FComboBox variant = new FComboBox();
+    private final FComboBox gradient = new FComboBox((Object[]) Analysis.Gradient.values());
+    private final FLabel fromLabel = Dialogs.label("", Look.quiet());
+    private final FSlider from = new FSlider(0, 360, 315);
+    private final FLabel heightLabel = Dialogs.label("", Look.quiet());
+    private final FSlider height = new FSlider(0, 90, 45);
+    private final FLabel factorLabel = Dialogs.label("", Look.quiet());
+    private final FSlider factor = new FSlider(1, 10 * TENTHS, TENTHS);
     private final FComboBox mode = new FComboBox();
     private final FComboBox band = new FComboBox();
     private final FComboBox[] colours = {new FComboBox(), new FComboBox(), new FComboBox()};
@@ -50,6 +63,12 @@ final class LayerSettings extends JPanel {
     private final FComboBox division = new FComboBox((Object[]) Style.Division.values());
     private final FLabel classesLabel = Dialogs.label("", Look.quiet());
     private final FSlider classes = new FSlider(2, Style.MAX_CLASSES, 7);
+    private final FLabel intervalLabel = Dialogs.label("", Look.quiet());
+    private final FTextfield interval = new FTextfield("");
+    private final FComboBox ink = new FComboBox((Object[]) Style.Ink.values());
+    private final FLabel widthLabel = Dialogs.label("", Look.quiet());
+    private final FSlider width = new FSlider(Math.round(Style.Lines.LEAST_WIDTH * TENTHS), Math.round(Style.Lines.MOST_WIDTH * TENTHS), TENTHS);
+    private final FCheckBox labels = new FCheckBox("Linien beschriften");
     private final FComboBox stretch = new FComboBox((Object[]) Style.Stretch.values());
     private final FTextfield low = new FTextfield("");
     private final FTextfield high = new FTextfield("");
@@ -60,6 +79,13 @@ final class LayerSettings extends JPanel {
     private final FLabel cell = Dialogs.label("", Look.quiet());
     private final FLabel extent = Dialogs.label("", Look.quiet());
 
+    private final FLabel kind = Dialogs.label("", Look.quiet());
+    private final JComponent variantRow = group(null, kind, variant);
+    private final JComponent gradientRow = group(null, gradient);
+    private final JComponent fromRow = group(null, fromLabel, from);
+    private final JComponent heightRow = group(null, heightLabel, height);
+    private final JComponent factorRow = group(null, factorLabel, factor);
+    private final JComponent linesRow = group(null, intervalLabel, interval, Dialogs.label("Linienfarbe", Look.quiet()), ink, widthLabel, width, labels);
     private final JComponent modeRow = group("Darstellung", mode);
     private final JComponent bandRow = group("Band", band);
     private final JComponent coloursRow;
@@ -94,12 +120,29 @@ final class LayerSettings extends JPanel {
         low.setToolTipText("Dieser und alle kleineren Werte bekommen die erste Farbe");
         high.setToolTipText("Dieser und alle größeren Werte bekommen die letzte Farbe");
         relief.setToolTipText("Im 3D-Bild werden die Werte zu Höhen; sonst liegt die Ebene als Bild auf dem Gelände");
-        for (JComponent c : new JComponent[] {name, modeRow, bandRow, coloursRow, paletteRow, classesRow, stretchRow, limits, legend, opacityRow, relief, cell, extent}) {
+        for (JComponent c : new JComponent[] {name, variantRow, gradientRow, fromRow, heightRow, factorRow, modeRow, bandRow, coloursRow, linesRow, paletteRow, classesRow, stretchRow, limits, legend, opacityRow, relief, cell, extent}) {
             c.setAlignmentX(Component.LEFT_ALIGNMENT);
             add(c);
             add(Box.createVerticalStrut(c == name ? 8 : 4));
         }
 
+        variant.addActionListener(e -> analysis(a -> a.withVariant((Analysis.Variant) variant.getSelectedItem()), null));
+        gradient.addActionListener(e -> analysis(a -> a.withGradient((Analysis.Gradient) gradient.getSelectedItem()), null));
+        from.addChangeListener(e -> analysis(a -> a.withLight(from.getValue(), a.altitude()), from));
+        height.addChangeListener(e -> analysis(a -> a.withLight(a.azimuth(), height.getValue()), height));
+        factor.addChangeListener(e -> analysis(a -> a.withFactor(factor.getValue() / (float) TENTHS), factor));
+        interval.setToolTipText("In der Einheit der Werte; leer = passend zum Raster. Wird es auf der Karte zu eng, bleiben nur die stärkeren Linien stehen");
+        interval.addActionListener(e -> takeInterval());
+        interval.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusLost(FocusEvent e) {
+                takeInterval();
+            }
+        });
+        ink.addActionListener(e -> style(s -> s.withLines(s.lines().withInk((Style.Ink) ink.getSelectedItem()))));
+        width.addChangeListener(e -> style(s -> s.withLines(s.lines().withWidth(width.getValue() / (float) TENTHS))));
+        labels.addActionListener(e -> style(s -> s.withLines(s.lines().withLabels(labels.isSelected()))));
+        labels.setToolTipText("Die stärkeren Linien tragen auf der Karte ihre Höhe");
         mode.addActionListener(e -> style(s -> s.withMode((Style.Mode) mode.getSelectedItem())));
         band.addActionListener(e -> {
             Layer l = studio.layers.getActive();
@@ -146,7 +189,9 @@ final class LayerSettings extends JPanel {
         }
         for (JComponent c : all) {
             c.setAlignmentX(Component.LEFT_ALIGNMENT);
-            c.setMaximumSize(new Dimension(Integer.MAX_VALUE, c.getPreferredSize().height));
+            // Eine Beschriftung, die ihren Text erst später bekommt, braucht trotzdem schon ihren Platz
+            boolean blank = c instanceof FLabel l && l.getText().isEmpty();
+            c.setMaximumSize(new Dimension(Integer.MAX_VALUE, (blank ? Dialogs.label("X", Look.quiet()) : c).getPreferredSize().height));
             p.add(c);
             p.add(Box.createVerticalStrut(3));
         }
@@ -160,6 +205,47 @@ final class LayerSettings extends JPanel {
         Layer l = studio.layers.getActive();
         if (!syncing && l != null) {
             studio.loader.setStyle(l, change.apply(l.getStyle()));
+        }
+    }
+
+    /**
+     * Rechnet die ausgewählte Auswertung anders.
+     *
+     * @param slider Regler, der gerade bewegt wird; ein großes Raster und eines aus Oracle rechnen erst, wenn er losgelassen ist
+     */
+    private void analysis(UnaryOperator<Analysis> change, FSlider slider) {
+        Layer l = studio.layers.getActive();
+        if (syncing || l == null || l.getAnalysis() == null || !l.isReady()) {
+            return;
+        }
+        Analysis next = change.apply(l.getAnalysis());
+        boolean quick = l.getFile() != null && (long) l.getRaster().getWidth() * l.getRaster().getHeight() <= QUICK_CELLS;
+        if (slider != null && slider.getValueIsAdjusting() && !quick) {
+            describeLight(next);
+            return;
+        }
+        studio.loader.setAnalysis(l, next);
+        sync();
+    }
+
+    private void describeLight(Analysis a) {
+        fromLabel.setText("Licht aus " + CoordinateText.direction(a.azimuth()) + ", " + a.azimuth() + "°");
+        heightLabel.setText("Höhe über dem Horizont: " + a.altitude() + "°");
+        factorLabel.setText("Überhöhung " + FileReport.number(a.factor()) + "-fach");
+    }
+
+    private void takeInterval() {
+        Layer l = studio.layers.getActive();
+        if (syncing || l == null || !l.isReady() || !l.isLines()) {
+            return;
+        }
+        boolean auto = interval.getText().isBlank();
+        Float v = auto ? (Float) 0f : number(interval.getText());
+        if (v == null || !auto && !(v > 0)) {
+            studio.say("Der Abstand der Höhenlinien braucht eine Zahl größer als 0; leer heißt passend zum Raster", Studio.Tone.ERROR);
+            sync();
+        } else if (v != l.getStyle().lines().interval()) {
+            style(s -> s.withLines(s.lines().withInterval(v)));
         }
     }
 
@@ -232,9 +318,15 @@ final class LayerSettings extends JPanel {
     /** Was sich bei dieser Ebene als Darstellung anbietet. */
     static List<Style.Mode> modes(Layer l) {
         List<Style.Mode> out = new ArrayList<>(List.of(Style.Mode.RAMP, Style.Mode.CLASSES));
-        if (l != null && l.isReady() && l.getFile() != null) {
+        if (l != null && l.isReady()) {
             RasterMetadataDTO m = l.getRaster().getMetadata();
             Appearance a = m.getAppearance();
+            if (m.getAnalysis() != null ? !m.getAnalysis().isAngle() && !a.greyImage() : !a.greyImage() && a.colourTable() == null) {
+                out.add(Style.Mode.LINES);
+            }
+            if (m.getAnalysis() != null || l.getFile() == null) {
+                return out;
+            }
             if (m.getBandCount() > 2 || a.colourBands() != null) {
                 out.add(0, Style.Mode.PICTURE);
             }
@@ -259,6 +351,42 @@ final class LayerSettings extends JPanel {
             boolean picture = ready && s.mode() == Style.Mode.PICTURE;
             boolean table = ready && s.mode() == Style.Mode.TABLE;
             boolean divided = ready && s.mode() == Style.Mode.CLASSES;
+            boolean lines = ready && s.mode() == Style.Mode.LINES;
+            boolean inked = lines && s.lines().ink() != Style.Ink.PALETTE;
+            Analysis made = ready ? l.getAnalysis() : null;
+            Colouring c = ready ? studio.stage.getColouring(l) : null;
+
+            variantRow.setVisible(made != null);
+            gradientRow.setVisible(made != null && made.kind().usesGradient());
+            fromRow.setVisible(made != null && made.usesAzimuth());
+            heightRow.setVisible(made != null && made.usesAltitude());
+            factorRow.setVisible(made != null && made.kind() == Analysis.Kind.HILLSHADE);
+            if (made != null) {
+                kind.setText("Auswertung: " + made.kind());
+                kind.setToolTipText(made.variant().hint());
+                choose(variant, made.kind().variants().toArray(), made.variant());
+                variant.setVisible(made.kind().variants().size() > 1);
+                variant.setToolTipText(made.variant().hint());
+                gradient.setSelectedItem(made.gradient());
+                gradient.setToolTipText(made.gradient().hint());
+                describeLight(made);
+                follow(from, made.azimuth());
+                follow(height, made.altitude());
+                follow(factor, Math.round(made.factor() * TENTHS));
+            }
+            linesRow.setVisible(lines);
+            if (lines) {
+                String unit = meta.getUnit().isEmpty() ? "" : " " + meta.getUnit();
+                double step = c.getContour().step();
+                intervalLabel.setText("Abstand: " + Decoration.label(step, step) + unit + (s.lines().interval() > 0 ? "" : ", passend zum Raster"));
+                if (!interval.isFocusOwner()) {
+                    interval.setText(s.lines().interval() > 0 ? FileReport.number(s.lines().interval()) : "");
+                }
+                ink.setSelectedItem(s.lines().ink());
+                widthLabel.setText("Strichstärke " + FileReport.number(s.lines().width()));
+                follow(width, Math.round(s.lines().width() * TENTHS));
+                labels.setSelected(s.lines().labels());
+            }
 
             modeRow.setVisible(ready);
             choose(mode, modes(l).toArray(), s.mode());
@@ -271,7 +399,7 @@ final class LayerSettings extends JPanel {
                     choose(colours[i], names, names[Math.min(s.bands()[i], names.length - 1)]);
                 }
             }
-            paletteRow.setVisible(!picture && !table);
+            paletteRow.setVisible(!picture && !table && !inked);
             palette.setEnabled(l != null);
             reversed.setEnabled(ready);
             reversed.setSelected(s.reversed());
@@ -291,24 +419,19 @@ final class LayerSettings extends JPanel {
             classesLabel.setText("Höchstens " + s.classes() + " Klassen");
             classesLabel.setVisible(counted);
             classes.setVisible(counted);
-            if (!classes.getValueIsAdjusting()) {
-                classes.setValue(s.classes());
-            }
-            stretchRow.setVisible(ready && !table && !(divided && !counted));
+            follow(classes, s.classes());
+            stretchRow.setVisible(ready && !table && !(divided && !counted) && !inked && !(made != null && made.isAngle()));
             stretch.setSelectedItem(s.stretch());
             limits.setVisible(stretchRow.isVisible() && s.stretch() == Style.Stretch.MANUAL);
             if (!low.isFocusOwner() && !high.isFocusOwner()) {
                 low.setText(FileReport.number(s.low()));
                 high.setText(FileReport.number(s.high()));
             }
-            Colouring c = ready ? studio.stage.getColouring(l) : null;
             legend.set(ready && !picture ? l : null, c);
-            legend.setVisible(ready && !picture);
+            legend.setVisible(ready && !picture && !inked);
             opacityRow.setVisible(ready);
             opacityLabel.setText("Deckkraft " + Math.round(s.opacity() * 100) + " %");
-            if (!opacity.getValueIsAdjusting()) {
-                opacity.setValue(Math.round(s.opacity() * 100));
-            }
+            follow(opacity, Math.round(s.opacity() * 100));
             relief.setVisible(ready && !picture && !s.isCategories());
             relief.setSelected(ready && l.isRelief());
             if (ready) {
@@ -324,6 +447,13 @@ final class LayerSettings extends JPanel {
         }
         revalidate();
         repaint();
+    }
+
+    /** Stellt einen Regler, außer er wird gerade gezogen. */
+    private static void follow(FSlider slider, int value) {
+        if (!slider.getValueIsAdjusting()) {
+            slider.setValue(value);
+        }
     }
 
     /** Füllt eine Auswahl neu, aber nur, wenn sich ihre Einträge geändert haben; sonst klappte eine offene Liste zu. */
@@ -386,11 +516,12 @@ final class LayerSettings extends JPanel {
                 double b = steps.isEmpty() ? colours.getRange().getClipMax() : steps.get(steps.size() - 1).high();
                 String unit = layer.getRaster().getMetadata().getUnit();
                 boolean middle = steps.isEmpty();
+                unit = unit.isEmpty() || unit.equals("°") ? unit : " " + unit;
                 for (int i = 0; i < 3; i++) {
                     if (i == 1 && !middle) {
                         continue; // Klassen sind hier gleich breit gezeichnet, dazwischen stimmte der Wert nicht
                     }
-                    String t = number(a + (b - a) * i / 2, b - a) + (i == 2 && !unit.isEmpty() ? " " + unit : "");
+                    String t = number(a + (b - a) * i / 2, b - a) + (i == 2 ? unit : "");
                     int x = i * (w - 1) / 2;
                     g.drawLine(x, 20, x, 24);
                     g.drawString(t, i == 0 ? 0 : i == 1 ? x - fm.stringWidth(t) / 2 : w - fm.stringWidth(t), 37);

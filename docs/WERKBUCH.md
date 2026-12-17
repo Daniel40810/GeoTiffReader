@@ -10,13 +10,13 @@ Programme. Die mitgelieferte Datei ist nur ein Beispiel; nichts im Programm darf
 
 ## Woran sich „Goldstandard“ misst
 
-| Maßstab | Ziel | Zu Beginn | Nach Phase 5 |
+| Maßstab | Ziel | Zu Beginn | Nach Phase 6 |
 |---|---|---|---|
 | **Lesen** | alle Testvarianten zellgenau wie GDAL | 15 von 30 | **30 von 30**, erweitert 102 von 102 |
 | **Koordinatensystem** | EPSG-Nummer erkannt, Koordinate auf 1/10 Zelle genau | EPSG in 0 von 30, Lage in 3 Varianten falsch | **6278 Systeme** gerechnet, Abweichung von PROJ unter 1 mm; Lage in allen Dateien richtig |
 | **Große Dateien** | 10 000 × 10 000 Zellen: erstes Bild unter 1 s, höchstens 1 GB Speicher | 10 bis 12 s bis zum ersten Bild, bis 1,2 GB | **0,5 bis 0,7 s** bis zum ersten Bild bei frisch gestartetem Java, 0,05 bis 0,5 s im laufenden Programm; höchstens **0,6 GB**, mit vier solchen Dateien nacheinander 0,7 GB, auch bei Farbbildern mit drei Bändern |
 | **Darstellen** | Höhenraster, Luftbild und Satellitenszene in den richtigen Farben an der richtigen Stelle | ein Band, nur 3D | **jeder Bildpunkt** der Karte stimmt mit der Formel überein, höchstens 2 von 255 Stufen Abweichung; Karte und Gelände decken sich |
-| **Rechnen** | Slope, Aspect und Co. wie GDAL, Abweichung unter 0,01° | nicht vorhanden | unverändert |
+| **Rechnen** | Slope, Aspect und Co. wie GDAL, Abweichung unter 0,01° | nicht vorhanden | **14 Auswertungen** Zelle für Zelle gleich: Neigung auf 0,004°, Richtung auf 0,0001°, Schummerung auf eine von 255 Stufen; 10 000 × 10 000 Zellen: erstes Bild nach 0,7 bis 1,0 s, ganz gerechnet nach 5 bis 7 s auf zwei Prozessorkernen |
 | **Schreiben** | GDAL und QGIS lesen jede exportierte Datei fehlerfrei | nur PNG ohne Lage | unverändert |
 | **Bedienung** | nichts friert ein, lange Vorgänge abbrechbar, jede Funktion über Menü und Taste | drei Knöpfe, kein Menü | **jede Funktion** über Menü, Taste und Befehlssuche; alles Langsame läuft im Hintergrund, das Lesen großer Dateien lässt sich anhalten |
 
@@ -114,13 +114,37 @@ Farbe er haben muss. Den Unterbau, das Programm ohne Bildschirm, teilt sich der 
 | Fremde und große Dateien | 97 Testdateien aus Phase 1; Farbbild mit 8 000 × 8 000 Zellen |
 | Dauerlauf | acht Sekunden zufällige Handgriffe an Darstellung, Ansicht und Ebenen |
 
+## Prüfreihe Auswertung
+
+`test/com/dan/studio/Phase6Check.java`, in NetBeans mit Umschalt+F6, Dauer 30 bis 100 Sekunden, braucht vorübergehend rund
+400 MB im Ordner für Zwischendateien. Sollwerte von GDAL 3.12 in `test/daten/auswertung`, erzeugt mit
+`tools/pruefdaten_auswertung.py`. Den Unterbau teilt sich der Lauf mit Phase 4 und 5.
+
+| Gruppe | Umfang |
+|---|---|
+| Gegen GDAL | 14 Auswertungen auf 7 Rastern (mit Löchern, 5 × 12 m, ganze Zahlen, UTM, Länge und Breite, Web-Mercator), jede Zelle außer den vier Ecken |
+| Höhenlinien gegen GDAL | 556 Linien, zusammen 12 100 Zellen lang: kein Punkt daneben, auch am Rand und neben Löchern |
+| Kennzahlen gegen GDAL | Grenzen, Mittel, Standardabweichung und sieben Histogramme Klasse für Klasse |
+| Körper | schiefe Ebene in acht Lagen; Raster von 45° bis 70° Nord; Kugel, Schale, Walze, Kegel und Sattel für die Krümmung, die GDAL nicht kennt |
+| Große Raster | 4,9 Millionen Zellen gegen eine zweite, einfache Rechnung, Übersichten, Lücken ohne Vermerk; 10 000 × 10 000 Zellen mit höchstens 768 MB |
+| Im Programm | Ebenen, Farben je Bildpunkt, Linien je Bildpunkt, Beschriftung, Gelände, Einstellungen, Statistikfenster, Projekt, 25 verfälschte Projekte, Dauerlauf |
+
+**Wo das Ergebnis bewusst von GDAL abweicht:**
+
+- Gerechnet wird mit Metern am Boden, nicht mit Kartenmetern. Für den Vergleich bekommt GDAL dasselbe Maß vorgegeben
+  (`-xscale`, `-yscale`). Ohne diese Angabe zeigt es in Web-Mercator bei 54° Nord 19° statt 30°.
+- In Länge und Breite hat jede Zeile ihre eigene Zellbreite; GDAL nimmt eine für das ganze Raster.
+- Hangrichtung und weiche Schummerung stimmen auch bei Zellen, die nicht quadratisch sind, und bei gedrehten Rastern.
+- In den vier Ecken wird nach beiden Seiten ergänzt. Eine schiefe Ebene hat dadurch überall dieselbe Neigung.
+- In Sattelfeldern entscheidet die Höhe der Mitte, welche Höhenlinien zusammengehören; GDAL verbindet immer gleich.
+
 ## Aufbau
 
 | Schicht | Aufgabe | Kennt |
 |---|---|---|
 | **Koordinaten** (`com.dan.crs`) | Register, Projektionen, Wechsel des Bezugssystems | nur Java |
 | **GeoTIFF** (`com.dan.geotiff`) | Dateien und Begleitdateien lesen, später schreiben | Koordinaten |
-| **Raster** (`com.dan.raster`) | Öffnen, Übersichten und Ausschnitte, Lage und Maße am Boden, Statistik, Auswertungen | GeoTIFF, Koordinaten |
+| **Raster** (`com.dan.raster`) | Öffnen, Übersichten und Ausschnitte, Lage und Maße am Boden, Auswertungen, Höhenlinien, Statistik | GeoTIFF, Koordinaten |
 | **Ebenen** (`com.dan.layer`) | Liste der geöffneten Raster, Laden im Hintergrund, Darstellung und Farben, gemeinsamer Stand beider Ansichten (`Stage`) | Raster |
 | **Karte** (`com.dan.map`) | Ebenen von oben gezeichnet, umgerechnet auf ein gemeinsames Maß; Legende, Maßstab, Nordpfeil | Ebenen, Swing |
 | **Gelände** (`com.dan.f3dterrain`) | Szene aus allen sichtbaren Ebenen, Netz, Licht, Bild; die Karte dient als Auflage | Karte, Ebenen, Swing |
@@ -171,9 +195,11 @@ Jede Phase ist eine eigene Lieferung, die das Programm lauffähig hinterlässt, 
   Ebenenliste; Regler wirken schon während des Ziehens auf das Bild
 - **Fertig, wenn** Höhenraster, Luftbild und Satellitenszene gleichermaßen richtig erscheinen
 
-### Phase 6: Auswertung
+### Phase 6: Auswertung (erledigt 17.12.2026)
 - Slope, Aspect, Schummerung, Rauheit, Krümmung, Höhenlinien, Histogramm und Statistik
 - Gerechnet auf dem vollen Raster, mit echter Zellgröße; jedes Ergebnis ist eine eigene Ebene
+- Dazugekommen: Lageindex (TPI); Maß, Verfahren und Licht nachträglich änderbar; Höhenlinien auch auf dem Gelände; zwei
+  Paletten für Steilheit und Himmelsrichtung; Auswertungen im Menü der rechten Maustaste
 - **Fertig, wenn** die Werte mit GDAL übereinstimmen
 
 ### Phase 7: Werkzeuge
@@ -234,6 +260,19 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
   `build.xml` (für die `.exe`) und in `nbproject/project.properties` (für Run). Ohne die ersten beiden reserviert Java auf
   einem Rechner mit 64 GB gleich 1 GB und mehr, ohne es zu brauchen; die anderen geben freien Speicher früher zurück. Eine
   feste Obergrenze gibt es nicht, damit auch ungewöhnlich gebaute Dateien aufgehen.
+- **Eine Auswertung ist ein Rechenweg, keine Datei:** Im Projekt steht, was aus welchem Band zu rechnen ist. Jeder Ausschnitt
+  entsteht bei Bedarf aus den Höhen, die Übersicht im Hintergrund, genau wie beim Lesen einer Datei. Deshalb braucht das
+  Ergebnis keinen Platz auf der Platte, passt immer zu den Höhen und lässt sich nachträglich ändern. Als Datei
+  herausschreiben kann man es ab Phase 8.
+- **Grundlage ist immer die Datei:** Ist eine Auswertung ausgewählt, rechnet die nächste mit denselben Höhen, nicht mit deren
+  Ergebnis. Eine Hangrichtung der Hangneigung will fast nie jemand, beides nebeneinander dagegen oft.
+- **Übersichten mitteln das Ergebnis**, nicht die Höhen; sonst würde das Gelände beim Herauszoomen scheinbar flacher.
+  Himmelsrichtungen werden als Richtungen gemittelt.
+- **Höhenlinien sind eine Darstellung** der Höhen und entstehen für den sichtbaren Ausschnitt. Wird es zu eng, bleibt nur jede
+  vierte oder fünfte, dann jede achte oder zehnte und so weiter.
+- **Krümmung** nach Evans (Fläche zweiten Grades durch neun Zellen), als Kehrwert des Radius in 1/m; gewölbt ist positiv.
+- **Projektdateien** mit Auswertungen oder Höhenlinien tragen die Fassung 2. Ohne sie bleibt es bei 1, dann öffnet sie auch
+  das Programm aus Phase 5.
 - **LERC, WebP und andere seltene Verfahren** laufen über ein installiertes GDAL oder QGIS, alles Gängige ist eingebaut.
 
 ## Stand
@@ -247,3 +286,4 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
 | 17.12.2026 | **Phase 3:** große Dateien ohne Wartezeit, Verschieben und Zoom bis zur Zelle, weiche Schummerung, kleiner Speicherbedarf |
 | 17.12.2026 | **Phase 4:** neues Programmfenster mit Menü, Tasten und Befehlssuche, Ebenen in einer gemeinsamen Szene, Koordinate und Wert unter der Maus, Projekt und Sitzung, Ziehen und Ablegen |
 | 17.12.2026 | **Phase 5:** Karte neben dem Gelände, beide gekoppelt; Farbbilder, Klassen und Farbtabellen, Deckkraft, Legende, Maßstab, Nordpfeil; Luftbild und Satellitenszene auf dem Gelände |
+| 17.12.2026 | **Phase 6:** Hangneigung, Hangrichtung, Schummerung, Rauheit, Lageindex und Krümmung als eigene Ebenen; Höhenlinien auf Karte und Gelände; Statistik und Histogramm |

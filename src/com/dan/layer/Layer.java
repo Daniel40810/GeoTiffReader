@@ -3,12 +3,14 @@ package com.dan.layer;
 import java.io.File;
 
 import com.dan.fdal.color.PaletteDTO;
+import com.dan.raster.Analysis;
 import com.dan.raster.Appearance;
 import com.dan.raster.Picture;
 import com.dan.raster.Raster;
 
 /**
- * Eine Ebene: ein Band einer Rasterdatei mit Name, Sichtbarkeit und Farben.
+ * Eine Ebene: ein Band einer Rasterdatei oder eine Auswertung davon, mit Name,
+ * Sichtbarkeit und Farben.
  * Geändert wird sie nur über {@link LayerStack} und {@link LayerLoader}, damit
  * alle Ansichten davon erfahren; gelesen im Oberflächen-Thread.
  */
@@ -52,6 +54,8 @@ public final class Layer {
     Source source;
     String name;
     int band;
+    /** Was aus dem Band gerechnet wird, oder {@code null}, wenn die Werte selbst zu sehen sind. */
+    Analysis analysis;
     boolean visible = true;
     /** {@code null}, bis die Datei geöffnet ist und ihre eigene Vorgabe gilt. */
     Style style;
@@ -80,11 +84,22 @@ public final class Layer {
      * @param style       {@code null}: wie die Datei es nahelegt
      */
     public Layer(Source source, int band, String paletteName, Style style) {
+        this(source, band, paletteName, style, null);
+    }
+
+    /** @param analysis {@code null}: die Werte der Datei selbst */
+    public Layer(Source source, int band, String paletteName, Style style, Analysis analysis) {
         this.source = source;
         this.band = band;
         this.paletteName = paletteName;
         this.style = style;
-        this.name = source.title();
+        this.analysis = analysis;
+        this.name = title();
+    }
+
+    /** Der Name, solange der Benutzer keinen anderen vergibt. */
+    String title() {
+        return analysis == null ? source.title() : analysis.kind() + " · " + source.title();
     }
 
     public Source getSource() { return source; }
@@ -92,6 +107,9 @@ public final class Layer {
     public String getName() { return name; }
 
     public int getBand() { return band; }
+
+    /** Was aus dem Band gerechnet wird, oder {@code null}. */
+    public Analysis getAnalysis() { return analysis; }
 
     public boolean isVisible() { return visible; }
 
@@ -145,8 +163,11 @@ public final class Layer {
             return false;
         }
         Appearance a = raster.getMetadata().getAppearance();
-        return getStyle().relief() != null ? getStyle().relief() : hasScale() && !a.greyImage() && a.colourBands() == null;
+        return getStyle().relief() != null ? getStyle().relief() : hasScale() && !a.greyImage() && a.colourBands() == null && !isLines();
     }
+
+    /** {@code true}: Zu sehen sind nur Höhenlinien, dazwischen ist die Ebene durchsichtig. */
+    public boolean isLines() { return getStyle().mode() == Style.Mode.LINES; }
 
     /** Schließt, was geöffnet ist. */
     void drop() {

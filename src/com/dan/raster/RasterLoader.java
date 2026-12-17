@@ -41,6 +41,22 @@ public final class RasterLoader {
         }
     }
 
+    /** Öffnet eine Datei und zeigt statt des Bandes eine Auswertung davon. */
+    public static Raster load(Path path, int band, Analysis analysis) throws IOException {
+        GeoTiffFile file = GeoTiffFile.open(path);
+        try {
+            Raster heights = prepare(file, band, false, 1, null);
+            heights.openForAnalysis();
+            if (heights.isComplete()) {
+                file.close();
+            }
+            return analyse(heights, analysis);
+        } catch (IOException | RuntimeException | Error ex) {
+            file.close();
+            throw ex;
+        }
+    }
+
     /** Wie {@link #load(Path, int)} mit einer schon geöffneten Datei, die der Aufrufer erst nach dem Raster schließt. */
     public static Raster load(GeoTiffFile file, int band) throws IOException {
         return load(file, band, false, 1, null);
@@ -52,6 +68,12 @@ public final class RasterLoader {
      * @param like       ein schon geöffnetes Band derselben Datei oder {@code null}
      */
     static Raster load(GeoTiffFile file, int band, boolean categories, int share, Raster like) throws IOException {
+        Raster raster = prepare(file, band, categories, share, like);
+        raster.open(like);
+        return raster;
+    }
+
+    private static Raster prepare(GeoTiffFile file, int band, boolean categories, int share, Raster like) throws IOException {
         Raster.checkBand(file, band);
         GeoReference geo = file.getGeoReference();
         double[] t = geo.getTransform();
@@ -67,9 +89,27 @@ public final class RasterLoader {
         RasterMetadataDTO meta = new RasterMetadataDTO(file.getPath().getFileName().toString(), geo.getEpsg(),
                 RasterLocation.of(geo, file.getWidth(), file.getHeight(), flipX, flipY), band, bandNames(file), unit,
                 like != null ? like.getMetadata().getAppearance() : Appearance.of(file));
-        Raster raster = new Raster(file, band, meta, flipX, flipY, categories, share);
-        raster.open(like);
-        return raster;
+        Mix mix = categories || meta.getAppearance().colourTable() != null ? Mix.NEAREST : Mix.MEAN;
+        return new Raster(new FileCells(file, band), meta, flipX, flipY, mix, share);
+    }
+
+    /**
+     * Eine Auswertung eines geöffneten Rasters, selbst wieder ein Raster mit denselben Zellen. Es übernimmt {@code source}
+     * und schließt es mit.
+     */
+    public static Raster analyse(Raster source, Analysis analysis) throws IOException {
+        Raster r = new Raster(new AnalysisCells(source, analysis), source.getMetadata().of(analysis), source.isFlippedX(), source.isFlippedY(),
+                analysis.mix(), 1);
+        try {
+            r.open(null);
+            if (r.isComplete()) {
+                r.release();
+            }
+            return r;
+        } catch (IOException | RuntimeException | Error ex) {
+            r.close();
+            throw ex;
+        }
     }
 
     /** Anzeigenamen der Bänder, etwa „Band 1: Rot“. */

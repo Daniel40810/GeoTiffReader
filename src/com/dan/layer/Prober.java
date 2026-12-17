@@ -69,13 +69,16 @@ public final class Prober {
         int mine = ++number;
         SceneFrame frame = stage.getFrame();
         List<Target> targets = new ArrayList<>();
+        int solid = 0;
         if (frame != null) {
             for (Layer l : stage.getStack().getVisible()) {
                 RasterLocation location = l.getRaster().getMetadata().getLocation();
                 SceneFrame.Placement p = frame.place(location);
                 double[] c = p.cell(x, y);
                 if (c[0] >= 0 && c[1] >= 0 && c[0] < location.getWidth() && c[1] < location.getHeight()) {
-                    targets.add(new Target(l, l.getRaster(), l.getPicture(), p, (int) c[0], (int) c[1], l.isRelief()));
+                    // Durch Höhenlinien schaut man hindurch; sie zählen nur, wenn darunter nichts liegt
+                    targets.add(l.isLines() ? targets.size() : solid, new Target(l, l.getRaster(), l.getPicture(), p, (int) c[0], (int) c[1], l.isRelief()));
+                    solid += l.isLines() ? 0 : 1;
                 }
             }
         }

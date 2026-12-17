@@ -33,7 +33,6 @@ import com.dan.layer.Prober;
 import com.dan.layer.SceneFrame;
 import com.dan.layer.Stage;
 import com.dan.layer.Stage.ViewState;
-import com.dan.raster.FileReport;
 import com.dan.raster.Picture;
 import com.dan.raster.Raster;
 import com.dan.raster.RasterGrid;
@@ -772,7 +771,7 @@ public final class MapCanvas extends JPanel implements Stage.View {
             g.setColor(bright > 120 ? new Color(0, 0, 0, 200) : new Color(255, 255, 255, 220));
             for (int k = 0; k < n.grids.length; k++) {
                 float w = n.grids[k].values()[i];
-                String t = w != w ? "–" : FileReport.number(w);
+                String t = w != w ? "–" : n.item.raster().getMetadata().format(w);
                 if (fm.stringWidth(t) > cw - 4) {
                     t = String.format(Locale.GERMANY, "%.4g", w);
                 }

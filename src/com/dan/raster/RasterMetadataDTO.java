@@ -13,6 +13,7 @@ public final class RasterMetadataDTO {
     private final String[] bandNames;
     private final String unit;
     private final Appearance appearance;
+    private final Analysis analysis;
 
     /**
      * @param epsg       EPSG-Nummer oder 0
@@ -23,6 +24,11 @@ public final class RasterMetadataDTO {
      * @param appearance Hinweise der Datei auf ihre Darstellung
      */
     public RasterMetadataDTO(String sourceName, int epsg, RasterLocation location, int band, String[] bandNames, String unit, Appearance appearance) {
+        this(sourceName, epsg, location, band, bandNames, unit, appearance, null);
+    }
+
+    private RasterMetadataDTO(String sourceName, int epsg, RasterLocation location, int band, String[] bandNames, String unit, Appearance appearance,
+                              Analysis analysis) {
         this.sourceName = sourceName;
         this.epsg = epsg;
         this.location = location;
@@ -30,6 +36,12 @@ public final class RasterMetadataDTO {
         this.bandNames = bandNames.clone();
         this.unit = unit;
         this.appearance = appearance;
+        this.analysis = analysis;
+    }
+
+    /** Dasselbe Band, aber gezeigt wird eine Auswertung davon. */
+    RasterMetadataDTO of(Analysis a) {
+        return new RasterMetadataDTO(sourceName, epsg, location, band, bandNames, a.unit(unit), a.appearance(), a);
     }
 
     public String getSourceName() { return sourceName; }
@@ -43,6 +55,19 @@ public final class RasterMetadataDTO {
     public String getBandName() { return bandNames[band]; }
     public String getUnit() { return unit; }
     public Appearance getAppearance() { return appearance; }
+
+    /** Die Auswertung, aus der die Werte stammen, oder {@code null}, wenn sie so in der Datei stehen. */
+    public Analysis getAnalysis() { return analysis; }
+
+    /** Ein Wert ohne Einheit; gerechnete mit so vielen Stellen, wie sie hergeben. */
+    public String format(float v) {
+        return analysis == null || v != v ? FileReport.number(v) : analysis.format(v);
+    }
+
+    /** Ein Wert mit Einheit; Gradzeichen stehen ohne Abstand. */
+    public String formatWithUnit(float v) {
+        return format(v) + (unit.isEmpty() ? "" : unit.equals("°") ? unit : " " + unit);
+    }
 
     /** Meter je Höheneinheit; ohne Angabe gelten die Werte als Meter. {@code NaN}: Die Einheit ist keine Länge (etwa % oder °C). */
     public double getMetresPerValue() {

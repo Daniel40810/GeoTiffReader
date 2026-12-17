@@ -15,6 +15,7 @@ import com.dan.flabel.FLabel;
 import com.dan.fslider.FSlider;
 import com.dan.layer.Exaggeration;
 import com.dan.layer.Stage;
+import com.dan.raster.CoordinateText;
 
 /** Was für beide Ansichten gilt: Überhöhung, Licht, gemeinsame Farbskala, Einblendungen. */
 final class DisplayPanel {
@@ -109,7 +110,7 @@ final class DisplayPanel {
             altitude.setValue(Math.round(r.getAltitude()));
             azimuth.setEnabled(r.isLight());
             altitude.setEnabled(r.isLight());
-            azimuthLabel.setText("Licht aus " + direction(r.getAzimuth()) + ", " + Math.round(r.getAzimuth()) + "°");
+            azimuthLabel.setText("Licht aus " + CoordinateText.direction(r.getAzimuth()) + ", " + Math.round(r.getAzimuth()) + "°");
             altitudeLabel.setText("Höhe über dem Horizont: " + Math.round(r.getAltitude()) + "°");
             common.setSelected(r.isCommonRange());
             legend.setSelected(studio.settings.isShown(StudioSettings.Extra.LEGEND));
@@ -118,11 +119,6 @@ final class DisplayPanel {
         } finally {
             syncing = false;
         }
-    }
-
-    private static String direction(float azimuth) {
-        String[] names = {"Norden", "Nordosten", "Osten", "Südosten", "Süden", "Südwesten", "Westen", "Nordwesten"};
-        return names[Math.floorMod(Math.round(azimuth / 45), 8)];
     }
 
     private static JPanel column() {
