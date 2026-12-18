@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/Version-1.0.0-DDB45C?style=for-the-badge" alt="Version 1.0.0">
   <img src="https://img.shields.io/badge/Java-21-DE9150?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 21">
   <img src="https://img.shields.io/badge/Swing-F--Style-23A39D?style=for-the-badge" alt="Swing, F-Style">
   <img src="https://img.shields.io/badge/GeoTIFF-3D-6FB06A?style=for-the-badge" alt="GeoTIFF in 3D">
@@ -19,7 +20,8 @@
   <a href="#bedienung">Bedienung</a> ·
   <a href="#oracle">Oracle</a> ·
   <a href="#aufbau">Aufbau</a> ·
-  <a href="#grenzen">Grenzen</a>
+  <a href="#grenzen">Grenzen</a> ·
+  <a href="#lizenz">Lizenz</a>
 </p>
 
 **GeoTIFF Studio** öffnet GeoTIFF-Raster jeder gängigen Bauart, gibt Auskunft über ihren Inhalt, rechnet ihre
@@ -32,10 +34,11 @@ mit hundert Millionen Zellen erscheinen in rund einer Sekunde. Geschrieben in Ja
 ohne Grafikkarte und ohne 3D-Bibliothek.
 
 Zum Start braucht das Programm nichts außer sich selbst: Ein Beispielraster und eine Höhenpalette sind eingebaut,
-Oracle und GDAL sind optional. Das Programm wächst weiter; Ziel und Fahrplan stehen im [Werkbuch](docs/WERKBUCH.md).
+Oracle und GDAL sind optional. Dies ist **Version 1.0.0**; wie sie in zehn Phasen entstand und woran sie gemessen wird, steht
+im [Werkbuch](docs/WERKBUCH.md). Im Programm erklärt `F1` alles Weitere.
 
 <p align="center">
-  <img src="docs/bilder/studio.png" width="920" alt="Programmfenster mit Karte und 3D-Gelände einer Bergkette bei Jacksboro, Tennessee; eine gemessene Strecke mit drei Stücken liegt in beiden Ansichten, rechts stehen Länge, Luftlinie und Richtung">
+  <img src="docs/bilder/studio.png" width="920" alt="Programmfenster mit Karte und 3D-Gelände einer Bergkette bei Jacksboro, Tennessee; eine gemessene Strecke mit drei Stücken liegt in beiden Ansichten, rechts stehen Länge, letztes Stück, Luftlinie und Richtung">
 </p>
 
 ---
@@ -49,7 +52,7 @@ Mauszeiger ist in beiden zu sehen. Mit `F9` und `Umschalt+F9` füllt eine von ih
 wieder beide. Legende, Maßstab und Nordpfeil stehen mit im Bild, auch im gespeicherten.
 
 <p align="center">
-  <img src="docs/bilder/karte.png" width="920" alt="Drei Karten: Höhenraster mit Farbverlauf, Satellitenszene in natürlichen Farben und dieselbe Szene mit Infrarot als Falschfarbenbild">
+  <img src="docs/bilder/karte.png" width="920" alt="Drei Karten derselben Gegend: Höhen mit Farbverlauf und Schummerung, eine Satellitenszene in natürlichen Farben und dieselbe Szene mit Infrarot als Falschfarbenbild">
 </p>
 
 ### 📐 Auswertung
@@ -86,7 +89,7 @@ wird es beim Herauszoomen zu eng, bleiben nur die starken stehen. Farbe und Stri
 gefärbt.
 
 <p align="center">
-  <img src="docs/bilder/hoehenlinien.png" width="920" alt="Höhenlinien auf der schattierten Karte mit beschrifteten Linien, auf dem farbigen 3D-Gelände und allein auf grauem Gelände">
+  <img src="docs/bilder/hoehenlinien.png" width="920" alt="Höhenlinien auf der farbigen Karte mit Beschriftung, auf dem 3D-Gelände und allein, nach der Höhe gefärbt">
 </p>
 
 ### 📊 Statistik und Histogramm
@@ -97,7 +100,7 @@ Tabelle in die Zwischenablage. Bei Himmelsrichtungen steht dort die mittlere Ric
 zwischen 350° und 10° auf Süden käme.
 
 <p align="center">
-  <img src="docs/bilder/statistik.png" width="620" alt="Fenster Statistik und Histogramm einer Hangneigung: Balken von hellgrün bis dunkelviolett, darunter neun Kennzahlen">
+  <img src="docs/bilder/statistik.png" width="920" alt="Fenster Statistik und Histogramm einer Hangneigung: Balken von hellgrün bis dunkelviolett, darunter neun Kennzahlen">
 </p>
 
 ### 📏 Messen und zuschneiden
@@ -121,7 +124,7 @@ Stelle auch in Karte und Gelände. Eine zweite Ebene legt sich als Linie darübe
 Zeit.
 
 <p align="center">
-  <img src="docs/bilder/hoehenprofil.png" width="620" alt="Fenster Höhenprofil: ein Schnitt durch mehrere Bergrücken über 25 Kilometer, darunter elf Kennzahlen wie Anstieg, Abstieg und steilstes Stück">
+  <img src="docs/bilder/hoehenprofil.png" width="920" alt="Fenster Höhenprofil: ein Schnitt über 23 Kilometer durch zwei Gelände im Vergleich, darunter Kennzahlen wie Anstieg, Abstieg und steilstes Stück">
 </p>
 
 ### 🧊 Volumen
@@ -145,7 +148,7 @@ Raster verschiedene Zellen oder Koordinatensysteme, rechnet das Programm sie vor
 der Formel nicht stimmt, steht gleich darunter.
 
 <p align="center">
-  <img src="docs/bilder/rechner.png" width="920" alt="Unterschied zweier Gelände in Blau und Rot auf dem Relief, nur steile Hänge über 500 Meter als Karte, und dasselbe Gelände mit Zellen von 900 Metern">
+  <img src="docs/bilder/rechner.png" width="920" alt="Unterschied zweier Gelände in Blau und Rot auf der Schummerung, nur Höhen über 700 Meter auf der Schummerung, und dasselbe Gelände mit Zellen von 900 Metern">
 </p>
 
 | Formel | Ergebnis |
@@ -216,7 +219,7 @@ Die Farbskala reicht vom tiefsten bis zum höchsten Punkt; einzelne Ausreißer b
 Höhen sind, gilt das 2. bis 98. Perzentil. Beides lässt sich ändern, auch mit eigenen Grenzen.
 
 <p align="center">
-  <img src="docs/bilder/klassen.png" width="920" alt="Höhen in Klassen zu 500 Metern, Landbedeckung mit 60 Prozent Deckkraft über der Schummerung, und stark vergrößerte Zellen mit ihren Werten">
+  <img src="docs/bilder/klassen.png" width="920" alt="Höhen in acht Klassen, Landbedeckung mit 60 Prozent Deckkraft über der Schummerung, und stark vergrößerte Zellen mit ihren Werten">
 </p>
 
 ### 🗂️ Ebenen
@@ -227,7 +230,7 @@ Passen zwei Ebenen nicht in ein Bild, weil sie weit auseinanderliegen oder einer
 eine davon aus und sagt, warum.
 
 <p align="center">
-  <img src="docs/bilder/ebenen.png" width="920" alt="Vier Kacheln als ein Gelände, mit vier verschiedenen Paletten und mit einer ausgeblendeten Kachel">
+  <img src="docs/bilder/ebenen.png" width="920" alt="Vier Kacheln als ein Gelände, dieselben Kacheln mit vier verschiedenen Paletten und mit einer ausgeblendeten Kachel">
 </p>
 
 ### 🧷 Projekt und Sitzung
@@ -238,12 +241,23 @@ speicherst du als Projektdatei (`.gtstudio`). Sie merkt sich die Orte der Dateie
 
 ### ⌨️ Befehle
 
-Jede Funktion steht im Menü und hat eine Taste; `F1` zeigt alle. Mit `Strg+K` suchst du einen Befehl oder eine Palette
-nach dem Namen. Die Statuszeile nennt Koordinate, Wert und Zelle unter der Maus; ein Klick darauf wechselt zwischen dem
+Jede Funktion steht im Menü und hat eine Taste; `Umschalt+F1` zeigt alle. Mit `Strg+K` suchst du einen Befehl oder eine
+Palette nach dem Namen. Die Statuszeile nennt Koordinate, Wert und Zelle unter der Maus; ein Klick darauf wechselt zwischen dem
 System der Datei und Länge und Breite.
 
 <p align="center">
   <img src="docs/bilder/befehle.png" width="920" alt="Befehlssuche über dem Programmfenster mit den Befehlen zum Messen und ihren Tasten">
+</p>
+
+### ❓ Hilfe
+
+`F1` öffnet die Hilfe im Programm, ohne Internet: 24 Kapitel vom ersten Öffnen bis zu Oracle, durchsuchbar, auch ohne
+Umlaute. Die Fundstellen sind markiert, `Eingabe` springt zur nächsten. Die Tastenliste und die Funktionen des
+Rasterrechners entstehen aus dem Programm selbst und stimmen deshalb immer. `Strg+F1` zeigt Version, Urheber, die Quellen
+fremder Daten und wo die Einstellungen liegen.
+
+<p align="center">
+  <img src="docs/bilder/hilfe.png" width="920" alt="Fenster Hilfe mit der Suche nach Höhenlinien, markierten Fundstellen und den passenden Kapiteln, daneben das Fenster Über GeoTIFF Studio mit Symbol, Version 1.0.0 und Quellen">
 </p>
 
 ### 🔭 Vom Überblick bis zur Zelle
@@ -253,7 +267,7 @@ im Gelände hat. Auf der Karte wird sie dann zur Fläche, mit Gitterlinien und i
 Wie fein das Netz im Gelände gerade ist, steht unten links im Bild.
 
 <p align="center">
-  <img src="docs/bilder/zoom.png" width="920" alt="Ein Testraster mit 10 000 × 10 000 Zellen ganz, 9-fach und 88-fach vergrößert">
+  <img src="docs/bilder/zoom.png" width="920" alt="Ein Testraster mit 10 000 × 10 000 Zellen ganz, näher und bis zur einzelnen Zelle mit Gitterlinien vergrößert">
 </p>
 
 ### ⚡ Große Dateien
@@ -280,7 +294,7 @@ Aufbau, Zelltyp, Kompression, Koordinatensystem, Maße am Boden, Ecken in Länge
 Bandes auf einen Blick, mit einem Klick kopiert. Dieselbe Auskunft gibt es auf der Konsole: Zieh eine oder mehrere Dateien auf `run_demo.bat`.
 
 <p align="center">
-  <img src="docs/bilder/auskunft.png" width="620" alt="Fenster Dateiauskunft mit den Abschnitten Datei, Raster, Speicherung und Lage">
+  <img src="docs/bilder/auskunft.png" width="920" alt="Fenster Dateiauskunft mit den Abschnitten Datei, Raster, Speicherung und Lage">
 </p>
 
 ### 📍 Koordinaten
@@ -291,7 +305,7 @@ die Suche nach Nummer oder Name. Für einen eigenen Punkt zeigt das Fenster Zell
 Karte und Gelände. Wechselt beim Umrechnen das geodätische Bezugssystem, steht dabei, wie genau das Ergebnis ist.
 
 <p align="center">
-  <img src="docs/bilder/koordinaten.png" width="620" alt="Fenster Koordinaten mit den Ecken des Rasters in UTM und WGS 84 und einem eigenen Punkt">
+  <img src="docs/bilder/koordinaten.png" width="920" alt="Fenster Koordinaten mit den Ecken und der Mitte des Rasters in UTM und in WGS 84">
 </p>
 
 ### 🌄 Licht und Schatten
@@ -310,7 +324,7 @@ deshalb wirklich maßstäblich. Damit flaches Land nicht wie ein Brett aussieht,
 der zu seinem Relief passt; **Passend** stellt ihn wieder her.
 
 <p align="center">
-  <img src="docs/bilder/ueberhoehung.png" width="920" alt="Dasselbe Gelände maßstäblich, mit 2-facher und mit 3-facher Überhöhung">
+  <img src="docs/bilder/ueberhoehung.png" width="920" alt="Dasselbe Gelände in flachem Blick maßstäblich, mit 2,5-facher Überhöhung und mit der passenden für dieses Gelände">
 </p>
 
 ### 🧭 Mitgeliefertes Raster
@@ -318,7 +332,7 @@ der zu seinem Relief passt; **Passend** stellt ihn wieder her.
 Beim ersten Start erscheint `SH_Topo_Slope.tif`, der Raum um die Lübecker Bucht.
 
 <p align="center">
-  <img src="docs/bilder/raster.png" width="920" alt="Mitgeliefertes Raster von oben mit Neustadt, Pelzerhaken, Scharbeutz, Timmendorfer Strand und Travemünde, daneben in Schrägansicht">
+  <img src="docs/bilder/raster.png" width="920" alt="Mitgeliefertes Raster um die Lübecker Bucht von oben und in Schrägansicht">
 </p>
 
 > Das Raster enthält **Hangneigungen, keine Höhen**. Wasser und Ebenen liegen auf null, jede Geländekante ragt als
@@ -368,6 +382,12 @@ Geprüft wird das im Ordner `test`, in NetBeans mit Umschalt+F6:
   ist Oracle selbst mit `getCellValue`, `getModelCoordinate` und `validateGeoRaster`. Das Passwort kommt aus
   `GTS_ORACLE_PASSWORT` oder aus einem Fenster, geschrieben wird nur in Tabellen mit `GTS_PRUEF_`, die am Ende wieder
   weg sind.
+- **`Phase10Check`:** Version 1.0: jedes Kapitel der Hilfe und jeder Verweis, jede im Text genannte Taste gibt es, jeder
+  Befehl ist erklärt, die Suche findet; Version und Urheber an einer Stelle für Programm, `.exe` und `LICENSE`; README
+  mit einheitlichen Bildern, `.gitignore` und `lib/`; Hilfe und Über-Fenster im laufenden Programm
+
+**`Gesamtpruefung`** ruft alle zehn nacheinander auf, jeden in einem eigenen Java, und zeigt am Ende eine Übersicht. Mit
+ihr zeigt sich, ob alle Maßstäbe des [Werkbuchs](docs/WERKBUCH.md) erfüllt sind.
 
 ---
 
@@ -391,7 +411,8 @@ In NetBeans im Fenster **Files** Rechtsklick auf `build.xml` → **Run Target** 
 
 Es entsteht der Ordner `exe\GeoTiffStudio` mit `GeoTiffStudio.exe`, Programmsymbol und eigener Java-Laufzeit, rund
 190 MB. Der Zielrechner braucht kein Java. Der Ordner gehört als Ganzes zusammen; zum Weitergeben packst du ihn als
-Zip. Name, Version und Symbol stehen am Anfang des Targets in [`build.xml`](build.xml).
+Zip. Name, Version und Urheber stehen in [`version.properties`](src/com/dan/studio/version.properties); dieselbe Datei
+liest das Fenster „Über“.
 
 ### Weitere Einstiegspunkte
 
@@ -450,7 +471,8 @@ java -cp "dist/GeoTiffReader.jar;lib/*" com.dan.f3dterrain.TerrainRenderDemo `
 | ⌨️ `Strg+Umschalt+W`, `J`, `Y` | Karte als Bild, Höhenlinien und Messung als GeoJSON |
 | ⌨️ `Strg+L`, `Strg+Umschalt+L`, `Strg+Alt+L` | GeoRaster laden, Ebene als GeoRaster speichern, Verbindungen zu Oracle |
 | ⌨️ `F4`, `F2`, `F3`, `F11` | Ebenen, Darstellung und Meldungen auf- und zuklappen, nur das Bild zeigen |
-| ⌨️ `Strg+K`, `F1` | Befehl suchen, alle Tasten zeigen |
+| ⌨️ `Strg+K` | Befehl suchen |
+| ⌨️ `F1`, `Umschalt+F1`, `Strg+F1` | Hilfe, Tasten und Maus, Über GeoTIFF Studio |
 
 Unter **Datei → Einstellungen** wählst du, womit das Programm startet, das Aussehen (Labor oder Nautik), die Palette für
 neue Dateien und den Ordner von GDAL. Die Einstellungen liegen in `%APPDATA%\GeoTiffStudio`.
@@ -473,6 +495,10 @@ Ein **Profil** besteht aus Name, Rechner, Port, Dienst und Benutzer; voreingeste
 `localhost:1521/PDBORCL`. Das Passwort fragt das Programm einmal je Programmlauf ab, wenn es die Verbindung zum ersten
 Mal braucht. Gespeichert wird es nirgends. Die Paletten aus `COLOR_ADMIN` erscheinen nach der ersten Verbindung im
 Programmlauf, etwa nach „Verbindung prüfen“.
+
+<p align="center">
+  <img src="docs/bilder/oracle.png" width="920" alt="Die Fenster Verbindungen zu Oracle mit dem Profil DB02@PDBORCL, Mit Oracle verbinden mit dem Feld für das Passwort und Ebene als GeoRaster speichern mit Kompression, Blöcken und Pyramide">
+</p>
 
 Gespeichert wird alles, was die Ebene trägt: alle Bänder im eigenen Zahlentyp, NoData oder Maske, Bandnamen, Einheit,
 Skalierung, Farbtabelle und die Lage mit SRID. Die Pyramide rechnet Oracle. Bevor das Raster bleibt, muss Oracle es mit
@@ -500,7 +526,7 @@ Profil, Tabelle und Raster-ID; beim Öffnen fragt das Programm nach dem Passwort
 
 | Ordner | Inhalt |
 | :-- | :-- |
-| `src/com/dan/studio/` | Anwendung: Fenster, Befehle, Werkzeuge, Projektdatei, Einstellungen, Symbol |
+| `src/com/dan/studio/` | Anwendung: Fenster, Befehle, Werkzeuge, Projektdatei, Einstellungen, Hilfe (`hilfe.txt`), Über-Fenster, Version, Symbol |
 | `src/com/dan/f3dterrain/` | Gelände: Szene aus mehreren Ebenen, Netz, feinere Ausschnitte, Schummerung, Renderer |
 | `src/com/dan/map/` | Karte: Umrechnung auf ein gemeinsames Maß, Zeichnen im Hintergrund, Höhenlinien, Messungen, Legende, Maßstab, Nordpfeil, Bild und Kartenblatt im PDF |
 | `src/com/dan/layer/` | Ebenen: Liste, Laden im Hintergrund, Darstellung, Farben, gemeinsamer Stand beider Ansichten |
@@ -513,7 +539,8 @@ Profil, Tabelle und Raster-ID; beim Öffnen fragt das Programm nach dem Passwort
 | `oracle/` | Erkundung und Schreibprobe: zeigen, was die eigene Datenbank an GeoRaster kann, und räumen hinter sich auf |
 | `packaging/` | Programmsymbol als `.ico`, auch für die `.exe` |
 | `docs/WERKBUCH.md` | Ziel, Fahrplan und Stand der Entwicklung |
-| `lib/` | [FStyle](https://github.com/Daniel40810/FStyle) für Oberfläche und Paletten, Steuerhaus für Menü, Andockbereiche und Befehlssuche, Oracle JDBC und Spatial |
+| `LICENSE` | Urheberrecht und die Bedingungen fremder Bestandteile |
+| `lib/` | [FStyle](https://github.com/Daniel40810/FStyle) für Oberfläche und Paletten, Steuerhaus für Menü, Andockbereiche und Befehlssuche, Oracle JDBC |
 
 ### Programmsymbol
 
@@ -565,8 +592,16 @@ Aktiv ist „Kachel“ (links). Den Entwurf wechselst du mit `DEFAULT` in
 
 ---
 
+## Lizenz
+
+© 2026 Daniel. Alle Rechte vorbehalten. Ohne Erlaubnis des Urhebers darf das Programm weder ganz noch in Teilen
+vervielfältigt, verändert oder weitergegeben werden. Für fremde Bestandteile gelten deren eigene Bedingungen; Einzelheiten
+stehen in [`LICENSE`](LICENSE).
+
+---
+
 Höhendaten der Beispielbilder: Mount St. Helens, USGS, und Jacksboro, Tennessee, SRTM der NASA (beide gemeinfrei), nicht
-Teil des Projekts. Luftbild, Satellitenszene
-und Landbedeckung sind daraus errechnet und zeigen keine echten Aufnahmen.<br>
+Teil des Projekts. Luftbild, Satellitenszene und Landbedeckung sind aus den Höhen von Jacksboro errechnet und zeigen keine
+echten Aufnahmen.<br>
 Koordinatensysteme: abgeleitet aus dem EPSG-Register der [IOGP](https://epsg.org), Fassung 12.029, über die Datenbank von
 [PROJ](https://proj.org).

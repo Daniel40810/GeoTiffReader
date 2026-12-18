@@ -362,6 +362,8 @@ final class StudioCommands {
         add("tool.clearMarker", "Werkzeuge", "Markierung entfernen", "ctrl shift D", studio::clearMarker).wenn(studio::hasMarker);
         add("tool.stop", "Werkzeuge", "Lesen anhalten", "ctrl PERIOD", () -> studio.loader.stop()).wenn(studio.loader::isReading)
                 .hilfe("Große Dateien bleiben mit der Vorschau benutzbar; „Neu laden“ liest sie ganz");
-        add("help.keys", "Hilfe", "Tasten und Maus", "F1", window::showKeys);
+        add("help.help", "Hilfe", "Hilfe …", "F1", window::showHelp).hilfe("Alle Kapitel mit Suche, auch ohne Internet");
+        add("help.keys", "Hilfe", "Tasten und Maus …", "shift F1", window::showKeys).hilfe("Maus und alle Befehle mit ihren Tasten");
+        add("help.about", "Hilfe", "Über " + AppInfo.name() + " …", "ctrl F1", window::showAbout).hilfe("Version, Urheber, Quellen und Umgebung");
     }
 }

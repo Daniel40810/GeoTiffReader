@@ -10,7 +10,7 @@ Programme. Die mitgelieferte Datei ist nur ein Beispiel; nichts im Programm darf
 
 ## Woran sich „Goldstandard“ misst
 
-| Maßstab | Ziel | Zu Beginn | Nach Phase 9 |
+| Maßstab | Ziel | Zu Beginn | Version 1.0 |
 |---|---|---|---|
 | **Lesen** | alle Testvarianten zellgenau wie GDAL | 15 von 30 | **30 von 30**, erweitert 102 von 102 |
 | **Koordinatensystem** | EPSG-Nummer erkannt, Koordinate auf 1/10 Zelle genau | EPSG in 0 von 30, Lage in 3 Varianten falsch | **6278 Systeme** gerechnet, Abweichung von PROJ unter 1 mm; Lage in allen Dateien richtig |
@@ -21,7 +21,7 @@ Programme. Die mitgelieferte Datei ist nur ein Beispiel; nichts im Programm darf
 | **Umrechnen** | Umprojizieren und Zuschneiden wie GDAL | nicht vorhanden | jede Zelle wie in `gdalwarp`, bei Höhen bis 460 m auf 2 mm; 10 000 × 10 000 Zellen: erstes Bild nach rund 1 s, ganz gerechnet nach 3 bis 7 s |
 | **Schreiben** | GDAL und QGIS lesen jede exportierte Datei fehlerfrei | nur PNG ohne Lage | **313 Dateien** von GDAL wieder eingelesen, Werte, Lage, NoData, Farbtabellen und Namen gleich; jedes COG nach den Regeln von GDAL; Kartenblatt fehlerfrei für qpdf und pdfium, seine Lage wie PROJ; 10 000 × 10 000 Zellen als COG in rund 10 s |
 | **Datenbank** | ein Raster ist nach Hin- und Rückweg durch Oracle unverändert, jedes vorhandene GeoRaster lesbar | ein Raster aus `GR_SIMPLE` über zwei Prozeduren, Zugangsdaten im Code | **alle elf Zahlentypen** hin und zurück Zelle für Zelle gleich, mit NoData, Lage, Namen und Pyramide; Oracle liest dieselben Zellen und Orte; Profile statt Zugangsdaten, das Passwort nur für den Programmlauf |
-| **Bedienung** | nichts friert ein, lange Vorgänge abbrechbar, jede Funktion über Menü und Taste | drei Knöpfe, kein Menü | **jede Funktion** über Menü, Taste und Befehlssuche; alles Langsame läuft im Hintergrund, das Lesen großer Dateien lässt sich anhalten |
+| **Bedienung** | nichts friert ein, lange Vorgänge abbrechbar, jede Funktion über Menü und Taste | drei Knöpfe, kein Menü | **jede Funktion** über Menü, Taste und Befehlssuche, jede in der Hilfe erklärt (`F1`, durchsuchbar, ohne Internet); alles Langsame läuft im Hintergrund, das Lesen großer Dateien lässt sich anhalten |
 
 ## Prüfreihe Lesen
 
@@ -235,6 +235,17 @@ gezeigt; ihre Berichte liegen in `docs/`.
 - `GR_SIMPLE` 1 und 2 tragen SRID 3824 (TWD97, Taiwan), liegen aber über Deutschland. Vermutlich hat GDAL beim Laden
   das System falsch zugeordnet. Weil TWD97 wie WGS 84 rechnet, erscheinen sie trotzdem an der richtigen Stelle.
 
+## Prüfreihe Version 1.0
+
+`test/com/dan/studio/Phase10Check.java` prüft, was zur Auslieferung gehört: Die Hilfe hat jedes Kapitel mit Titel,
+Stichwörtern und Text, jeder Verweis führt zu einem vorhandenen, jede im Text genannte Taste ist wirklich belegt, jeder Befehl
+der Menüs steht mit seiner Taste in der Tastenliste und ist erklärt, die Suche findet zuerst das passende Kapitel. Version und
+Urheber stehen nur in `version.properties`, Programm, `.exe` und `LICENSE` stimmen damit überein. Jedes Bild der README ist
+vorhanden und gleich gebaut, `.gitignore` hält `build/` und `dist/` fern, `lib/` enthält genau die genutzten Bibliotheken.
+
+`test/com/dan/studio/Gesamtpruefung.java` ruft die Prüfläufe aller zehn Phasen nacheinander auf, jeden in einem eigenen
+Java, und schließt mit einer Übersicht. Grün heißt: Alle Maßstäbe oben sind erfüllt.
+
 ## Aufbau
 
 | Schicht | Aufgabe | Kennt |
@@ -246,7 +257,7 @@ gezeigt; ihre Berichte liegen in `docs/`.
 | **Ebenen** (`com.dan.layer`) | Liste der geöffneten Raster, Laden im Hintergrund, Darstellung und Farben, gemeinsamer Stand beider Ansichten (`Stage`), Zeichnung (`Drawing`) | Raster |
 | **Karte** (`com.dan.map`) | Ebenen von oben gezeichnet, umgerechnet auf ein gemeinsames Maß; Zeichnen mit der Maus, Legende, Maßstab, Nordpfeil, Bild mit World-Datei, Kartenblatt im PDF | Ebenen, Swing |
 | **Gelände** (`com.dan.f3dterrain`) | Szene aus allen sichtbaren Ebenen, Netz, Licht, Bild; die Karte dient als Auflage | Karte, Ebenen, Swing |
-| **Anwendung** (`com.dan.studio`) | Fenster, Befehle, Werkzeuge, Projekt, Einstellungen, Export | alles darunter, FStyle, Steuerhaus |
+| **Anwendung** (`com.dan.studio`) | Fenster, Befehle, Werkzeuge, Projekt, Einstellungen, Export, Hilfe | alles darunter, FStyle, Steuerhaus |
 
 Die vier unteren Schichten kommen ohne Oberfläche aus. Dadurch lassen sie sich automatisch prüfen und später auch in
 Oracle_Developer verwenden.
@@ -323,9 +334,13 @@ Jede Phase ist eine eigene Lieferung, die das Programm lauffähig hinterlässt, 
   Oracle-Ebenen auch als GeoTIFF exportieren; Zugangsdaten und die Prozeduren `STS`/`STS_IMPORT` sind aus dem Projekt
 - **Fertig, wenn** ein Raster nach Hin- und Rückweg unverändert ist
 
-### Phase 10: Version 1.0
+### Phase 10: Version 1.0 (erledigt 18.12.2026)
 - Hilfe im Programm, README mit neuen Bildern, Über-Fenster, `.exe`
 - `build/` und `dist/` aus der Versionsverwaltung nehmen
+- Dazugekommen: die Hilfe durchsucht alle Kapitel, auch ohne Umlaute, und erzeugt Tastenliste und Funktionen des
+  Rasterrechners aus dem Programm; Version und Urheber an einer Stelle für Programm und `.exe`; `LICENSE`; die drei
+  Oracle-Bibliotheken für Spatial, die seit Phase 9 niemand braucht, sind aus `lib/`; `Gesamtpruefung` ruft alle
+  Prüfläufe nacheinander auf
 - **Fertig, wenn** alle Maßstäbe oben erfüllt sind
 
 Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in den Phasen 1 und 2, Tempo in 3, Layer in
@@ -422,6 +437,14 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
 - **Nichts Halbes in der Datenbank:** Zeile, Blöcke, Lage und Pyramide entstehen in einer Transaktion. Erst wenn
   `validateGeoRaster` `TRUE` sagt, wird sie bestätigt; sonst und beim Abbrechen nimmt das Programm alles zurück.
 - **Prüftabellen** heißen `GTS_PRUEF_…` und liegen im Schema `DB02`; der Prüflauf legt sie an und räumt sie weg.
+- **Hilfe als Text im Programm:** `hilfe.txt` mit einfacher Auszeichnung, gezeigt als HTML im Fenster. Was sich aus dem
+  Programm ergibt, Tastenliste und Funktionen des Rasterrechners, entsteht beim Öffnen und kann nicht veralten. Gesucht wird
+  Zeichen für Zeichen ohne Akzente, damit eine Fundstelle im Text an derselben Stelle markiert wird.
+- **Version an einer Stelle:** `src/com/dan/studio/version.properties`. Das Über-Fenster liest sie, `build.xml` gibt sie der
+  `.exe`.
+- **Alle Rechte vorbehalten:** keine offene Lizenz. `LICENSE` nennt die Bedingungen der fremden Bestandteile: EPSG-Register,
+  Oracle JDBC und die Java-Laufzeit der `.exe`.
+- **`build/` und `dist/` gehören nicht ins Repository**; beides entsteht bei jedem Bauen neu.
 - **Projektdateien in Fassung 4**, sobald eine Oracle-Ebene darin steht, die nicht aus `GR_SIMPLE` kommt. Ältere
   Projekte mit einer Nummer aus `GR_SIMPLE` öffnen weiter.
 
@@ -440,3 +463,4 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
 | 17.12.2026 | **Phase 7:** Messen auf Karte und Gelände, Höhenprofil, Volumen, Zuschneiden, Rasterrechner, Umprojizieren und neue Zellgröße |
 | 18.12.2026 | **Phase 8:** GeoTIFF und COG schreiben, Karte als Bild mit World-Datei, Kartenblatt als PDF mit Vorschau, Höhenlinien und Messungen als GeoJSON |
 | 18.12.2026 | **Phase 9:** GeoRaster aus jeder Tabelle laden und in die eigene Tabelle speichern, mit Lage, NoData, Namen und Pyramide; Verbindungsprofile, Passwort je Programmlauf |
+| 18.12.2026 | **Phase 10, Version 1.0:** Hilfe mit Suche, Über-Fenster, Version an einer Stelle, `LICENSE`, alle Bilder der README neu, `build/` und `dist/` aus Git, Gesamtprüfung |

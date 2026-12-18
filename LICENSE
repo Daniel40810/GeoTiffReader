@@ -1,0 +1,17 @@
+GeoTIFF Studio
+Copyright (c) 2026 Daniel. Alle Rechte vorbehalten.
+
+Dieses Programm und sein Quelltext sind urheberrechtlich geschützt. Ohne ausdrückliche
+Erlaubnis des Urhebers darf es weder ganz noch in Teilen vervielfältigt, verändert,
+weitergegeben oder öffentlich zugänglich gemacht werden. Dass der Quelltext lesbar ist,
+räumt keine dieser Rechte ein.
+
+Fremde Bestandteile stehen unter ihren eigenen Bedingungen:
+
+- Koordinatensysteme: abgeleitet aus dem EPSG-Register der IOGP (https://epsg.org),
+  Fassung 12.029, über die Datenbank von PROJ (https://proj.org). Es gelten die
+  Nutzungsbedingungen des EPSG-Registers.
+- Oracle JDBC (lib/ojdbc11.jar): Oracle Free Use Terms and Conditions.
+- Die .exe enthält eine Java-Laufzeit; für sie gelten die Bedingungen ihres Herstellers.
+- FStyle und Steuerhaus (lib/FStyle.jar, lib/Steuerhaus.jar) stammen vom selben Urheber
+  und stehen unter denselben Bedingungen wie dieses Programm.

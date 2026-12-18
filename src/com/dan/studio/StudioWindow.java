@@ -566,8 +566,16 @@ public final class StudioWindow {
         studio.settings.raw().setze("gdal.gesetzt", own.isEmpty() ? null : true);
     }
 
+    void showHelp() {
+        HelpWindow.show(frame, commands, HelpWindow.current() != null ? HelpWindow.current().currentId() : "start");
+    }
+
     void showKeys() {
-        KeysDialog.show(frame, commands);
+        HelpWindow.show(frame, commands, "tasten");
+    }
+
+    void showAbout() {
+        AboutDialog.show(frame, studio);
     }
 
     void showPalette() {

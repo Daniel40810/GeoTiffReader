@@ -1,0 +1,268 @@
+@ start | Erste Schritte | anfang, öffnen, ziehen, beispiel, einstieg
+GeoTIFF Studio zeigt GeoTIFF-Raster als Karte und als maßstäbliches 3D-Gelände, wertet sie aus, misst darin und schreibt die Ergebnisse wieder heraus.
+
+- **Öffnen:** `Strg+O`, oder Dateien und ganze Ordner auf das Fenster ziehen. Jede Datei wird eine [Ebene](ebenen).
+- **Zuletzt geöffnet:** `Strg+1` bis `Strg+9` holen eine der letzten Dateien zurück, `Strg+0` leert die Liste.
+- **Beispiel:** `Strg+Umschalt+N` öffnet das eingebaute Raster um die Lübecker Bucht. Es enthält Hangneigungen, keine Höhen; jede Geländekante ragt deshalb als Nadel auf.
+- **Ansehen:** Links die Karte, rechts das Gelände. Mausrad zoomt zur Stelle unter dem Zeiger, Ziehen verschiebt die Karte und dreht das Gelände. Mehr dazu unter [Karte und Gelände](ansicht).
+- **Befehle finden:** Jede Funktion steht im Menü und hat eine Taste. `Strg+K` sucht einen Befehl nach seinem Namen, `Umschalt+F1` zeigt alle [Tasten](tasten).
+
+Beim nächsten Start liegt alles wieder da, wo es war: Ebenen, Farben und Blick. `Strg+Q` beendet das Programm. Wie du eine Zusammenstellung dauerhaft aufhebst, steht unter [Projekt und Sitzung](projekt).
+
+@ ansicht | Karte und Gelände | karte, gelände, 3d, zoom, verschieben, drehen, neigen, ansicht, f9, nordpfeil, maßstab, legende
+Beide Ansichten zeigen dieselbe Stelle in derselben Größe. Verschiebst oder zoomst du die eine, folgt die andere, und der Mauszeiger ist in beiden zu sehen.
+
+| Eingabe | Wirkung
+| `F9`, `Umschalt+F9`, `Strg+F9` | Nur die Karte, nur das Gelände, beide nebeneinander
+| Ziehen auf der Karte | Karte verschieben
+| Ziehen im Gelände | Drehen und neigen, von senkrecht oben bis fast zum Horizont
+| Ziehen im Gelände mit rechter Taste oder `Umschalt` | Gelände verschieben
+| Mausrad | Auf die Stelle unter dem Zeiger zoomen
+| `+`, `-` | Auf die Bildmitte zoomen
+| Doppelklick, `Pos1` | Alles ins Fenster einpassen
+| `Umschalt+Pos1` | Auf die ausgewählte Ebene zoomen
+| `F6`, `F7` | Gelände senkrecht von oben, Schrägansicht von Südwesten
+| `F4`, `F2`, `F3` | Bereiche Ebenen, Darstellung und Meldungen auf- und zuklappen
+| `F11` | Nur das Bild; dieselbe Taste holt Menü und Bereiche zurück
+
+Mit der Tastatur, wie im Menü **Ansicht › Bewegen** und **Blickrichtung**:
+
+| Taste | Wirkung
+| `Strg+Plus`, `Strg+Minus` | Näher heran, weiter weg
+| `Strg+←`, `Strg+→` | Gelände nach links, nach rechts drehen
+| `Strg+↑`, `Strg+↓` | Flacher, steiler blicken
+| `Strg+Umschalt+←`, `Strg+Umschalt+→`, `Strg+Umschalt+↑`, `Strg+Umschalt+↓` | Ansicht nach links, rechts, oben, unten rücken
+| `Alt+1`, `Alt+2`, `Alt+3`, `Alt+4` | Blick nach Norden, Osten, Süden, Westen
+| `Alt+Umschalt+L`, `Alt+Umschalt+M`, `Alt+Umschalt+N` | Legende, Maßstab, Nordpfeil ein- und ausblenden
+
+Beim Heranzoomen lädt das Programm den sichtbaren Ausschnitt feiner nach, bis jede Zelle ihren eigenen Punkt im Gelände hat. Auf der Karte wird sie dann zur Fläche mit Gitterlinien und ihrem Wert. Legende, Maßstab und Nordpfeil stehen mit im Bild.
+
+Die Statuszeile nennt Koordinate, Wert und Zelle unter der Maus. Ein Klick auf die Koordinate oder `Strg+Umschalt+K` wechselt zwischen dem System der Datei und Länge und Breite; `Strg+C` kopiert sie.
+
+`Strg+E` speichert die Ansicht als PNG, `Strg+Umschalt+C` kopiert sie in die Zwischenablage. Für Karten mit Lage siehe [Export](export).
+
+@ ebenen | Ebenen | ebene, liste, reihenfolge, deckkraft, ausblenden, duplizieren, band, kacheln, gemeinsame farbskala
+Jede geöffnete Datei ist eine Ebene mit eigener Palette und eigenem Band. Die Liste links (`F4`) zeigt sie mit Vorschau; ziehen ändert die Reihenfolge, ein Doppelklick zoomt auf die Ebene, die rechte Maustaste öffnet ihr Menü.
+
+- `Alt+↑` und `Alt+↓` schieben die ausgewählte Ebene nach oben und unten, `Strg+Bild↑` und `Strg+Bild↓` wählen die Ebene darüber oder darunter.
+
+- `Strg+H` blendet die ausgewählte Ebene aus und ein, `Strg+Umschalt+H` zeigt nur sie, `Strg+Umschalt+A` wieder alle.
+- `Alt+Bild↑` und `Alt+Bild↓` ändern die Deckkraft. So scheint durch, was darunter liegt.
+- `Strg+B` und `Strg+Umschalt+B` wechseln das Band. `Strg+D` öffnet dieselbe Datei noch einmal, etwa für ein anderes Band.
+- `Strg+R` benennt um, `F5` lädt neu, `Entf` nimmt die Ebene aus der Liste; die Datei bleibt unverändert.
+- `Strg+Umschalt+F` ordnet einer Ebene eine andere Datei zu; Name, Platz und Palette bleiben.
+
+Kacheln schließen nahtlos aneinander an, auch in verschiedenen Koordinatensystemen. Eine Ebene gibt das Maß vor, die übrigen werden auf ihr System umgerechnet. Liegen zwei Ebenen weit auseinander oder fehlt einer die Lage, blendet das Programm eine davon aus und sagt, warum.
+
+**Formt das Gelände** (`Strg+Umschalt+T`): Ebenen mit Höhen in Metern formen das Gelände, alles andere liegt als Bild darauf. Bei überlappenden Höhen zeigt das Gelände die höhere Fläche, die Karte die Ebene, die oben in der Liste steht.
+
+**Gemeinsame Farbskala** (`Strg+Umschalt+G`): Dieselbe Farbe bedeutet dann in allen Ebenen dieselbe Höhe.
+
+@ farben | Farben, Klassen und Bänder | palette, farbverlauf, klassen, farbbild, farbtabelle, wertebereich, perzentil, rgb, falschfarben, infrarot, umkehren
+Wie eine Ebene aussieht, stellst du rechts unter **Darstellung** ein (`F2`) oder mit diesen Tasten:
+
+| Taste | Wirkung
+| `Alt+Umschalt+1` | Farbverlauf
+| `Alt+Umschalt+2` | Klassen
+| `Alt+Umschalt+3` | Farbbild aus drei Bändern
+| `Alt+Umschalt+4` | Farbtabelle der Datei
+| `Alt+Umschalt+5` | nur Höhenlinien
+| `F8`, `Umschalt+F8`, `Strg+P` | Nächste, vorige Palette, Palette wählen
+| `Strg+U` | Palette umkehren
+| `Strg+Umschalt+R` | Nächster Wertebereich: automatisch, alle Werte, ohne die äußersten 2 %
+| `Strg+Umschalt+E` | Nächste Einteilung der Klassen
+| `Alt+Umschalt+Plus`, `Alt+Umschalt+Minus` | Mehr, weniger Klassen
+
+Neun Paletten sind eingebaut, jede auch umgekehrt. Nach der ersten Verbindung zu [Oracle](oracle) kommen die aus dem Schema `COLOR_ADMIN` dazu.
+
+**Klassen** gibt es mit runden Grenzen, gleichen Abständen, gleich vielen Zellen oder einer Farbe je Wert. Bringt die Datei eine Farbtabelle mit, gilt diese.
+
+**Wertebereich:** Höhen reichen vom tiefsten bis zum höchsten Punkt, einzelne Ausreißer bleiben außen vor. Bei Werten, die keine Höhen sind, gilt das 2. bis 98. Perzentil. Eigene Grenzen trägst du unter Darstellung ein.
+
+**Farbbilder:** Welche Bänder Rot, Grün und Blau sind, entnimmt das Programm der Datei, auch den Bandnamen von Sentinel-2 und Landsat. Du kannst sie frei tauschen, etwa für ein Falschfarbenbild mit Infrarot. Szenen mit 16 Bit werden gespreizt, Luftbilder aus Bytes bleiben, wie sie sind.
+
+@ licht | Licht, Überhöhung und Blick | schummerung, licht, schatten, überhöhung, maßstäblich, faktor, blickrichtung
+**Schummerung** (`Strg+J`) beleuchtet das Gelände nach seiner Neigung. Mit `Alt+Umschalt+←` und `Alt+Umschalt+→` drehst du das Licht, mit `Alt+Umschalt+↑` und `Alt+Umschalt+↓` hebst und senkst du es. Startwert ist Nordwest, wie auf gedruckten Karten.
+
+**Überhöhung:** Breite, Tiefe und Höhe haben denselben Maßstab, auch bei Rastern in Länge und Breite. `Strg+M` stellt maßstäblich ein, `Strg+Umschalt+M` den Vorschlag für dieses Gelände, `Alt+Plus` und `Alt+Minus` verstärken und schwächen.
+
+`Strg+Umschalt+I` zeigt Angaben zum 3D-Bild, etwa wie fein das Netz gerade ist.
+
+@ auswertung | Auswertung | hangneigung, hangrichtung, schummerung, rauheit, lageindex, tpi, tri, krümmung, slope, aspect, hillshade, gdal
+Aus einem Höhenraster entsteht mit einem Klick eine neue Ebene: im Menü **Auswertung**, in der Werkzeugleiste oder mit der rechten Maustaste auf der Ebene.
+
+| Auswertung | Taste | Was sie zeigt
+| Hangneigung | `Alt+Umschalt+H` | wie steil es ist, in Grad oder Prozent
+| Hangrichtung | `Alt+Umschalt+R` | wohin die Hänge abfallen, in Grad von Nord
+| Schummerung | `Alt+Umschalt+S` | Licht und Schatten als eigenes Bild
+| Rauheit | `Alt+Umschalt+U` | wie stark die Höhen von Zelle zu Zelle wechseln
+| Lageindex | `Alt+Umschalt+I` | Rücken und Rinnen (TPI)
+| Krümmung | `Alt+Umschalt+K` | wo das Gelände gewölbt und wo es hohl ist
+
+Gerechnet wird jede Zelle in voller Auflösung und mit ihrer wirklichen Größe am Boden, auch in Länge und Breite und bei gedrehten Rastern. Die Werte stimmen mit GDAL überein.
+
+`Alt+Umschalt+V` wechselt das Maß (etwa Grad und Prozent), `Alt+Umschalt+W` das Verfahren (Horn oder Zevenbergen und Thorne), `Alt+Umschalt+J` übernimmt das Licht der Ansicht für die Schummerung.
+
+Eine Auswertung ist ein Rechenweg, keine Datei: Im Projekt steht nur, was zu rechnen ist. Sie rechnet immer aus den Höhen der Datei, nie aus einer anderen Auswertung. Als Datei herausschreiben lässt sie sich mit dem [Export](export).
+
+@ hoehenlinien | Höhenlinien | höhenlinien, isolinien, contour, abstand, beschriften, zähllinie
+`Alt+Umschalt+C` macht aus der ausgewählten Ebene eine neue Ebene mit ihren Höhenlinien, auf Karte und Gelände. Jede Ebene lässt sich auch selbst als Höhenlinien darstellen (`Alt+Umschalt+5`). Der Abstand passt sich dem Raster an oder kommt von dir.
+
+- `Alt+Umschalt+Komma`, `Alt+Umschalt+Punkt`: dichter, weiter auseinander; `Alt+Umschalt+A`: wieder automatisch.
+- `Alt+Umschalt+F`: nächste Linienfarbe, auch nach der Höhe gefärbt; `Alt+Umschalt+B`: Beschriftung an und aus.
+
+Jede vierte oder fünfte Linie ist stärker und trägt ihre Höhe. Wird es beim Herauszoomen zu eng, bleiben nur die starken stehen. Als GeoJSON speicherst du sie mit `Strg+Umschalt+J`.
+
+@ statistik | Statistik und Histogramm | statistik, histogramm, mittelwert, verteilung, kennzahlen, kopieren
+`Alt+Umschalt+T` zeigt Verteilung und Kennzahlen der ausgewählten Ebene über alle Zellen, auch die einer Auswertung. Die Balken tragen die Farben der Karte; zeigst du auf einen, siehst du seinen Anteil. **Kopieren** legt alles als Tabelle in die Zwischenablage.
+
+Bei Himmelsrichtungen steht dort die mittlere Richtung statt eines Mittelwerts, der zwischen 350° und 10° auf Süden käme.
+
+@ messen | Messen | messen, strecke, fläche, rechteck, länge, umfang, luftlinie, ellipsoid, punkt
+| Taste | Wirkung
+| `Alt+Umschalt+D` | Strecke messen
+| `Alt+Umschalt+G` | Fläche messen
+| `Alt+Umschalt+Q` | Rechteck messen
+| Klick | Punkt setzen
+| Doppelklick, rechte Taste, `Eingabe` | Abschließen
+| `Rücktaste` | Letzten Punkt zurücknehmen
+| `Esc` | Messung entfernen
+| `Alt+Umschalt+Y` | Messung kopieren
+
+Gezeichnet wird auf der Karte oder direkt im Gelände. Ecken lassen sich danach noch ziehen, die Maße folgen. Gemessen wird auf dem Erdellipsoid, das Ergebnis hängt also nicht davon ab, wie stark die Karte verzerrt. Neben der Länge steht die Luftlinie, der kürzeste Weg über die Erde.
+
+> Längen und Flächen gelten auf der Höhe des Ellipsoids. In 1000 m Höhe ist eine Strecke in Wirklichkeit um 0,016 % länger; das [Höhenprofil](profil) nennt zusätzlich den Weg über das Gelände.
+
+Eine Messung speicherst du mit `Strg+Umschalt+Y` als GeoJSON. Sie steht nicht im Projekt.
+
+@ profil | Höhenprofil | profil, schnitt, anstieg, abstieg, vergleich
+`Alt+Umschalt+P` zeigt den Schnitt durch das Gelände entlang der gemessenen Strecke, in den Farben der Karte. Ohne Strecke zeichnest du zuerst eine.
+
+Zeigst du auf das Profil, erscheint die Stelle auch in Karte und Gelände. Eine zweite Ebene legt sich als Linie darüber, etwa dasselbe Gelände zu einer anderen Zeit. Darunter stehen Länge, Anstieg, Abstieg, steilstes Stück und der Weg über das Gelände.
+
+@ volumen | Volumen | volumen, auftrag, abtrag, halde, bezugsfläche, kubikmeter
+`Alt+Umschalt+O` rechnet, wie viel innerhalb der gemessenen Fläche über oder unter einer Bezugsfläche liegt; ohne Fläche zeichnest du zuerst eine. Die Bezugsfläche kann sein:
+
+- eine feste Höhe,
+- der tiefste oder höchste Punkt am Rand des Umrisses,
+- die schräge Ebene durch den Rand, gut für eine Halde am Hang,
+- ein anderes Gelände. Dann heißen die Werte **Auftrag** und **Abtrag**.
+
+Jede Zelle ist eine Säule über ihrer wahren Fläche am Boden; Zellen am Rand zählen mit dem Teil, der innerhalb liegt.
+
+@ zuschneiden | Zuschneiden | zuschneiden, ausschnitt, clip, umriss, rechteck, crop
+`Alt+Umschalt+X` macht aus der gemessenen Fläche einen Ausschnitt als neue Ebene: bei einem Rechteck mit geraden Rändern, sonst entlang des Umrisses. Ohne Zeichnung ziehst du zuerst ein Rechteck auf.
+
+Das geht mit Höhen, Klassen und Luftbildern. Die alte Ebene wird danach ausgeblendet, nicht entfernt. Wie die Auswertungen ist der Zuschnitt ein Rechenweg; als Datei schreibst du ihn mit dem [Export](export), mit den Werten der Datei.
+
+@ umrechnen | Umprojizieren und Auflösung | umprojizieren, reprojizieren, koordinatensystem, auflösung, zellgröße, resampling, bilinear, kubisch, mittelwert, warp
+`Alt+Umschalt+Z` bringt eine Ebene in jedes der über 6000 Koordinatensysteme, auf größere oder kleinere Zellen oder beides. Zur Wahl stehen nächste Zelle, bilinear, kubisch und Mittelwert; Klassen und Farbnummern werden nie gemittelt. Das Fenster zeigt vorher, wie groß das neue Raster wird.
+
+Im neuen System liegen die Gitterlinien auf Vielfachen der Zellgröße; zwei mit denselben Angaben umgerechnete Raster passen dadurch Zelle auf Zelle. Die Werte stimmen mit denen von `gdalwarp` überein.
+
+@ rechner | Rasterrechner | rechner, formel, berechnen, differenz, ndvi, wenn, funktion, band, variable
+`Alt+Umschalt+E` rechnet aus einer Formel eine neue Ebene. Jede Ebene bekommt einen Buchstaben; `a3` meint das dritte Band von `a`. Haben die Raster verschiedene Zellen oder Systeme, rechnet das Programm sie vorher auf ein gemeinsames Gitter um. Was an der Formel nicht stimmt, steht gleich darunter.
+
+| Formel | Ergebnis
+| `b - a` | Unterschied zweier Gelände
+| `(a4 - a3) / (a4 + a3)` | Vegetationsindex aus dem vierten und dritten Band
+| `wenn(a > 20 und b > 500; b; leer)` | Höhen nur, wo es steiler als 20° und höher als 500 m ist
+| `sonst(a; b)` | `a`, und wo es Lücken hat, `b`
+| `a * 0,3048` | Fuß in Meter
+
+Ein Komma oder ein Punkt trennt die Nachkommastellen, ein Semikolon die Werte einer Funktion. Rechnen: `+ - * / ^`; vergleichen: `< <= > >= = <>`; verknüpfen: `und`, `oder`. Vergleiche ergeben 1 oder 0; fehlt ein Wert, fehlt auch das Ergebnis.
+
+{{funktionen}}
+
+Eine Formel hängt an den Dateien, nicht an den Ebenen; diese dürfen danach verschwinden. Ist eine Ebene aus einer Formel ausgewählt, öffnet `Alt+Umschalt+E` ihre Formel zum Ändern.
+
+@ export | Export | export, geotiff, cog, cloud optimized, png, jpeg, world-datei, pdf, kartenblatt, geojson, speichern
+Unter **Datei › Exportieren** verlässt alles das Programm in Formaten, die jedes GIS liest:
+
+| Was | Taste | Wie
+| Ebene als GeoTIFF | `Strg+T` | GeoTIFF oder Cloud Optimized GeoTIFF, Deflate oder LZW, Streifen oder Kacheln, mit Übersichten
+| Karte als Bild | `Strg+Umschalt+W` | PNG oder JPEG in frei wählbarer Breite, mit World-Datei und System in `.aux.xml`
+| Höhenlinien | `Strg+Umschalt+J` | GeoJSON in Länge und Breite oder im System des Rasters
+| Kartenblatt | `Strg+Umschalt+P` | PDF in A4 bis A2 mit Legende, Maßstab, Nordpfeil, Gitter und Lage
+| Messung | `Strg+Umschalt+Y` | Strecke oder Fläche als GeoJSON mit ihren Maßen
+
+Eine geöffnete Datei kommt unverändert hinein: alle Bänder, Zahlentyp, NoData oder Maske, Farbtabelle, Bandnamen, Einheit und Skalierung. Ein Zuschnitt behält die Werte der Datei, jeder andere Rechenweg liefert die Werte, die du im Programm siehst.
+
+Geschrieben wird im Hintergrund in eine Datei daneben, die erst am Ende das Ziel ersetzt. Abgebrochen bleibt nichts zurück. Eine als Ebene geöffnete Datei ist als Ziel gesperrt.
+
+@ oracle | Oracle GeoRaster | oracle, georaster, datenbank, verbindung, profil, passwort, laden, speichern, gts_raster, color_admin
+Oracle ist nicht nötig. Mit einer Datenbank, die Oracle Spatial enthält, lädst und speicherst du GeoRaster unter **Datei › Oracle**:
+
+| Befehl | Taste
+| GeoRaster laden … | `Strg+L`
+| Ebene als GeoRaster speichern … | `Strg+Umschalt+L`
+| Verbindungen … | `Strg+Alt+L`
+
+**Verbindungen:** Ein Profil besteht aus Name, Rechner, Port, Dienst und Benutzer. Das Passwort fragt das Programm einmal je Programmlauf ab; gespeichert wird es nirgends. **Verbindung prüfen** nennt Version, Spatial und die Zahl der GeoRaster.
+
+**Laden** zeigt jedes GeoRaster, das der Benutzer lesen darf, aus allen Tabellen, mit Größe, Zahlentyp, Bändern und System; mehrere lassen sich auf einmal öffnen. Die Pyramide des GeoRasters dient als Übersicht.
+
+**Speichern** schreibt in die Tabelle `GTS_RASTER`, die beim ersten Mal angelegt wird: alle Bänder, NoData oder Maske, Bandnamen, Einheiten, Skalierung, Farbtabelle und die Lage mit SRID. Die Pyramide rechnet Oracle. Bevor das Raster bleibt, muss Oracle es für gültig erklären; abgebrochen oder gescheitert bleibt nichts zurück.
+
+Nach der ersten Verbindung im Programmlauf kommen die Paletten aus `COLOR_ADMIN` dazu.
+
+@ projekt | Projekt und Sitzung | projekt, sitzung, gtstudio, speichern, öffnen, neu, relativ
+Beim Beenden merkt sich das Programm die Sitzung: Ebenen, Farben und Blick. Eine Zusammenstellung, die bleiben soll, speicherst du als Projekt (`.gtstudio`).
+
+| Taste | Wirkung
+| `Strg+N` | Neues Projekt
+| `Strg+Umschalt+O` | Projekt öffnen
+| `Strg+S`, `Strg+Umschalt+S` | Projekt speichern, speichern unter
+
+Ein Projekt merkt sich die Orte der Dateien auch relativ zu seinem eigenen Ordner und übersteht es deshalb, wenn der ganze Ordner umzieht. Auswertungen, Zuschnitte und Formeln stehen darin als Rechenwege, Oracle-Ebenen mit Profil, Tabelle und Raster-ID. Rückgefragt wird nur bei geänderten Projekten.
+
+@ auskunft | Dateiauskunft und Koordinaten | dateiauskunft, info, koordinaten, umrechnen, punkt, ecke, epsg, utm, wgs84
+**Dateiauskunft** (`Strg+I`): Aufbau, Zelltyp, Kompression, Koordinatensystem, Maße am Boden, Ecken in Länge und Breite und die Kennzahlen jedes Bandes, mit einem Klick kopiert. Dieselbe Auskunft gibt es auf der Konsole mit `run_demo.bat`.
+
+**Koordinaten** (`Strg+G`): Ecken und Mitte des Rasters im System der Datei und in jedem anderen. Vorgeschlagen werden die Systeme der Gegend, alle weiteren findet die Suche nach Nummer oder Name. Für einen eigenen Punkt zeigt das Fenster Zelle und Wert und auf Wunsch die Stelle in Karte und Gelände; `Strg+Umschalt+D` entfernt die Markierung. Wechselt das geodätische Bezugssystem, steht dabei, wie genau das Ergebnis ist.
+
+Eingabe eines eigenen Punktes: zuerst die Breite, dann die Länge, wie Kartendienste sie ausgeben. Überall sonst gilt Ost vor Nord.
+
+@ gross | Große Dateien | groß, schnell, übersicht, vorschau, anhalten, speicher, cog, kacheln
+Gelesen wird nur, was zu sehen ist. Das erste Bild entsteht aus den Übersichten der Datei oder aus einer Stichprobe; danach liest das Programm das Raster im Hintergrund einmal durch, und Farbskala und Formen stimmen auf jede Zelle. Das Gelände lässt sich währenddessen schon drehen und zoomen.
+
+`Strg+Punkt` hält das Lesen an; die Ebene bleibt mit der Vorschau benutzbar, `F5` liest sie später ganz.
+
+> Steckt ein großes Raster komprimiert in einem einzigen Streifen, muss er vor dem ersten Bild ganz entpackt werden. Solche Dateien brauchen länger und mehr Speicher.
+
+@ formate | Was sich öffnen lässt | formate, tiff, bigtiff, kompression, lzw, deflate, jpeg, zstd, lerc, gdal, nodata, maske, world-datei, prj, aux.xml
+| Bereich | Unterstützt
+| Dateien | TIFF und BigTIFF, Cloud Optimized GeoTIFF, Streifen und Kacheln, beide Byte-Reihenfolgen
+| Zahlentypen | Ganzzahlen von 1 bis 64 Bit, Kommazahlen mit 16, 24, 32 und 64 Bit, komplexe Zahlen (Realteil)
+| Bänder | beliebig viele, einzeln oder drei als Farbbild, auch mit Deckkraft und Farbtabelle
+| Kompression | LZW, Deflate, PackBits, JPEG und ZSTD, mit Predictor 2 und 3
+| Über GDAL | LERC, WebP, LZMA, CCITT und andere, sobald GDAL oder QGIS installiert ist
+| Fehlende Werte | NoData der Datei, Masken in der Datei oder als `.msk`
+| Lage | EPSG-Nummer oder selbst definiertes System, gedrehte und gespiegelte Raster, PixelIsPoint
+| Begleitdateien | World-Datei (`.tfw`, `.tifw`, `.wld`), `.prj`, `.aux.xml` von GDAL und QGIS
+| Dazu | Übersichten in der Datei oder als `.ovr`, Bandnamen, Einheit, Skalierung und Versatz
+
+Dazu kommen GeoRaster aus [Oracle](oracle). Den Ordner von GDAL nennst du unter [Einstellungen](einstellungen).
+
+@ einstellungen | Einstellungen | einstellungen, aussehen, labor, nautik, start, gdal, palette, appdata
+`Strg+Komma` öffnet die Einstellungen: womit das Programm startet, das Aussehen, die Palette für neue Dateien und den Ordner von GDAL. Das Aussehen wechselst du auch direkt: `Alt+8` für Labor, `Alt+9` für Nautik.
+
+Einstellungen und Sitzung liegen in `%APPDATA%\GeoTiffStudio`. Das [Über-Fenster](ueber) nennt den genauen Ort.
+
+@ grenzen | Grenzen | grenzen, einschränkung, genauigkeit, bekannt
+- **Messen:** Längen und Flächen gelten auf der Höhe des Ellipsoids.
+- **Schreiben:** Deflate, LZW oder keine Kompression. JPEG, ZSTD, LERC und WebP liest das Programm, schreibt sie aber nicht; 1-Bit-Raster werden als Byte geschrieben.
+- **Rechenwege als Datei:** Gerechnet wird mit 32-Bit-Kommazahlen; Ganzzahlen bleiben Ganzzahlen. Ein reiner Zuschnitt schreibt die Werte der Datei unverändert.
+- **Kartenblatt:** Die Lage im PDF braucht ein System mit EPSG-Nummer; Zeichen außerhalb von Windows-1252 werden ersetzt.
+- **Bezugssysteme:** Gerechnet wird mit den Parametern des EPSG-Registers, etwa DHDN nach ETRS89 auf rund 3 m; Gitterdateien wie BeTA2007 werden nicht verwendet.
+- **Passpunkte:** Raster mit Passpunkten statt einer Abbildung gelten als Raster ohne Lage.
+- **GeoRaster:** JPEG-gepackte GeoRaster und Lagen über Polynome höherer Ordnung öffnet das Programm nicht. 16-Bit-Kommazahlen und 64-Bit-Ganzzahlen stehen als 32- und 64-Bit-Kommazahlen darin.
+- **Ansicht:** Das Gelände ist orthografisch, also ohne perspektivische Verkürzung.
+
+@ tasten | Tasten, Maus und alle Befehle | tasten, maus, kürzel, shortcut, befehle, menü, alle
+Jede Funktion steht im Menü und hat eine Taste. `Strg+K` sucht einen Befehl nach seinem Namen.
+
+{{tasten}}
+
+@ ueber | Über GeoTIFF Studio | über, version, lizenz, urheber, quellen, epsg
+`Strg+F1` öffnet das Fenster **Über GeoTIFF Studio** mit Version, Urheber und den Quellen fremder Daten und Bibliotheken. Dort steht auch, wo die Einstellungen liegen, mit welchem Java das Programm läuft und wie viel Speicher es gerade belegt.
