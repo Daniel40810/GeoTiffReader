@@ -60,6 +60,11 @@ public final class Studio {
     final Drawing drawing = new Drawing();
 
     private Messages messages = (t, o) -> { };
+
+    /** Eine Meldung an den Benutzer. */
+    void tell(String text, Tone tone) {
+        messages.show(text, tone);
+    }
     private Runnable projectListener = () -> { };
     private Runnable toolListener = () -> { };
     private File projectFile;

@@ -138,14 +138,14 @@ public final class Decoration {
      *
      * @param line Strichstärke, 0 = Farbfeld
      */
-    private record Row(int rgb, String text, float line) {
+    record Row(int rgb, String text, float line) {
         Row(int rgb, String text) {
             this(rgb, text, 0);
         }
     }
 
     /** Ein Eintrag der Legende: Verlauf, Klassen oder die Bänder eines Bildes. */
-    private record Entry(String title, String unit, Colouring ramp, List<Row> rows, boolean compass) {
+    record Entry(String title, String unit, Colouring ramp, List<Row> rows, boolean compass) {
         Entry(String title, String unit, Colouring ramp, List<Row> rows) {
             this(title, unit, ramp, rows, false);
         }
@@ -153,6 +153,71 @@ public final class Decoration {
         int height() {
             return 22 + (ramp != null ? 40 : rows.size() * 17 + 4);
         }
+    }
+
+    /** Die Einträge der Legende aller sichtbaren Ebenen, die oberste zuerst. */
+    static List<Entry> entries(Stage stage) {
+        List<Entry> out = new ArrayList<>();
+        for (Layer l : stage.getStack().getVisible()) {
+            Entry e = entry(l, stage.getColouring(l), out);
+            if (e != null) {
+                out.add(e);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Eine Marke unter einem Verlauf.
+     *
+     * @param at   Stelle auf dem Verlauf, 0 bis Breite
+     * @param from linker Rand der Beschriftung
+     */
+    record Tick(double at, double from, String text) { }
+
+    /** Runde Werte unter einem Verlauf der Breite {@code w}, höchstens fünf, ohne dass sich Beschriftungen berühren. */
+    static List<Tick> ticks(ElevationClipRange range, double w, java.util.function.ToDoubleFunction<String> width, double gap) {
+        double low = range.getClipMin();
+        double high = range.getClipMax();
+        if (!(high > low)) {
+            return List.of(new Tick(0, 0, FileReport.number(low)));
+        }
+        for (int most = 4; most >= 1; most--) {
+            double step = RoundStep.atLeast((high - low) / most);
+            List<Tick> at = new ArrayList<>();
+            boolean fits = true;
+            double end = Double.NEGATIVE_INFINITY;
+            for (double k = Math.ceil(low / step - 1e-9); k * step <= high + 1e-9 * step; k++) {
+                double px = (k * step - low) / (high - low) * w;
+                String text = label(k * step, step);
+                double tw = width.applyAsDouble(text);
+                double from = Math.max(0, Math.min(w - tw, px - tw / 2));
+                fits &= from > end + gap;
+                end = from + tw;
+                at.add(new Tick(px, from, text));
+            }
+            if (fits && !at.isEmpty()) {
+                return at;
+            }
+        }
+        String a = label(low, (high - low) / 100);
+        String b = label(high, (high - low) / 100);
+        return List.of(new Tick(0, 0, a), new Tick(w, w - width.applyAsDouble(b), b));
+    }
+
+    /** Himmelsrichtungen statt Grad: N, O, S, W und wieder N, soweit der Verlauf sie umfasst. */
+    static List<Tick> compassTicks(ElevationClipRange range, double w, java.util.function.ToDoubleFunction<String> width) {
+        String[] names = {"N", "O", "S", "W", "N"};
+        double span = (double) range.getClipMax() - range.getClipMin();
+        List<Tick> out = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            double t = (90 * i - range.getClipMin()) / span;
+            if (t >= 0 && t <= 1) {
+                double tw = width.applyAsDouble(names[i]);
+                out.add(new Tick(t * w, Math.max(0, Math.min(w - tw, t * w - tw / 2)), names[i]));
+            }
+        }
+        return out;
     }
 
     /** Legende der sichtbaren Ebenen oben links, die oberste zuerst; was nicht mehr passt, bleibt weg. */
@@ -231,54 +296,24 @@ public final class Decoration {
 
     /** Himmelsrichtungen statt Grad. */
     private static void compass(Graphics2D g, FontMetrics fm, ElevationClipRange range, int x, int y, int w) {
-        String[] names = {"N", "O", "S", "W", "N"};
-        double span = (double) range.getClipMax() - range.getClipMin();
         g.setColor(TEXT);
-        for (int i = 0; i < 5; i++) {
-            double t = (90 * i - range.getClipMin()) / span;
-            if (t >= 0 && t <= 1) {
-                int px = (int) (x + t * (w - 1));
-                int tw = fm.stringWidth(names[i]);
-                g.drawLine(px, y, px, y + 3);
-                g.drawString(names[i], Math.max(x, Math.min(x + w - tw, px - tw / 2)), y + 15);
-            }
+        for (Tick t : compassTicks(range, w - 1, fm::stringWidth)) {
+            g.drawLine((int) (x + t.at()), y, (int) (x + t.at()), y + 3);
+            g.drawString(t.text(), (float) (x + t.from()), y + 15);
         }
     }
 
     /** Runde Werte unter dem Verlauf, höchstens fünf. */
     private static void ticks(Graphics2D g, FontMetrics fm, ElevationClipRange range, int x, int y, int w) {
-        double low = range.getClipMin();
-        double high = range.getClipMax();
         g.setColor(TEXT);
-        if (!(high > low)) {
-            g.drawString(FileReport.number(range.getClipMin()), x, y + 17);
-            return;
-        }
-        for (int most = 4; most >= 1; most--) {
-            double step = RoundStep.atLeast((high - low) / most);
-            List<double[]> at = new ArrayList<>();
-            boolean fits = true;
-            double end = Double.NEGATIVE_INFINITY;
-            for (double k = Math.ceil(low / step - 1e-9); k * step <= high + 1e-9 * step; k++) {
-                double px = x + (k * step - low) / (high - low) * (w - 1);
-                int tw = fm.stringWidth(label(k * step, step));
-                double from = Math.max(x, Math.min(x + w - tw, px - tw / 2.0));
-                fits &= from > end + 6;
-                end = from + tw;
-                at.add(new double[] {px, from, k * step});
+        List<Tick> at = ticks(range, w - 1, fm::stringWidth, 6);
+        boolean marks = at.size() > 1 || range.getClipMax() > range.getClipMin();
+        for (Tick t : at) {
+            if (marks) {
+                g.drawLine((int) Math.round(x + t.at()), y, (int) Math.round(x + t.at()), y + 3);
             }
-            if (fits && !at.isEmpty()) {
-                for (double[] t : at) {
-                    g.drawLine((int) t[0], y, (int) t[0], y + 3);
-                    g.drawString(label(t[2], step), (float) t[1], y + 15);
-                }
-                return;
-            }
+            g.drawString(t.text(), (float) (x + t.from()), y + 15);
         }
-        String a = label(low, (high - low) / 100);
-        String b = label(high, (high - low) / 100);
-        g.drawString(a, x, y + 15);
-        g.drawString(b, x + w - fm.stringWidth(b), y + 15);
     }
 
     /** Ein Wert mit so vielen Stellen, wie die Schrittweite verlangt. */

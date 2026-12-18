@@ -145,6 +145,9 @@ public final class RasterLocation {
     /** {@code true}: Entfernungen sind in Metern bekannt (oder begründet angenommen). */
     public boolean isMetric() { return basis != Basis.NONE; }
 
+    /** Die sechs Werte der Abbildung mit Norden oben, oder {@code null}, wenn das Raster keine Lage hat. */
+    public double[] getTransform() { return basis == Basis.NONE ? null : transform.clone(); }
+
     /** Koordinate zu Spalte und Zeile; (0, 0) ist die äußere Ecke der ersten Zelle, (0,5; 0,5) ihre Mitte. */
     public double[] toMap(double col, double row) {
         return new double[] {transform[0] + col * transform[1] + row * transform[2], transform[3] + col * transform[4] + row * transform[5]};

@@ -35,7 +35,8 @@ public final class Colouring {
      */
     public record Contour(double step, int every, Style.Lines style) {
 
-        static Contour of(Style.Lines l, ElevationClipRange range) {
+        /** Abstand und Zähllinien für einen Wertebereich; ein eigener Abstand in {@code l} hat Vorrang. */
+        public static Contour of(Style.Lines l, ElevationClipRange range) {
             double span = (double) range.getClipMax() - range.getClipMin();
             double step = l.interval() > 0 ? Double.parseDouble(Float.toString(l.interval())) : span > 0 ? RoundStep.atLeast(span / 24) : 1;
             double leading = step / Math.pow(10, Math.floor(Math.log10(step) + 1e-9));

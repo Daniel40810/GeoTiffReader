@@ -10,7 +10,7 @@ Programme. Die mitgelieferte Datei ist nur ein Beispiel; nichts im Programm darf
 
 ## Woran sich „Goldstandard“ misst
 
-| Maßstab | Ziel | Zu Beginn | Nach Phase 7 |
+| Maßstab | Ziel | Zu Beginn | Nach Phase 8 |
 |---|---|---|---|
 | **Lesen** | alle Testvarianten zellgenau wie GDAL | 15 von 30 | **30 von 30**, erweitert 102 von 102 |
 | **Koordinatensystem** | EPSG-Nummer erkannt, Koordinate auf 1/10 Zelle genau | EPSG in 0 von 30, Lage in 3 Varianten falsch | **6278 Systeme** gerechnet, Abweichung von PROJ unter 1 mm; Lage in allen Dateien richtig |
@@ -19,7 +19,7 @@ Programme. Die mitgelieferte Datei ist nur ein Beispiel; nichts im Programm darf
 | **Rechnen** | Slope, Aspect und Co. wie GDAL, Abweichung unter 0,01° | nicht vorhanden | **14 Auswertungen** Zelle für Zelle gleich: Neigung auf 0,004°, Richtung auf 0,0001°, Schummerung auf eine von 255 Stufen; 10 000 × 10 000 Zellen: erstes Bild nach 0,7 bis 1,0 s, ganz gerechnet nach 5 bis 7 s auf zwei Prozessorkernen |
 | **Messen** | Testkörper mit bekannten Maßen auf 0,1 % genau | nicht vorhanden | Längen auf **1,5 Milliardstel**, Flächen auf 5 Milliardstel wie PROJ; Volumen von Quader, Pyramide, Kegel, Halbkugel und Halde auf **0,005 %** |
 | **Umrechnen** | Umprojizieren und Zuschneiden wie GDAL | nicht vorhanden | jede Zelle wie in `gdalwarp`, bei Höhen bis 460 m auf 2 mm; 10 000 × 10 000 Zellen: erstes Bild nach rund 1 s, ganz gerechnet nach 3 bis 7 s |
-| **Schreiben** | GDAL und QGIS lesen jede exportierte Datei fehlerfrei | nur PNG ohne Lage | unverändert |
+| **Schreiben** | GDAL und QGIS lesen jede exportierte Datei fehlerfrei | nur PNG ohne Lage | **313 Dateien** von GDAL wieder eingelesen, Werte, Lage, NoData, Farbtabellen und Namen gleich; jedes COG nach den Regeln von GDAL; Kartenblatt fehlerfrei für qpdf und pdfium, seine Lage wie PROJ; 10 000 × 10 000 Zellen als COG in rund 10 s |
 | **Bedienung** | nichts friert ein, lange Vorgänge abbrechbar, jede Funktion über Menü und Taste | drei Knöpfe, kein Menü | **jede Funktion** über Menü, Taste und Befehlssuche; alles Langsame läuft im Hintergrund, das Lesen großer Dateien lässt sich anhalten |
 
 ## Prüfreihe Lesen
@@ -164,17 +164,49 @@ Farbe er haben muss. Den Unterbau, das Programm ohne Bildschirm, teilt sich der 
 - Fehlen dem kubischen Verfahren zu viele Nachbarn, rechnet es dort bilinear statt Ausreißer zu erzeugen.
 - Hangrichtungen drehen sich beim Umprojizieren mit Gitternord; GDAL ließe die Zahlen stehen.
 
+## Prüfreihe Export
+
+`test/com/dan/studio/Phase8Check.java`, in NetBeans mit Umschalt+F6, Dauer 30 bis 90 Sekunden, braucht vorübergehend rund
+600 MB im Ordner für Zwischendateien. Das Urteil von GDAL 3.12, PROJ 9, qpdf und pdfium steht in `test/daten/export`:
+`gdal.csv` und die geprüften Dateien selbst in `geprueft.zip`. Erzeugt wird es mit `tools/pruefdaten_export.py` aus den
+Dateien, die `Phase8Check --schreiben <Ordner>` schreibt. Der Prüflauf schreibt sie neu und vergleicht: Byte für Byte, und
+wo ein anderes zlib oder JDK anders packt, nach Werten, Bildpunkten, Aufbau und Text.
+
+| Gruppe | Umfang |
+|---|---|
+| Zahlentypen | 11 Typen von Byte bis Float64 × Deflate, LZW, ohne × Streifen, Kacheln mit Übersichten, COG; Grenzen des Typs, NoData, Maske, ein und drei Bänder |
+| Größen | 28 Dateien von 1 × 1 bis 1025 × 3 Zellen, Kacheln zu 16 bis 512, BigTIFF |
+| LZW | Rauschen, eine Farbe, Treppen, fast gleiche Werte; die Tabelle läuft voll und beginnt neu |
+| Kopien | die 94 Lesedateien aus Phase 1 als GeoTIFF und als COG: Werte, Masken, NoData, Lage, System, Farbtabellen, Namen, Einheit, Skalierung |
+| Koordinatensysteme | 8 selbst definierte Systeme ohne EPSG-Nummer, dazu gedreht und mit Süden oben: PROJ findet dieselben Orte |
+| COG | 41 Dateien nach den Regeln von GDALs `validate_cloud_optimized_geotiff.py`, nachgebaut in Java und Python |
+| Rechenwege | Zuschnitt entlang eines Umrisses, Umprojektion, Hangneigung: GDAL liest genau die Werte, die das Programm zeigt |
+| GeoJSON | Höhenlinien eines Kegels in UTM und WGS 84 auf 0,011 Zellen am Kreis; Strecke und Fläche gegen PROJ; 35 Millionen Zellen je 2 × 2 gemittelt |
+| Bild und Kartenblatt | Marken im Bild auf 0,2 Bildpunkte an der Stelle der World-Datei; PDF mit gültigem Aufbau, Text, Gitter und Lage |
+| Große Raster | 10 000 × 10 000 Zellen als COG mit höchstens 768 MB |
+| Im Programm | alle fünf Fenster, gemerkte Einstellungen, die offene Quelle bleibt unberührt, Abbrechen ohne Reste, fehlender Ordner, Tasten |
+
+**Wo das Ergebnis bewusst von GDAL abweicht:**
+
+- Übersichten mitteln je vier Zellen, wie `gdaladdo -r average`; Klassen und Farbnummern nehmen die nächste Zelle. GDALs
+  COG-Treiber rechnet ohne Angabe kubisch und kann dabei über die Werte darunter hinausschießen.
+- 1-Bit-Raster werden als Byte geschrieben. GDAL behält 1 Bit und gibt der Kopie eine Farbtabelle Schwarz-Weiß dazu.
+- JPEG wird beim Kopieren nicht wieder verlustbehaftet gepackt. Die Kopie trägt die Werte, die dieses Programm entpackt;
+  GDALs Decoder liest dieselbe Originaldatei um bis zu 3 Stufen anders.
+- NoData bei Float16 steht so in der Datei, wie der Wert in den Zellen ankommt, aus -9999 wird -10000. GDAL schreibt den
+  genannten Wert und erkennt dann seine eigenen leeren Zellen nicht wieder.
+
 ## Aufbau
 
 | Schicht | Aufgabe | Kennt |
 |---|---|---|
 | **Koordinaten** (`com.dan.crs`) | Register, Projektionen, Wechsel des Bezugssystems, Längen und Flächen auf dem Ellipsoid | nur Java |
-| **GeoTIFF** (`com.dan.geotiff`) | Dateien und Begleitdateien lesen, später schreiben | Koordinaten |
-| **Raster** (`com.dan.raster`) | Öffnen, Übersichten und Ausschnitte, Lage und Maße am Boden, Rechenwege (Auswertung, Zuschnitt, neues Gitter, Formel), Höhenlinien, Profil, Volumen, Statistik | GeoTIFF, Koordinaten |
+| **GeoTIFF** (`com.dan.geotiff`) | Dateien und Begleitdateien lesen, GeoTIFF und COG schreiben | Koordinaten |
+| **Raster** (`com.dan.raster`) | Öffnen, Übersichten und Ausschnitte, Lage und Maße am Boden, Rechenwege (Auswertung, Zuschnitt, neues Gitter, Formel), Höhenlinien, Profil, Volumen, Statistik, Export als GeoTIFF und GeoJSON | GeoTIFF, Koordinaten |
 | **Ebenen** (`com.dan.layer`) | Liste der geöffneten Raster, Laden im Hintergrund, Darstellung und Farben, gemeinsamer Stand beider Ansichten (`Stage`), Zeichnung (`Drawing`) | Raster |
-| **Karte** (`com.dan.map`) | Ebenen von oben gezeichnet, umgerechnet auf ein gemeinsames Maß; Zeichnen mit der Maus, Legende, Maßstab, Nordpfeil | Ebenen, Swing |
+| **Karte** (`com.dan.map`) | Ebenen von oben gezeichnet, umgerechnet auf ein gemeinsames Maß; Zeichnen mit der Maus, Legende, Maßstab, Nordpfeil, Bild mit World-Datei, Kartenblatt im PDF | Ebenen, Swing |
 | **Gelände** (`com.dan.f3dterrain`) | Szene aus allen sichtbaren Ebenen, Netz, Licht, Bild; die Karte dient als Auflage | Karte, Ebenen, Swing |
-| **Anwendung** (`com.dan.studio`) | Fenster, Befehle, Werkzeuge, Projekt, Einstellungen, später Export | alles darunter, FStyle, Steuerhaus |
+| **Anwendung** (`com.dan.studio`) | Fenster, Befehle, Werkzeuge, Projekt, Einstellungen, Export | alles darunter, FStyle, Steuerhaus |
 
 Die drei unteren Schichten kommen ohne Oberfläche aus. Dadurch lassen sie sich automatisch prüfen und später auch in
 Oracle_Developer verwenden.
@@ -236,9 +268,12 @@ Jede Phase ist eine eigene Lieferung, die das Programm lauffähig hinterlässt, 
   nennt die Tasten beim deutschen Namen
 - **Fertig, wenn** Testkörper mit bekannten Maßen die richtigen Werte liefern
 
-### Phase 8: Export
+### Phase 8: Export (erledigt 18.12.2026)
 - GeoTIFF und Cloud Optimized GeoTIFF mit Lage, NoData, Kompression und Übersichten
 - Bild mit World-Datei, Höhenlinien als GeoJSON, Kartenblatt als PDF mit Legende, Maßstab und Nordpfeil
+- Dazugekommen: Messungen als GeoJSON; alle elf Zahlentypen und BigTIFF; selbst definierte Systeme ohne EPSG-Nummer;
+  Vorschau des Kartenblatts mit Papier, Ausrichtung, Maßstab und Gitter; Koordinaten am Blattrand; Rechenwege schreiben
+  die Werte, die das Programm zeigt; die offene Quelldatei wird nie überschrieben
 - **Fertig, wenn** jede Datei nach dem Wiedereinlesen mit GDAL unverändert ist
 
 ### Phase 9: Oracle GeoRaster
@@ -292,7 +327,7 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
 - **Eine Auswertung ist ein Rechenweg, keine Datei:** Im Projekt steht, was aus welchem Band zu rechnen ist. Jeder Ausschnitt
   entsteht bei Bedarf aus den Höhen, die Übersicht im Hintergrund, genau wie beim Lesen einer Datei. Deshalb braucht das
   Ergebnis keinen Platz auf der Platte, passt immer zu den Höhen und lässt sich nachträglich ändern. Als Datei
-  herausschreiben kann man es ab Phase 8.
+  herausschreiben lässt es sich mit dem Export.
 - **Grundlage ist immer die Datei:** Ist eine Auswertung ausgewählt, rechnet die nächste mit denselben Höhen, nicht mit deren
   Ergebnis. Eine Hangrichtung der Hangneigung will fast nie jemand, beides nebeneinander dagegen oft.
 - **Übersichten mitteln das Ergebnis**, nicht die Höhen; sonst würde das Gelände beim Herauszoomen scheinbar flacher.
@@ -303,7 +338,7 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
 - **Projektdateien** tragen die kleinste Fassung, die genügt: 3 mit Zuschnitten, neuen Gittern oder Formeln, 2 mit
   Auswertungen oder Höhenlinien, sonst 1. So öffnet auch ein älteres Programm, was es verstehen kann.
 - **Zuschnitt, neues Gitter und Formel sind Rechenwege** wie die Auswertungen. Sie lassen sich hintereinander schalten; der
-  Rechenweg steht links unter dem Namen der Ebene. Als Datei herausschreiben kann man jedes Ergebnis ab Phase 8.
+  Rechenweg steht links unter dem Namen der Ebene. Als Datei herausschreiben lässt sich jedes Ergebnis mit dem Export.
 - **Eine Formel hängt nicht an den Ebenen**, aus denen sie entstand, sondern an deren Dateien. Die Ebenen dürfen danach
   verschwinden oder sich ändern.
 - **Gemessen wird, was gezeichnet ist:** die in der Karte gerade Linie, ihre Länge auf dem Ellipsoid. Der kürzeste Weg über
@@ -317,6 +352,19 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
   sind, genügt ein Haken bei „Formt das Gelände“.
 - **Messungen stehen nicht im Projekt.** Sie sind Handgriffe, kein Inhalt; kopieren lassen sie sich mit allen Punkten.
 - **LERC, WebP und andere seltene Verfahren** laufen über ein installiertes GDAL oder QGIS, alles Gängige ist eingebaut.
+- **Geschrieben wird ohne fremde Bibliothek:** TIFF, COG, PDF und GeoJSON entstehen im eigenen Code. Gepackt wird mit
+  Deflate oder LZW, beide verlustfrei und überall lesbar; JPEG, ZSTD und LERC bleiben zum Lesen.
+- **Ein COG sieht aus wie eines von GDAL:** Strukturtext, Verzeichnisse vorn, kleinste Übersicht zuerst, Blöcke in
+  Zeilenfolge mit Größe davor und den letzten vier Bytes dahinter, Maske direkt hinter ihrem Block. Leser, die auf GDALs
+  Bauart setzen, holen so jeden Block mit einer Anfrage.
+- **Was in die Datei kommt:** Eine geöffnete Datei unverändert, mit allen Bändern; ein Zuschnitt mit den Werten der Datei;
+  jeder andere Rechenweg mit den Werten, die das Programm zeigt, als Float32, Ganzzahlen bleiben Ganzzahlen.
+- **Erst fertig, dann ersetzen:** Jede Datei entsteht daneben als `.part` und ersetzt das Ziel in einem Schritt.
+  Abgebrochen oder gescheitert bleibt das alte Ziel, wie es war. Eine als Ebene geöffnete Datei ist als Ziel gesperrt.
+- **Das Kartenblatt ist ein Vektor-PDF mit Bild:** Karte als Bild mit 200 dpi, Text, Rahmen, Legende und Maßstab als
+  Vektoren in den Grundschriften des PDF. Die Lage steht im PDF wie bei GDAL (ISO 32000, `/VP` mit `/Measure /GEO`).
+- **Höhenlinien im GeoJSON** stehen nach RFC 7946 in Länge und Breite; auf Wunsch im System des Rasters mit Feld `crs`,
+  wie GDAL es schreibt.
 
 ## Stand
 
@@ -331,3 +379,4 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
 | 17.12.2026 | **Phase 5:** Karte neben dem Gelände, beide gekoppelt; Farbbilder, Klassen und Farbtabellen, Deckkraft, Legende, Maßstab, Nordpfeil; Luftbild und Satellitenszene auf dem Gelände |
 | 17.12.2026 | **Phase 6:** Hangneigung, Hangrichtung, Schummerung, Rauheit, Lageindex und Krümmung als eigene Ebenen; Höhenlinien auf Karte und Gelände; Statistik und Histogramm |
 | 17.12.2026 | **Phase 7:** Messen auf Karte und Gelände, Höhenprofil, Volumen, Zuschneiden, Rasterrechner, Umprojizieren und neue Zellgröße |
+| 18.12.2026 | **Phase 8:** GeoTIFF und COG schreiben, Karte als Bild mit World-Datei, Kartenblatt als PDF mit Vorschau, Höhenlinien und Messungen als GeoJSON |

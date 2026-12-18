@@ -18,7 +18,7 @@ final class Datum {
      * @param r        Drehmatrix mal Maßstab, zeilenweise
      * @param inverted die Parameter beschreiben den umgekehrten Weg
      */
-    private record Helmert(double[] t, double[] r, double scale, boolean inverted) {
+    private record Helmert(double[] t, double[] r, double scale, boolean inverted, double[] given) {
 
         static Helmert parse(String text) {
             char flag = text.charAt(0);
@@ -43,7 +43,12 @@ final class Datum {
                 // Kleine Winkel: Das Register setzt die vereinfachte Matrix voraus
                 r = new double[] {1, -d[5], d[4], d[5], 1, -d[3], -d[4], d[3], 1};
             }
-            return new Helmert(new double[] {d[0], d[1], d[2]}, r, m, flag == 'i');
+            double[] given = new double[7];
+            for (int i = 0; i < 7; i++) {
+                given[i] = Double.parseDouble(v[i]);
+            }
+            // Nur die gewöhnliche Schreibweise mit kleinen Winkeln lässt sich unverändert weitergeben
+            return new Helmert(new double[] {d[0], d[1], d[2]}, r, m, flag == 'i', flag == 'i' || flag == 'e' ? null : given);
         }
 
         double[] apply(double[] p, boolean backwards) {
@@ -111,6 +116,12 @@ final class Datum {
                 }
             }
             return new Shift(accuracy, area, offshore, spatial, List.copyOf(steps), d[0], d[1], between);
+        }
+
+        /** Die sieben Parameter (Meter, Bogensekunden, ppm), wenn der Übergang aus genau einer solchen Drehung besteht; sonst {@code null}. */
+        double[] sevenParameters() {
+            boolean plain = steps.size() == 1 && dLam == 0 && dPhi == 0 && between == null && steps.get(0).given() != null;
+            return plain ? steps.get(0).given().clone() : null;
         }
 
         private Shift withUnknownAccuracy() {

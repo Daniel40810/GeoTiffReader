@@ -1,6 +1,8 @@
 package com.dan.geotiff;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -71,6 +73,10 @@ final class GeoKeys {
             }
         }
         return k;
+    }
+
+    boolean isEmpty() {
+        return codes.isEmpty() && numbers.isEmpty() && texts.isEmpty();
     }
 
     int code(int key) {
@@ -323,5 +329,240 @@ final class GeoKeys {
             }
         }
         return fallback;
+    }
+
+    // ------------------------------------------------------------------ Schreiben
+
+    /**
+     * Die drei Felder einer Datei.
+     *
+     * @param directory Kopf und je Schlüssel vier Zahlen
+     * @param ascii     Texte, jeder mit „|“ abgeschlossen
+     */
+    record Block(int[] directory, double[] doubles, String ascii) { }
+
+    /** Diese Schlüssel wieder als Felder, mit der angegebenen Art der Zellen; sonst so, wie sie gelesen wurden. */
+    Block block(boolean point) {
+        GeoKeys k = new GeoKeys();
+        k.codes.putAll(codes);
+        k.numbers.putAll(numbers);
+        k.texts.putAll(texts);
+        k.codes.put(RASTER_TYPE, point ? 2 : 1);
+        return k.pack();
+    }
+
+    private Block pack() {
+        TreeMap<Integer, int[]> entries = new TreeMap<>();
+        List<Double> doubles = new ArrayList<>();
+        StringBuilder ascii = new StringBuilder();
+        codes.forEach((key, v) -> entries.put(key, new int[] {key, 0, 1, v}));
+        numbers.forEach((key, v) -> {
+            entries.put(key, new int[] {key, T_DOUBLES, v.length, doubles.size()});
+            for (double d : v) {
+                doubles.add(d);
+            }
+        });
+        texts.forEach((key, v) -> {
+            String t = v + "|";
+            entries.put(key, new int[] {key, T_ASCII, t.length(), ascii.length()});
+            ascii.append(t);
+        });
+        int[] dir = new int[4 + 4 * entries.size()];
+        dir[0] = 1;
+        dir[1] = 1;
+        dir[2] = entries.containsKey(VERTICAL) ? 1 : 0;
+        dir[3] = entries.size();
+        int i = 4;
+        for (int[] e : entries.values()) {
+            System.arraycopy(e, 0, dir, i, 4);
+            i += 4;
+        }
+        return new Block(dir, doubles.stream().mapToDouble(Double::doubleValue).toArray(), ascii.toString());
+    }
+
+    /**
+     * Beschreibt ein Koordinatensystem so, wie GDAL es täte: Systeme aus dem Register nur mit ihrer Nummer, andere mit
+     * Bezugssystem, Abbildung und allen Parametern.
+     *
+     * @param vertical     EPSG-Nummer des Höhensystems oder 0
+     * @param verticalUnit EPSG-Nummer der Höheneinheit oder 0
+     * @return {@code null}, wenn sich die Abbildung nicht in Schlüsseln ausdrücken lässt
+     */
+    static Block of(Crs crs, int vertical, int verticalUnit) {
+        GeoKeys k = new GeoKeys();
+        boolean geographic = crs.isGeographic();
+        Crs.Parts p = crs.parts();
+        k.codes.put(MODEL_TYPE, geographic ? 2 : 1);
+        k.codes.put(RASTER_TYPE, 1);
+        k.codes.put(ANGULAR_UNIT, p.gon() ? 9105 : 9102);
+        if (vertical > 0) {
+            k.codes.put(VERTICAL, vertical);
+            if (verticalUnit > 0) {
+                k.codes.put(VERTICAL_UNIT, verticalUnit);
+            }
+        }
+        Crs registered = crs.getCode() > 0 ? CrsRegistry.find(crs.getCode()) : null;
+        if (registered != null) {
+            if (geographic) {
+                k.codes.put(GEOGRAPHIC, crs.getCode());
+                k.texts.put(GEOG_CITATION, crs.getName());
+            } else {
+                k.codes.put(PROJECTED, crs.getCode());
+                k.texts.put(CITATION, crs.getName());
+                k.texts.put(GEOG_CITATION, p.datum());
+                k.unit(crs.getMetresPerUnit());
+            }
+            return k.pack();
+        }
+        k.texts.put(CITATION, crs.getName());
+        if (p.geographic() > 0 && CrsRegistry.find(p.geographic()) != null) {
+            k.codes.put(GEOGRAPHIC, p.geographic());
+        } else {
+            k.codes.put(GEOGRAPHIC, USER_DEFINED);
+            k.codes.put(GEODETIC_DATUM, USER_DEFINED);
+            k.codes.put(ELLIPSOID, USER_DEFINED);
+            k.texts.put(GEOG_CITATION, "GCS Name = " + p.datum() + "|Datum = " + p.datum() + "|Primem = " + (p.primeMeridian() == 0 ? "Greenwich" : "eigener"));
+            k.numbers.put(SEMI_MAJOR, new double[] {p.semiMajor()});
+            if (p.inverseFlattening() > 0) {
+                k.numbers.put(INVERSE_FLATTENING, new double[] {p.inverseFlattening()});
+            } else {
+                k.numbers.put(SEMI_MINOR, new double[] {p.semiMajor()});
+            }
+            k.numbers.put(PRIME_MERIDIAN_LONG, new double[] {p.primeMeridian() / (p.gon() ? 0.9 : 1)});
+            if (p.toWgs84() != null) {
+                k.numbers.put(TO_WGS84, p.toWgs84());
+            }
+        }
+        if (!geographic) {
+            k.codes.put(PROJECTED, USER_DEFINED);
+            k.codes.put(PROJECTION, USER_DEFINED);
+            k.unit(crs.getMetresPerUnit());
+            if (!k.projection(p, crs.getMetresPerUnit())) {
+                return null;
+            }
+        }
+        return k.pack();
+    }
+
+    private void unit(double metres) {
+        for (int code : new int[] {9001, 9002, 9003, 9036}) {
+            if (Math.abs(metres(code) - metres) < 1e-12 * metres) {
+                codes.put(LINEAR_UNIT, code);
+                return;
+            }
+        }
+        codes.put(LINEAR_UNIT, USER_DEFINED);
+        numbers.put(LINEAR_UNIT_SIZE, new double[] {metres});
+    }
+
+    /** Abbildung und Parameter, die Umkehrung von {@link #projection(CrsBuilder, double, double)}. */
+    private boolean projection(Crs.Parts p, double unit) {
+        Map<String, Double> q = new java.util.HashMap<>(p.parameters());
+        String kind = p.projection();
+        if (kind.equals("utm")) {
+            kind = "tmerc";
+            q.put("lon_0", q.getOrDefault("zone", 1.0) * 6 - 183);
+            q.put("k", 0.9996);
+            q.put("x_0", 500000.0);
+            q.put("y_0", q.containsKey("south") ? 10000000.0 : 0);
+        }
+        double a = p.gon() ? 1 / 0.9 : 1;
+        double lat0 = q.getOrDefault("lat_0", 0.0) * a;
+        double lon0 = q.getOrDefault(kind.equals("omerc") ? "lonc" : "lon_0", 0.0) * a;
+        double k0 = q.getOrDefault("k", q.getOrDefault("k_0", 1.0));
+        int method = switch (kind) {
+            case "tmerc" -> 1;
+            case "omerc" -> q.containsKey("no_uoff") ? 3 : 9815;
+            case "somerc" -> 5;
+            case "merc" -> 7;
+            case "lcc" -> q.containsKey("lat_2") ? 8 : 9;
+            case "laea" -> 10;
+            case "aea" -> 11;
+            case "stere" -> Math.abs(Math.abs(q.getOrDefault("lat_0", 0.0)) - 90) < 1e-9 ? 15 : 14;
+            case "sterea" -> 16;
+            case "eqc" -> 17;
+            case "cass" -> 18;
+            case "sinu" -> 24;
+            case "cea" -> 28;
+            default -> 0;
+        };
+        if (method == 0 || q.containsKey("R")) {
+            return false;
+        }
+        codes.put(METHOD, method);
+        put(3082, q.getOrDefault("x_0", 0.0) / unit);
+        put(3083, q.getOrDefault("y_0", 0.0) / unit);
+        switch (method) {
+            case 8 -> {
+                put(3078, q.get("lat_1") * a);
+                put(3079, q.get("lat_2") * a);
+                put(3084, lon0);
+                put(3085, lat0);
+                numbers.put(3086, numbers.remove(3082));
+                numbers.put(3087, numbers.remove(3083));
+            }
+            case 9 -> {
+                put(3080, lon0);
+                put(3081, q.getOrDefault("lat_1", q.getOrDefault("lat_0", 0.0)) * a);
+                put(3092, k0);
+            }
+            case 11 -> {
+                put(3078, q.getOrDefault("lat_1", 0.0) * a);
+                put(3079, q.getOrDefault("lat_2", 0.0) * a);
+                put(3080, lon0);
+                put(3081, lat0);
+            }
+            case 10, 14 -> {
+                put(3088, lon0);
+                put(3089, lat0);
+                if (method == 14) {
+                    put(3092, k0);
+                }
+            }
+            case 15 -> {
+                put(3095, lon0);
+                if (q.containsKey("lat_ts")) {
+                    put(3081, q.get("lat_ts") * a);
+                } else {
+                    put(3081, lat0);
+                    put(3092, k0);
+                }
+            }
+            case 7 -> {
+                put(3080, lon0);
+                if (q.containsKey("lat_ts") && q.get("lat_ts") != 0) {
+                    put(3078, q.get("lat_ts") * a);
+                } else {
+                    put(3092, k0);
+                }
+            }
+            case 17, 28 -> {
+                put(3080, lon0);
+                put(3078, q.getOrDefault("lat_ts", 0.0) * a);
+                if (method == 17) {
+                    put(3081, lat0);
+                }
+            }
+            case 3, 9815 -> {
+                put(3088, lon0);
+                put(3089, lat0);
+                put(3094, q.getOrDefault("alpha", 90.0) * a);
+                put(3096, q.getOrDefault("gamma", q.getOrDefault("alpha", 90.0)) * a);
+                put(3092, k0);
+            }
+            case 24 -> put(3080, lon0);
+            default -> { // 1, 5, 16, 18
+                put(3080, lon0);
+                put(3081, lat0);
+                if (method != 18) {
+                    put(3092, k0);
+                }
+            }
+        }
+        return true;
+    }
+
+    private void put(int key, double value) {
+        numbers.put(key, new double[] {value});
     }
 }

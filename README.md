@@ -13,6 +13,7 @@
   <a href="#rundgang">Rundgang</a> ·
   <a href="#-auswertung">Auswertung</a> ·
   <a href="#-messen-und-zuschneiden">Werkzeuge</a> ·
+  <a href="#-export">Export</a> ·
   <a href="#was-sich-öffnen-lässt">Formate</a> ·
   <a href="#schnellstart">Schnellstart</a> ·
   <a href="#bedienung">Bedienung</a> ·
@@ -25,7 +26,8 @@
 Koordinaten in über 6000 Systeme um und zeigt sie als Karte und als maßstäbliches 3D-Gelände, vom Überblick bis zur
 einzelnen Zelle. Aus Höhen rechnet es Hangneigung, Hangrichtung, Schummerung, Rauheit, Krümmung und Höhenlinien. Es
 misst Strecken, Flächen und Volumen, zeichnet Höhenprofile, schneidet zu, projiziert um und verrechnet Raster
-miteinander. Höhenraster, Luftbilder und Satellitenszenen liegen als Ebenen übereinander oder nebeneinander. Auch Raster
+miteinander. Die Ergebnisse schreibt es als GeoTIFF und Cloud Optimized GeoTIFF, Karten als Bild mit World-Datei und als
+Kartenblatt im PDF, Höhenlinien und Messungen als GeoJSON. Höhenraster, Luftbilder und Satellitenszenen liegen als Ebenen übereinander oder nebeneinander. Auch Raster
 mit hundert Millionen Zellen erscheinen in rund einer Sekunde. Geschrieben in Java mit Swing, mit eigenem TIFF-Leser,
 ohne Grafikkarte und ohne 3D-Bibliothek.
 
@@ -164,7 +166,31 @@ nächste Zelle, bilinear, kubisch und Mittelwert; Klassen und Farbnummern werden
 wie groß das neue Raster wird. Die Werte stimmen mit denen von `gdalwarp` überein, bei Höhen bis 460 m auf 2 mm.
 
 > Zuschnitt, neues Gitter und Formel sind wie die Auswertungen Rechenwege. Sie belegen keinen Platz auf der Platte,
-> lassen sich hintereinander schalten und stehen so im Projekt.
+> lassen sich hintereinander schalten und stehen so im Projekt. Als Datei brauchst du sie erst mit dem Export.
+
+### 📤 Export
+
+Unter **Datei → Exportieren** verlässt alles das Programm in Formaten, die jedes GIS liest:
+
+| Was | Wie | Taste |
+| :-- | :-- | :-- |
+| **Ebene als GeoTIFF** | GeoTIFF oder Cloud Optimized GeoTIFF, Deflate oder LZW, Streifen oder Kacheln, mit Übersichten | `Strg+T` |
+| **Karte als Bild** | PNG oder JPEG in frei wählbarer Breite, mit World-Datei und System in `.aux.xml` | `Strg+Umschalt+W` |
+| **Höhenlinien** | GeoJSON in Länge und Breite oder im System des Rasters, jede Linie mit Höhe und Zähllinie | `Strg+Umschalt+J` |
+| **Kartenblatt** | PDF in A4 bis A2 mit Legende, Maßstab, Nordpfeil und Koordinaten am Rand, mit Lage | `Strg+Umschalt+P` |
+| **Messung** | Strecke oder Fläche als GeoJSON, mit Länge, Umfang und Fläche auf dem Ellipsoid | `Strg+Umschalt+Y` |
+
+Eine geöffnete Datei kommt unverändert hinein: alle Bänder, Zahlentyp, NoData oder Maske, Farbtabelle, Bandnamen,
+Einheit und Skalierung. Ein Zuschnitt behält die Werte der Datei, jeder andere Rechenweg liefert die Werte, die du im
+Programm siehst. Geschrieben wird im Hintergrund in eine Datei daneben, die erst am Ende das Ziel ersetzt; abgebrochen
+bleibt nichts zurück. 10 000 × 10 000 Zellen werden in rund zehn Sekunden ein COG.
+
+<p align="center">
+  <img src="docs/bilder/export.png" width="920" alt="Kartenblatt im PDF mit Höhen, Schummerung, Höhenlinien, Gitter, Legende, Nordpfeil und Maßstab 1 : 125.000, daneben das Fenster Kartenblatt als PDF mit Vorschau, Papier A3 quer und Gitterlinien">
+</p>
+
+Im Prüflauf liest GDAL jede Art geschriebener Datei wieder ein und vergleicht sie mit dem Original; das Kartenblatt prüfen
+qpdf und pdfium, seine Lage PROJ.
 
 ### 🛰️ Luftbild und Satellitenszene
 
@@ -332,6 +358,10 @@ Geprüft wird das im Ordner `test`, in NetBeans mit Umschalt+F6:
 - **`Phase7Check`:** 124 Strecken, Flächen und kürzeste Wege gegen PROJ; Umrechnen und Zuschneiden Zelle für Zelle gegen
   GDAL; Quader, Pyramide, Kegel, Halbkugel und Halde mit bekanntem Volumen; 18 Formeln und 40 000 Zufallstexte für den
   Rechner; Messen mit der Maus auf Karte und Gelände, alle Fenster, Projekt und Dauerlauf
+- **`Phase8Check`:** 313 geschriebene Dateien, von GDAL, PROJ, qpdf und pdfium wieder eingelesen und ohne Beanstandung:
+  elf Zahlentypen mit drei Kompressionen als Streifen, Kacheln und COG, 188 Kopien der Lesedateien, eigene
+  Koordinatensysteme, Zuschnitt und Umprojektion, Bilder, Höhenlinien, Messungen und Kartenblätter; dazu die COG-Regeln
+  von GDAL, 10 000 × 10 000 Zellen mit begrenztem Speicher und alle Fenster im laufenden Programm
 
 ---
 
@@ -410,6 +440,8 @@ java -cp "dist/GeoTiffReader.jar;lib/*" com.dan.f3dterrain.TerrainRenderDemo `
 | ⌨️ `F6`, `F7` | Gelände senkrecht von oben, Schrägansicht |
 | ⌨️ `Strg+M`, `Strg+Umschalt+M` | Maßstäbliche Höhen, Vorschlag für dieses Gelände |
 | ⌨️ `Strg+E`, `Strg+Umschalt+C` | Ansicht als PNG speichern, in die Zwischenablage kopieren |
+| ⌨️ `Strg+T`, `Strg+Umschalt+P` | Ebene als GeoTIFF, Kartenblatt als PDF |
+| ⌨️ `Strg+Umschalt+W`, `J`, `Y` | Karte als Bild, Höhenlinien und Messung als GeoJSON |
 | ⌨️ `F4`, `F2`, `F3`, `F11` | Ebenen, Darstellung und Meldungen auf- und zuklappen, nur das Bild zeigen |
 | ⌨️ `Strg+K`, `F1` | Befehl suchen, alle Tasten zeigen |
 
@@ -445,13 +477,13 @@ Programm mit den eingebauten Paletten weiter. GeoRaster lädst und speicherst du
 | :-- | :-- |
 | `src/com/dan/studio/` | Anwendung: Fenster, Befehle, Werkzeuge, Projektdatei, Einstellungen, Symbol |
 | `src/com/dan/f3dterrain/` | Gelände: Szene aus mehreren Ebenen, Netz, feinere Ausschnitte, Schummerung, Renderer |
-| `src/com/dan/map/` | Karte: Umrechnung auf ein gemeinsames Maß, Zeichnen im Hintergrund, Höhenlinien, Messungen, Legende, Maßstab, Nordpfeil |
+| `src/com/dan/map/` | Karte: Umrechnung auf ein gemeinsames Maß, Zeichnen im Hintergrund, Höhenlinien, Messungen, Legende, Maßstab, Nordpfeil, Bild und Kartenblatt im PDF |
 | `src/com/dan/layer/` | Ebenen: Liste, Laden im Hintergrund, Darstellung, Farben, gemeinsamer Stand beider Ansichten |
 | `src/com/dan/crs/` | Koordinatensysteme: Register, Projektionen, Umrechnung, Längen und Flächen auf dem Ellipsoid; nur auf Java aufgebaut |
-| `src/com/dan/geotiff/` | Eigener GeoTIFF-Leser mit Begleitdateien |
-| `src/com/dan/raster/` | Raster öffnen, Übersichten und Ausschnitte, Auswertungen, Zuschnitt, Umrechnen, Formeln, Volumen, Statistik, Dateiauskunft, GeoRaster in Oracle |
+| `src/com/dan/geotiff/` | Eigener GeoTIFF-Leser und -Schreiber mit Begleitdateien, auch Cloud Optimized GeoTIFF |
+| `src/com/dan/raster/` | Raster öffnen, Übersichten und Ausschnitte, Auswertungen, Zuschnitt, Umrechnen, Formeln, Volumen, Statistik, Dateiauskunft, Export, GeoRaster in Oracle |
 | `test/` | Prüfläufe und Testdateien |
-| `tools/` | Skripte, die Register und Prüfdaten aus PROJ und GDAL erzeugen |
+| `tools/` | Skripte, die Register und Prüfdaten aus PROJ und GDAL erzeugen und geschriebene Dateien mit GDAL prüfen |
 | `oracle/` | Prozeduren für GeoRaster-Export und -Import |
 | `packaging/` | Programmsymbol als `.ico`, auch für die `.exe` |
 | `docs/WERKBUCH.md` | Ziel, Fahrplan und Stand der Entwicklung |
@@ -477,8 +509,14 @@ Aktiv ist „Kachel“ (links). Den Entwurf wechselst du mit `DEFAULT` in
 - **Luftbild über die Höhen hinaus:** Im Gelände endet ein Bild dort, wo das Höhenraster endet; die Karte zeigt es ganz.
 - **Gemessen wird waagerecht:** Längen und Flächen gelten auf der Höhe des Ellipsoids. In 1000 m Höhe ist eine Strecke
   in Wirklichkeit um 0,016 % länger. Das Höhenprofil nennt zusätzlich den Weg über das Gelände.
-- **Ergebnisse als Datei:** Ausschnitte, neue Gitter und Formeln leben im Projekt; als GeoTIFF herausschreiben lassen sie
-  sich mit der nächsten Phase.
+- **Kompression beim Schreiben:** Deflate, LZW oder keine. JPEG, ZSTD, LERC und WebP liest das Programm, schreibt sie aber
+  nicht; eine so gepackte Datei wird mit ihren Werten verlustfrei neu gepackt. 1-Bit-Raster werden als Byte geschrieben.
+- **Rechenwege als Datei:** Gerechnet wird mit 32-Bit-Kommazahlen. Ganzzahlen bleiben Ganzzahlen und werden wie bei
+  `gdalwarp` gerundet; Werte über 16,7 Millionen verlieren dabei die letzten Stellen. Ein reiner Zuschnitt schreibt die
+  Werte der Datei unverändert.
+- **Kartenblatt:** Die Lage im PDF braucht ein System mit EPSG-Nummer, sonst entsteht das Blatt ohne sie. Geschrieben
+  wird mit den Grundschriften des PDF; Zeichen außerhalb von Windows-1252 werden ersetzt.
+- **Höhenlinien großer Raster:** Ab rund 33 Millionen Zellen mittelt der Export je 2 × 2 oder mehr Zellen.
 - **Ein einziger Datenblock:** Steckt ein großes Raster komprimiert in einem einzigen Streifen, muss er vor dem ersten
   Bild ganz entpackt werden. Solche Dateien brauchen länger und mehr Speicher.
 - **Sehr große Raster:** Über zwei Milliarden Zellen werden nur dann ganz durchgelesen, wenn die Datei keine Übersichten

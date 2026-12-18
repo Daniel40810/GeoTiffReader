@@ -1,6 +1,7 @@
 package com.dan.crs;
 
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Ein Koordinatensystem. Die Reihenfolge ist immer x (Ost, Länge) vor y
@@ -86,6 +87,68 @@ public final class Crs {
     }
 
     Datum datum() { return datum; }
+
+    /**
+     * Die Bestandteile, um das System in eine Datei zu schreiben.
+     *
+     * @param projection Abbildung wie in {@link Projection}, etwa „tmerc“ oder „utm“; „longlat“ für Länge/Breite, leer, wenn
+     *                   sie nicht eingebaut ist
+     * @param parameters ihre Werte: Winkel in Grad, Strecken in Metern
+     * @param geographic EPSG-Nummer des geografischen Systems oder 0
+     * @param toWgs84    sieben Parameter nach WGS 84 (Meter, Bogensekunden, ppm) oder {@code null}
+     */
+    public record Parts(String projection, Map<String, Double> parameters, int geographic, String datum, double semiMajor,
+                        double inverseFlattening, double primeMeridian, double[] toWgs84, boolean gon) { }
+
+    public Parts parts() {
+        String kind = definition.isEmpty() ? "" : definition.trim().split("\\s+", 2)[0];
+        Map<String, Double> p = definition.isEmpty() || kind.equals("longlat") ? Map.of() : Map.copyOf(Projection.parameters(definition));
+        double f = datum.ellipsoid.f();
+        double[] seven = datum.shifts.size() == 1 ? datum.shifts.get(0).sevenParameters() : null;
+        return new Parts(kind, p, datum.code, datum.name, datum.ellipsoid.a(), f == 0 ? 0 : 1 / f, datum.primeMeridian, seven, datum.gon);
+    }
+
+    /**
+     * Das System in der Schreibweise von PROJ, wie GDAL sie in Begleitdateien versteht: „EPSG:25832“ oder
+     * „+proj=tmerc +lat_0=0 …“; leer, wenn es sich so nicht beschreiben lässt.
+     */
+    public String toUserInput() {
+        if (code > 0) {
+            return "EPSG:" + code;
+        }
+        Parts p = parts();
+        if (p.projection.isEmpty() || p.gon) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder("+proj=").append(p.projection);
+        p.parameters.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -> {
+            sb.append(" +").append(e.getKey());
+            if (!e.getKey().equals("south") && !e.getKey().equals("no_uoff")) {
+                sb.append('=').append(e.getKey().equals("zone") ? String.valueOf(Math.round(e.getValue())) : number(e.getValue()));
+            }
+        });
+        if (!p.parameters.containsKey("R")) {
+            sb.append(" +a=").append(number(p.semiMajor));
+            sb.append(p.inverseFlattening == 0 ? " +b=" + number(p.semiMajor) : " +rf=" + number(p.inverseFlattening));
+        }
+        if (p.primeMeridian != 0) {
+            sb.append(" +pm=").append(number(p.primeMeridian));
+        }
+        if (p.toWgs84 != null) {
+            sb.append(" +towgs84=");
+            for (int i = 0; i < 7; i++) {
+                sb.append(i > 0 ? "," : "").append(number(p.toWgs84[i]));
+            }
+        }
+        if (!isGeographic()) {
+            sb.append(" +to_meter=").append(number(unit));
+        }
+        return sb.append(" +no_defs").toString();
+    }
+
+    private static String number(double v) {
+        return v == Math.rint(v) && Math.abs(v) < 1e15 ? String.valueOf((long) v) : String.valueOf(v);
+    }
 
     String definition() { return definition; }
 

@@ -120,7 +120,7 @@ final class ContourPainter {
         });
         if (labels && look.style().labels()) {
             // Sind die dünnen Linien weggefallen, trägt jede verbliebene ihre Höhe
-            labels(g, region, item, look, step, sparse > 1 ? 1 : look.every(), found);
+            labels(g, region, item, look, step, sparse > 1 ? 1 : look.every(), found, Math.max(1, stroke * 0.85));
         }
         g.dispose();
     }
@@ -171,10 +171,14 @@ final class ContourPainter {
     /**
      * Schreibt die Höhe an die stärkeren Linien. Die Karte ist dafür in Felder geteilt, die fest am Gelände hängen, und in
      * jedem steht höchstens eine Zahl; deshalb springen sie beim Verschieben nicht.
+     *
+     * @param size Faktor für Schrift und Abstände; größer als 1 für den Druck
      */
-    private static void labels(Graphics2D g, MapRenderer.Region region, MapRenderer.Item item, Colouring.Contour look, double step, int every, Map<Long, List<Trace>> found) {
+    private static void labels(Graphics2D g, MapRenderer.Region region, MapRenderer.Item item, Colouring.Contour look, double step, int every,
+                               Map<Long, List<Trace>> found, double size) {
         FontRenderContext frc = new FontRenderContext(null, true, true);
-        double field = Math.pow(2, Math.rint(Math.log(LABEL_GAP * region.step()) / Math.log(2))) / region.step();
+        java.awt.Font font = size == 1 ? FONT : FONT.deriveFont((float) (FONT.getSize2D() * size));
+        double field = Math.pow(2, Math.rint(Math.log(LABEL_GAP * size * region.step()) / Math.log(2))) / region.step();
         double left = region.left() / region.step();
         double top = region.top() / region.step();
         Map<Long, Place> best = new HashMap<>();
@@ -183,7 +187,7 @@ final class ContourPainter {
                 return;
             }
             double height = level * step;
-            double half = FONT.getStringBounds(Decoration.label(height, look.step()), frc).getWidth() / 2 + 3;
+            double half = font.getStringBounds(Decoration.label(height, look.step()), frc).getWidth() / 2 + 3 * size;
             for (Trace t : lines) {
                 double[] along = lengths(t);
                 for (int i = 1; i + 1 < t.points; i++) {
@@ -207,16 +211,16 @@ final class ContourPainter {
             }
         });
         for (Place p : best.values()) {
-            GlyphVector text = FONT.createGlyphVector(frc, Decoration.label(p.height, look.step()));
+            GlyphVector text = font.createGlyphVector(frc, Decoration.label(p.height, look.step()));
             Rectangle2D box = text.getLogicalBounds();
             AffineTransform at = AffineTransform.getTranslateInstance(p.x, p.y);
             at.rotate(p.angle);
-            at.translate(-box.getCenterX(), FONT.getLineMetrics("0", frc).getAscent() * 0.38);
+            at.translate(-box.getCenterX(), font.getLineMetrics("0", frc).getAscent() * 0.38);
             Shape s = at.createTransformedShape(text.getOutline());
             Color ink = colour(item.colours(), look, p.height);
             boolean dark = (ink.getRed() * 299 + ink.getGreen() * 587 + ink.getBlue() * 114) / 1000 < 128;
             g.setColor(dark ? new Color(0xFA, 0xF6, 0xEA, 225) : new Color(0x1A, 0x1D, 0x21, 210));
-            g.setStroke(new BasicStroke(3.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setStroke(new BasicStroke((float) (3.4 * size), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.draw(s);
             g.setColor(ink);
             g.fill(s);

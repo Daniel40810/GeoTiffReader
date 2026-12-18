@@ -119,9 +119,10 @@ public final class StudioWindow {
             d.geaendert = () -> frame.getComponentPane().revalidate();
         }
 
-        for (StudioIcon[] group : new StudioIcon[][] {{StudioIcon.OPEN, StudioIcon.PROJECT, StudioIcon.PICTURE}, {StudioIcon.MAP, StudioIcon.OBLIQUE, StudioIcon.BOTH}, {StudioIcon.FIT, StudioIcon.TOP},
-            {StudioIcon.SLOPE, StudioIcon.CONTOURS, StudioIcon.HISTOGRAM}, {StudioIcon.RULER, StudioIcon.AREA, StudioIcon.PROFILE, StudioIcon.CROP, StudioIcon.GRID, StudioIcon.CALCULATOR},
-            {StudioIcon.COORDINATES, StudioIcon.INFO}, {StudioIcon.COMMANDS}}) {
+        for (StudioIcon[] group : new StudioIcon[][] {{StudioIcon.OPEN, StudioIcon.PROJECT, StudioIcon.PICTURE, StudioIcon.EXPORT, StudioIcon.SHEET},
+            {StudioIcon.MAP, StudioIcon.OBLIQUE, StudioIcon.BOTH}, {StudioIcon.FIT, StudioIcon.TOP}, {StudioIcon.SLOPE, StudioIcon.CONTOURS, StudioIcon.HISTOGRAM},
+            {StudioIcon.RULER, StudioIcon.AREA, StudioIcon.PROFILE, StudioIcon.CROP, StudioIcon.GRID, StudioIcon.CALCULATOR}, {StudioIcon.COORDINATES, StudioIcon.INFO},
+            {StudioIcon.COMMANDS}}) {
             if (toolbar.getComponentCount() > 0) {
                 toolbar.add(new Divider());
             }
@@ -130,6 +131,8 @@ public final class StudioWindow {
                     case OPEN -> "file.open";
                     case PROJECT -> "project.save";
                     case PICTURE -> "image.save";
+                    case EXPORT -> "export.geotiff";
+                    case SHEET -> "export.sheet";
                     case FIT -> "view.fit";
                     case TOP -> "view.top";
                     case MAP -> "mode.map";
@@ -474,6 +477,41 @@ public final class StudioWindow {
         } else {
             studio.measure(Sketch.Kind.AREA, this::showVolume);
             focusView();
+        }
+    }
+
+    void exportGeoTiff() {
+        GeoTiffDialog.show(frame, studio, studio.layers.getActive());
+    }
+
+    void exportImage() {
+        ImageDialog.show(frame, studio);
+    }
+
+    void exportContours() {
+        ContourDialog.show(frame, studio, studio.layers.getActive());
+    }
+
+    void exportSheet() {
+        SheetDialog.show(frame, studio);
+    }
+
+    /** Die fertige Messung als GeoJSON in Länge und Breite, mit Länge und Fläche. */
+    void exportMeasurement() {
+        Sketch s = studio.finished(false) != null ? studio.finished(false) : studio.finished(true);
+        if (s == null) {
+            return;
+        }
+        File f = Dialogs.save(frame, "Messung als GeoJSON", studio.settings.getLastFolder(), s.getKind().toString(), ContourDialog.GEOJSON);
+        if (f == null) {
+            return;
+        }
+        studio.settings.setLastFolder(f.getParentFile());
+        try {
+            MeasureExport.write(s, f.toPath());
+            message("Messung gespeichert: " + f.getName(), Studio.Tone.SUCCESS);
+        } catch (IOException | RuntimeException ex) {
+            message("Die Messung ließ sich nicht speichern: " + LayerLoader.reason(ex), Studio.Tone.ERROR);
         }
     }
 

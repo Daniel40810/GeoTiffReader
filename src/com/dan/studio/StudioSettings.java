@@ -107,6 +107,11 @@ public final class StudioSettings {
     void setMode(ViewPane.Mode m) { values.setze("ansicht", m.name()); }
 
     /** Ordner mit {@code gdal_translate}, leer = selbst suchen. */
+    /** Zuletzt gewählte Einstellung eines Exports. */
+    String getExport(String key, String fallback) { return values.text("export." + key, fallback); }
+
+    void setExport(String key, String value) { values.setze("export." + key, value); }
+
     String getGdalFolder() { return values.text("gdal", ""); }
 
     void setGdalFolder(String path) { values.setze("gdal", path.isBlank() ? null : path.strip()); }

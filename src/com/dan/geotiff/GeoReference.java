@@ -31,9 +31,11 @@ public final class GeoReference {
     /** Name der Begleitdatei oder leer, wenn die Angabe aus der Datei selbst stammt. */
     private final String transformSource;
     private final String crsSource;
+    /** Die Schlüssel der Datei selbst, auch wenn eine Begleitdatei das System nennt; {@code null} ohne. */
+    final GeoKeys keys;
 
     private GeoReference(double[] transform, Crs crs, Model model, int epsg, int verticalEpsg, int verticalUnit, boolean pixelIsPoint,
-                         String citation, int controlPoints, String transformSource, String crsSource) {
+                         String citation, int controlPoints, String transformSource, String crsSource, GeoKeys keys) {
         this.transform = transform;
         this.crs = crs;
         this.model = model;
@@ -45,6 +47,7 @@ public final class GeoReference {
         this.controlPoints = controlPoints;
         this.transformSource = transformSource;
         this.crsSource = crsSource;
+        this.keys = keys;
     }
 
     static GeoReference read(Ifd ifd) throws IOException {
@@ -78,7 +81,8 @@ public final class GeoReference {
             t[0] -= (t[1] + t[2]) / 2;
             t[3] -= (t[4] + t[5]) / 2;
         }
-        return new GeoReference(t, crs, model, epsg, keys.epsg(GeoKeys.VERTICAL), keys.code(GeoKeys.VERTICAL_UNIT), point, keys.citation(), gcps, "", "");
+        return new GeoReference(t, crs, model, epsg, keys.epsg(GeoKeys.VERTICAL), keys.code(GeoKeys.VERTICAL_UNIT), point, keys.citation(), gcps, "", "",
+                keys.isEmpty() ? null : keys);
     }
 
     /**
@@ -95,7 +99,7 @@ public final class GeoReference {
         Model kind = c == null ? model : system.isGeographic() ? Model.GEOGRAPHIC : Model.PROJECTED;
         return new GeoReference(t != null ? t.transform : transform, system, kind, c != null ? system.getCode() : epsg, verticalEpsg, verticalUnit,
                 pixelIsPoint, c != null ? null : citation, t != null ? 0 : controlPoints, t != null ? t.name : transformSource,
-                c != null ? c.name : crsSource);
+                c != null ? c.name : crsSource, keys);
     }
 
     /** {@code false}: Die Datei nennt keine Lage (oder nur Passpunkte). */

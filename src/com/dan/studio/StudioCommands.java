@@ -74,6 +74,17 @@ final class StudioCommands {
         add("project.saveAs", "Datei/Projekt", "Projekt speichern unter …", "ctrl shift S", window::saveProjectAs).wenn(() -> !studio.layers.isEmpty());
         add("image.save", "Datei", "Bild speichern …", "ctrl E", window::saveImage).wenn(visible).hilfe("Die Ansicht als PNG, ohne Fenster und Beschriftung");
         add("image.copy", "Datei", "Bild kopieren", "ctrl shift C", window::copyImage).wenn(visible);
+        String export = "Datei/Exportieren";
+        add("export.geotiff", export, "Ebene als GeoTIFF …", "ctrl T", window::exportGeoTiff).wenn(ready)
+                .hilfe("Die ausgewählte Ebene als GeoTIFF oder Cloud Optimized GeoTIFF, mit Lage und NoData");
+        add("export.image", export, "Karte als Bild mit World-Datei …", "ctrl shift W", window::exportImage).wenn(visible)
+                .hilfe("PNG oder JPEG mit seiner Lage, für jedes GIS");
+        add("export.contours", export, "Höhenlinien als GeoJSON …", "ctrl shift J", window::exportContours)
+                .wenn(() -> Studio.canAnalyse(active())).hilfe("Linien gleicher Höhe der ausgewählten Ebene, aus allen Zellen");
+        add("export.sheet", export, "Kartenblatt als PDF …", "ctrl shift P", window::exportSheet).wenn(visible)
+                .hilfe("Karte mit Titel, Legende, Maßstab und Nordpfeil zum Drucken, georeferenziert");
+        add("export.measure", export, "Messung als GeoJSON …", "ctrl shift Y", window::exportMeasurement)
+                .wenn(() -> studio.finished(false) != null || studio.finished(true) != null).hilfe("Die gemessene Strecke oder Fläche mit ihren Maßen");
         add("oracle.load", "Datei/Oracle", "GeoRaster laden …", "ctrl L", () -> window.oracle.load());
         add("oracle.save", "Datei/Oracle", "Ebene als GeoRaster speichern …", "ctrl shift L", () -> window.oracle.save(active()))
                 .wenn(() -> ready.getAsBoolean() && active().getFile() != null && !active().isDerived());

@@ -5,7 +5,9 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Iterator;
+import java.util.Arrays;
 import java.util.zip.DataFormatException;
+import java.util.zip.Deflater;
 import java.util.zip.Inflater;
 
 import javax.imageio.ImageIO;
@@ -13,7 +15,7 @@ import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import java.awt.image.Raster;
 
-/** Die Kompressionsverfahren von TIFF und das Rückrechnen der Vorhersage (Predictor). */
+/** Die Kompressionsverfahren von TIFF und die Vorhersage (Predictor), in beide Richtungen. */
 final class Codecs {
 
     static final int NONE = 1;
@@ -313,6 +315,161 @@ final class Codecs {
                 for (int k = 0; k < size; k++) {
                     data[start + i * size + k] = tmp[k * count + i];
                 }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Schreiben
+
+    /** Packt die ersten {@code length} Bytes; ohne Kompression kommt eine Kopie zurück. */
+    static byte[] encode(int code, byte[] src, int length) {
+        return switch (code) {
+            case NONE -> Arrays.copyOf(src, length);
+            case DEFLATE -> pack(src, length);
+            case LZW -> lzwPack(src, length);
+            default -> throw new IllegalArgumentException("Zum Schreiben nicht eingebaut: " + name(code));
+        };
+    }
+
+    /** Stufe 6 wie bei GDAL: kaum größer als die stärkste, aber deutlich schneller. */
+    private static byte[] pack(byte[] src, int length) {
+        Deflater d = new Deflater(6);
+        try {
+            d.setInput(src, 0, length);
+            d.finish();
+            byte[] out = new byte[Math.max(64, length / 2)];
+            int n = 0;
+            while (!d.finished()) {
+                if (n == out.length) {
+                    out = Arrays.copyOf(out, out.length * 2);
+                }
+                n += d.deflate(out, n, out.length - n);
+            }
+            return Arrays.copyOf(out, n);
+        } finally {
+            d.end();
+        }
+    }
+
+    /**
+     * LZW wie in libtiff: Codes mit 9 bis 12 Bit, das höchste Bit zuerst, und die Breite wächst einen Code früher, als
+     * die Tabelle es verlangt („early change“).
+     */
+    private static byte[] lzwPack(byte[] src, int length) {
+        Bits out = new Bits(length / 2 + 16);
+        int[] keys = new int[8192];
+        short[] codes = new short[8192];
+        Arrays.fill(keys, -1);
+        int width = 9;
+        int next = 258;
+        out.put(256, width);
+        if (length == 0) {
+            out.put(257, width);
+            return out.bytes();
+        }
+        int prefix = src[0] & 0xFF;
+        for (int i = 1; i < length; i++) {
+            int c = src[i] & 0xFF;
+            int key = prefix << 8 | c;
+            int slot = (key * 0x9E3779B1) >>> 19;
+            while (keys[slot] >= 0 && keys[slot] != key) {
+                slot = (slot + 1) & 8191;
+            }
+            if (keys[slot] == key) {
+                prefix = codes[slot];
+                continue;
+            }
+            out.put(prefix, width);
+            keys[slot] = key;
+            codes[slot] = (short) next++;
+            if (next == 4094) {
+                out.put(256, width);
+                Arrays.fill(keys, -1);
+                next = 258;
+                width = 9;
+            } else if (next > (1 << width) - 1) {
+                width++;
+            }
+            prefix = c;
+        }
+        out.put(prefix, width);
+        // Der Leser legt nach dem letzten Code noch einen Eintrag an und liest das Ende darum vielleicht schon breiter
+        next++;
+        if (next == 4094) {
+            out.put(256, width);
+            width = 9;
+        } else if (next > (1 << width) - 1) {
+            width++;
+        }
+        out.put(257, width);
+        return out.bytes();
+    }
+
+    /** Sammelt Codes, das höchste Bit zuerst. */
+    private static final class Bits {
+        private byte[] data;
+        private int bytes;
+        private long pending;
+        private int count;
+
+        Bits(int capacity) {
+            data = new byte[capacity];
+        }
+
+        void put(int code, int width) {
+            pending = pending << width | code;
+            count += width;
+            while (count >= 8) {
+                if (bytes == data.length) {
+                    data = Arrays.copyOf(data, data.length * 2);
+                }
+                count -= 8;
+                data[bytes++] = (byte) (pending >>> count);
+            }
+        }
+
+        byte[] bytes() {
+            byte[] out = Arrays.copyOf(data, bytes + (count > 0 ? 1 : 0));
+            if (count > 0) {
+                out[bytes] = (byte) (pending << (8 - count));
+            }
+            return out;
+        }
+    }
+
+    /** Predictor 2 rückwärts: Jeder Wert wird zur Differenz zum Vorgänger desselben Bandes; die Bytes liegen niederwertig zuerst. */
+    static void applyHorizontal(byte[] data, int rows, int rowBytes, int stride, int bits) {
+        ByteBuffer b = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
+        int size = bits / 8;
+        int back = stride * size;
+        for (int y = 0; y < rows; y++) {
+            int start = y * rowBytes;
+            for (int p = start + rowBytes - size; p >= start + back; p -= size) {
+                switch (size) {
+                    case 1 -> data[p] -= data[p - back];
+                    case 2 -> b.putShort(p, (short) (b.getShort(p) - b.getShort(p - back)));
+                    case 4 -> b.putInt(p, b.getInt(p) - b.getInt(p - back));
+                    default -> b.putLong(p, b.getLong(p) - b.getLong(p - back));
+                }
+            }
+        }
+    }
+
+    /** Predictor 3 rückwärts, wie {@code fpDiff} in libtiff: erst nach Wertigkeit sortieren, dann Differenzen der Bytes. */
+    static void applyFloat(byte[] data, int rows, int rowBytes, int stride, int bits) {
+        int size = bits / 8;
+        int count = rowBytes / size;
+        byte[] tmp = new byte[rowBytes];
+        for (int y = 0; y < rows; y++) {
+            int start = y * rowBytes;
+            System.arraycopy(data, start, tmp, 0, rowBytes);
+            for (int i = 0; i < count; i++) {
+                for (int k = 0; k < size; k++) {
+                    data[start + (size - 1 - k) * count + i] = tmp[i * size + k];
+                }
+            }
+            for (int p = start + rowBytes - 1; p >= start + stride; p--) {
+                data[p] -= data[p - stride];
             }
         }
     }

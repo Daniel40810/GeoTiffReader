@@ -45,6 +45,34 @@ enum StudioIcon implements FIcon {
             g.fill(new Ellipse2D.Float(d * .62f, d * .28f, d * .13f, d * .13f));
         }
     },
+    /** Ein Raster, das die Datei verlässt. */
+    EXPORT {
+        @Override
+        void draw(Graphics2D g, float d) {
+            body(g, round(d, .08, .14, .56, .72, .08), d);
+            g.setColor(FIconPaint.DARK_HOLE);
+            for (int i = 0; i < 4; i++) {
+                g.fill(round(d, .16 + .21 * (i % 2), .24 + .26 * (i / 2), .17, .20, .03));
+            }
+            body(g, path(d, .46, .42, .68, .42, .68, .26, .94, .50, .68, .74, .68, .58, .46, .58), d);
+        }
+    },
+    /** Ein Blatt mit Karte, Legende und Maßstab. */
+    SHEET {
+        @Override
+        void draw(Graphics2D g, float d) {
+            body(g, round(d, .10, .14, .80, .72, .06), d);
+            g.setColor(FIconPaint.DARK_HOLE);
+            g.fill(round(d, .17, .22, .44, .48, .03));
+            g.setColor(FIconPaint.INK);
+            g.setStroke(stroke(d, .05));
+            for (int i = 0; i < 3; i++) {
+                g.draw(open(d, .67, .28 + .12 * i, .82, .28 + .12 * i));
+            }
+            g.draw(open(d, .17, .78, .40, .78));
+            g.fill(path(d, .74, .74, .70, .82, .78, .82));
+        }
+    },
     FIT {
         @Override
         void draw(Graphics2D g, float d) {

@@ -32,7 +32,8 @@ public final class GdalMetadata {
                 }
                 String role = e.getAttribute("role");
                 String key = role.isEmpty() ? e.getAttribute("name") : role;
-                String value = e.getTextContent().trim();
+                // GDAL maskiert den Text zweimal; das XML nimmt die erste Stufe ab, hier folgt die zweite
+                String value = unescape(e.getTextContent().trim());
                 String sample = e.getAttribute("sample");
                 if (sample.isEmpty()) {
                     m.items.put(key, value);
@@ -186,5 +187,9 @@ public final class GdalMetadata {
         } catch (NumberFormatException ex) {
             return fallback;
         }
+    }
+
+    private static String unescape(String s) {
+        return s.indexOf('&') < 0 ? s : s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&");
     }
 }

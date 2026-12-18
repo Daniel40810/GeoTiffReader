@@ -316,6 +316,27 @@ public final class MapCanvas extends JPanel implements Stage.View {
         }
     }
 
+    /** Alles, was die Karte zeigen würde, im Modell: links, unten, rechts, oben; {@code null} ohne Inhalt. */
+    public double[] getContentExtent() {
+        return extent == null ? null : extent.clone();
+    }
+
+    /**
+     * Der sichtbare Ausschnitt im Modell: links, unten, rechts, oben. Ist die Karte gerade nicht zu sehen oder alles
+     * eingepasst, alles, was sie zeigen würde; {@code null} ohne Inhalt. Im Oberflächen-Thread zu rufen.
+     */
+    public double[] getViewExtent() {
+        if (extent == null) {
+            return null;
+        }
+        if (getWidth() <= 0 || getHeight() <= 0 || fitted) {
+            return extent.clone();
+        }
+        double hw = getWidth() / scale / 2;
+        double hh = getHeight() / scale / 2;
+        return new double[] {centreX - hw, centreY - hh, centreX + hw, centreY + hh};
+    }
+
     /** {@code true}: Alles ist eingepasst und seither nicht bewegt worden. */
     public boolean isFitted() { return fitted || fitting; }
 
