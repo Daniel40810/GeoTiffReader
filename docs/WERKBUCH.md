@@ -1,6 +1,6 @@
 # Werkbuch: GeoTIFF Studio
 
-Stand: 17.12.2026
+Stand: 18.12.2026
 
 ## Ziel
 
@@ -10,7 +10,7 @@ Programme. Die mitgelieferte Datei ist nur ein Beispiel; nichts im Programm darf
 
 ## Woran sich „Goldstandard“ misst
 
-| Maßstab | Ziel | Zu Beginn | Nach Phase 8 |
+| Maßstab | Ziel | Zu Beginn | Nach Phase 9 |
 |---|---|---|---|
 | **Lesen** | alle Testvarianten zellgenau wie GDAL | 15 von 30 | **30 von 30**, erweitert 102 von 102 |
 | **Koordinatensystem** | EPSG-Nummer erkannt, Koordinate auf 1/10 Zelle genau | EPSG in 0 von 30, Lage in 3 Varianten falsch | **6278 Systeme** gerechnet, Abweichung von PROJ unter 1 mm; Lage in allen Dateien richtig |
@@ -20,6 +20,7 @@ Programme. Die mitgelieferte Datei ist nur ein Beispiel; nichts im Programm darf
 | **Messen** | Testkörper mit bekannten Maßen auf 0,1 % genau | nicht vorhanden | Längen auf **1,5 Milliardstel**, Flächen auf 5 Milliardstel wie PROJ; Volumen von Quader, Pyramide, Kegel, Halbkugel und Halde auf **0,005 %** |
 | **Umrechnen** | Umprojizieren und Zuschneiden wie GDAL | nicht vorhanden | jede Zelle wie in `gdalwarp`, bei Höhen bis 460 m auf 2 mm; 10 000 × 10 000 Zellen: erstes Bild nach rund 1 s, ganz gerechnet nach 3 bis 7 s |
 | **Schreiben** | GDAL und QGIS lesen jede exportierte Datei fehlerfrei | nur PNG ohne Lage | **313 Dateien** von GDAL wieder eingelesen, Werte, Lage, NoData, Farbtabellen und Namen gleich; jedes COG nach den Regeln von GDAL; Kartenblatt fehlerfrei für qpdf und pdfium, seine Lage wie PROJ; 10 000 × 10 000 Zellen als COG in rund 10 s |
+| **Datenbank** | ein Raster ist nach Hin- und Rückweg durch Oracle unverändert, jedes vorhandene GeoRaster lesbar | ein Raster aus `GR_SIMPLE` über zwei Prozeduren, Zugangsdaten im Code | **alle elf Zahlentypen** hin und zurück Zelle für Zelle gleich, mit NoData, Lage, Namen und Pyramide; Oracle liest dieselben Zellen und Orte; Profile statt Zugangsdaten, das Passwort nur für den Programmlauf |
 | **Bedienung** | nichts friert ein, lange Vorgänge abbrechbar, jede Funktion über Menü und Taste | drei Knöpfe, kein Menü | **jede Funktion** über Menü, Taste und Befehlssuche; alles Langsame läuft im Hintergrund, das Lesen großer Dateien lässt sich anhalten |
 
 ## Prüfreihe Lesen
@@ -196,19 +197,58 @@ wo ein anderes zlib oder JDK anders packt, nach Werten, Bildpunkten, Aufbau und 
 - NoData bei Float16 steht so in der Datei, wie der Wert in den Zellen ankommt, aus -9999 wird -10000. GDAL schreibt den
   genannten Wert und erkennt dann seine eigenen leeren Zellen nicht wieder.
 
+## Prüfreihe Oracle
+
+`test/com/dan/studio/Phase9Check.java`, in NetBeans mit Umschalt+F6. Ohne Datenbank dauert er rund eine Sekunde, mit
+Datenbank einige Minuten. Das Profil ist `DB02@PDBORCL` auf diesem Rechner oder, wenn gesetzt, die Umgebungsvariable
+`GTS_ORACLE` (`benutzer@rechner:port/dienst`); das Passwort kommt aus `GTS_ORACLE_PASSWORT` oder aus einem Fenster.
+Geschrieben wird nur in `GTS_PRUEF_RASTER` und ihre Rasterdatentabelle und Sequence, die am Ende wieder verschwinden.
+Was Oracle in deiner 21c wirklich tut, haben `oracle/GeoRaster_Erkundung.sql` und `oracle/GeoRaster_Schreibprobe.sql`
+gezeigt; ihre Berichte liegen in `docs/`.
+
+| Gruppe | Umfang |
+|---|---|
+| Metadaten | die XML-Metadaten aus deiner Datenbank (`test/daten/georaster`): Größe, Zelltiefe, Blöcke, Lage an Ecke und Zellmitte, NoData, Farbtabelle, Bandnamen, Skalierung |
+| Ablage nachgebaut | 21 Arten: jede Zelltiefe von 1 bis 64 Bit, BSQ, BIL und BIP, Bandblöcke zu 1, 2, 3 und 4, schmale Streifen, Deflate mit und ohne Kopf, NoData als Bereich, verschobene linke obere Zelle; auf allen Pyramidenstufen, als Ausschnitt und als Stichprobe |
+| Schreiben ohne Datenbank | 92 Varianten: elf Zahlentypen × ungepackt und Deflate × ein und drei Bänder × NoData und Maske, gegen eine nachgemachte Verbindung geschrieben und zurückgelesen; dazu blockMBR und bestellte Pyramide |
+| Zahlentypen | elf Typen × ungepackt und Deflate × ein und drei Bänder in Oracle: Werte, NoData, Lage, Namen, Einheiten, Pyramide; Oracle liest mit `getCellValue` dieselben Zellen auf Stufe 0 und 1 (64-Bit-Kommazahlen auf eine Einheit der 15. Stelle, denn `getCellValue` gibt nur 15 Stellen zurück) und findet mit `getModelCoordinate` dieselben Orte |
+| Kopien | die Lesedateien aus Phase 1 als GeoRaster und zurück |
+| Fremde GeoRaster | jedes GeoRaster, das der Benutzer sonst lesen darf, etwa in `GR_SIMPLE`: alle Stufen und Bänder wie `getCellValue`, die Lage wie `getModelCoordinate` |
+| Große Raster | 5000 × 4000 Zellen Float32 hin und zurück |
+| Abbrechen | ein abgebrochenes Speichern lässt keine Zeile zurück |
+| Im Programm | Befehle und Tasten, Profile, Speichern aus einer Datei, Laden über das Fenster, Farbbild als Farbbild, Projekt, GeoTIFF-Export einer Oracle-Ebene |
+
+**Wo das Ergebnis bewusst von Oracle abweicht oder Oracle umgangen wird:**
+
+- Die Blöcke schreibt das Programm selbst in die Rasterdatentabelle, nicht über `SDO_GEOR.importFrom`; das braucht
+  weder Dateizugriff der Datenbank noch Java in der Datenbank.
+- Mit Deflate packt das Programm selbst. `SDO_GEOR.changeFormatCopy` mit `compression=DEFLATE` lehnt deine 21c ab
+  (ORA-13454); dass Oracle die Blöcke trotzdem lesen kann, zeigt `getCellValue`.
+- NoData steht über `SDO_GEOR.addNODATA` darin. `setNODATA` gibt es in 21c nicht. `addNODATA` legt den Wert mit 15
+  Stellen ab; braucht er mehr, etwa bei 64-Bit-Ganzzahlen, trägt das Programm ihn danach selbst genau ein. Sonst gälte bei
+  Werten um 10¹⁵ auch der Nachbar als leer.
+- Gültig ist, was gespeichert ist. Für ein Raster im Speicher meldete `validateGeoRaster` direkt nach `georeference` 13454,
+  obwohl `schemaValidate` nichts fand; gespeichert und neu gelesen war dasselbe Raster gültig. Der Schreiber prüft deshalb
+  am Ende das gespeicherte Raster und Zwischenstände mit neu eingelesenen Metadaten.
+- Die Zahl der Pyramidenstufen nennt das Programm (`rLevel`), bis die kleinste in einen Block passt. Ohne Angabe legte
+  Oracle bei kleinen Rastern keine an.
+- `GR_SIMPLE` 1 und 2 tragen SRID 3824 (TWD97, Taiwan), liegen aber über Deutschland. Vermutlich hat GDAL beim Laden
+  das System falsch zugeordnet. Weil TWD97 wie WGS 84 rechnet, erscheinen sie trotzdem an der richtigen Stelle.
+
 ## Aufbau
 
 | Schicht | Aufgabe | Kennt |
 |---|---|---|
 | **Koordinaten** (`com.dan.crs`) | Register, Projektionen, Wechsel des Bezugssystems, Längen und Flächen auf dem Ellipsoid | nur Java |
 | **GeoTIFF** (`com.dan.geotiff`) | Dateien und Begleitdateien lesen, GeoTIFF und COG schreiben | Koordinaten |
+| **GeoRaster** (`com.dan.georaster`) | Profile, Metadaten, Blöcke aus Oracle lesen, GeoRaster schreiben, Verzeichnis aller GeoRaster | GeoTIFF, Koordinaten, JDBC |
 | **Raster** (`com.dan.raster`) | Öffnen, Übersichten und Ausschnitte, Lage und Maße am Boden, Rechenwege (Auswertung, Zuschnitt, neues Gitter, Formel), Höhenlinien, Profil, Volumen, Statistik, Export als GeoTIFF und GeoJSON | GeoTIFF, Koordinaten |
 | **Ebenen** (`com.dan.layer`) | Liste der geöffneten Raster, Laden im Hintergrund, Darstellung und Farben, gemeinsamer Stand beider Ansichten (`Stage`), Zeichnung (`Drawing`) | Raster |
 | **Karte** (`com.dan.map`) | Ebenen von oben gezeichnet, umgerechnet auf ein gemeinsames Maß; Zeichnen mit der Maus, Legende, Maßstab, Nordpfeil, Bild mit World-Datei, Kartenblatt im PDF | Ebenen, Swing |
 | **Gelände** (`com.dan.f3dterrain`) | Szene aus allen sichtbaren Ebenen, Netz, Licht, Bild; die Karte dient als Auflage | Karte, Ebenen, Swing |
 | **Anwendung** (`com.dan.studio`) | Fenster, Befehle, Werkzeuge, Projekt, Einstellungen, Export | alles darunter, FStyle, Steuerhaus |
 
-Die drei unteren Schichten kommen ohne Oberfläche aus. Dadurch lassen sie sich automatisch prüfen und später auch in
+Die vier unteren Schichten kommen ohne Oberfläche aus. Dadurch lassen sie sich automatisch prüfen und später auch in
 Oracle_Developer verwenden.
 
 ## Fahrplan
@@ -276,8 +316,11 @@ Jede Phase ist eine eigene Lieferung, die das Programm lauffähig hinterlässt, 
   die Werte, die das Programm zeigt; die offene Quelldatei wird nie überschrieben
 - **Fertig, wenn** jede Datei nach dem Wiedereinlesen mit GDAL unverändert ist
 
-### Phase 9: Oracle GeoRaster
+### Phase 9: Oracle GeoRaster (erledigt 18.12.2026)
 - Laden und Speichern mit SRID, Bändern und Pyramiden; Verbindung über Profile statt fest im Code
+- Dazugekommen: jedes GeoRaster aus jeder Tabelle laden, nicht nur aus `GR_SIMPLE`; mehrere auf einmal; die Pyramide
+  als Übersicht; Deflate beim Lesen und Schreiben; Bandnamen, Einheiten, Skalierung und Farbtabelle hin und zurück;
+  Oracle-Ebenen auch als GeoTIFF exportieren; Zugangsdaten und die Prozeduren `STS`/`STS_IMPORT` sind aus dem Projekt
 - **Fertig, wenn** ein Raster nach Hin- und Rückweg unverändert ist
 
 ### Phase 10: Version 1.0
@@ -365,6 +408,22 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
   Vektoren in den Grundschriften des PDF. Die Lage steht im PDF wie bei GDAL (ISO 32000, `/VP` mit `/Measure /GEO`).
 - **Höhenlinien im GeoJSON** stehen nach RFC 7946 in Länge und Breite; auf Wunsch im System des Rasters mit Feld `crs`,
   wie GDAL es schreibt.
+- **Oracle über JDBC, ohne Prozeduren in der Datenbank:** Das Programm liest und schreibt die Blöcke selbst und ruft
+  nur `SDO_GEOR` auf. In der Datenbank muss nichts installiert sein, und das Programm sieht jedes GeoRaster, nicht nur
+  die eigenen.
+- **Eine Quelle, zwei Herkünfte:** Datei und GeoRaster sind beide eine `RasterSource`. Alles darüber, von der Übersicht
+  bis zum Export, weiß nicht, woher die Zellen kommen.
+- **Eigene Tabelle `GTS_RASTER`** mit Name, Herkunft, Einheiten und Zeitpunkt, die Nummer aus einer Sequence. Gelesen
+  wird aus allen Tabellen, die `ALL_SDO_GEOR_SYSDATA` nennt.
+- **Profile statt Zugangsdaten:** Name, Rechner, Port, Dienst und Benutzer stehen in den Einstellungen. Das Passwort fragt
+  das Programm einmal je Programmlauf ab und hält es nur im Speicher; ein falsches darf zweimal neu eingegeben werden.
+- **Abgelegt wird BSQ in Blöcken zu 256 oder 512**, big-endian wie Oracle selbst, Randblöcke aufgefüllt. Ganzzahlen mit
+  Maske bekommen einen freien Wert als NoData, bevorzugt eine Grenze des Typs.
+- **Nichts Halbes in der Datenbank:** Zeile, Blöcke, Lage und Pyramide entstehen in einer Transaktion. Erst wenn
+  `validateGeoRaster` `TRUE` sagt, wird sie bestätigt; sonst und beim Abbrechen nimmt das Programm alles zurück.
+- **Prüftabellen** heißen `GTS_PRUEF_…` und liegen im Schema `DB02`; der Prüflauf legt sie an und räumt sie weg.
+- **Projektdateien in Fassung 4**, sobald eine Oracle-Ebene darin steht, die nicht aus `GR_SIMPLE` kommt. Ältere
+  Projekte mit einer Nummer aus `GR_SIMPLE` öffnen weiter.
 
 ## Stand
 
@@ -380,3 +439,4 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
 | 17.12.2026 | **Phase 6:** Hangneigung, Hangrichtung, Schummerung, Rauheit, Lageindex und Krümmung als eigene Ebenen; Höhenlinien auf Karte und Gelände; Statistik und Histogramm |
 | 17.12.2026 | **Phase 7:** Messen auf Karte und Gelände, Höhenprofil, Volumen, Zuschneiden, Rasterrechner, Umprojizieren und neue Zellgröße |
 | 18.12.2026 | **Phase 8:** GeoTIFF und COG schreiben, Karte als Bild mit World-Datei, Kartenblatt als PDF mit Vorschau, Höhenlinien und Messungen als GeoJSON |
+| 18.12.2026 | **Phase 9:** GeoRaster aus jeder Tabelle laden und in die eigene Tabelle speichern, mit Lage, NoData, Namen und Pyramide; Verbindungsprofile, Passwort je Programmlauf |

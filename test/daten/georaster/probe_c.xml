@@ -1,0 +1,68 @@
+<georasterMetadata xmlns="http://xmlns.oracle.com/spatial/georaster">
+  <objectInfo>
+    <rasterType>20001</rasterType>
+    <isBlank>false</isBlank>
+  </objectInfo>
+  <rasterInfo>
+    <cellRepresentation>UNDEFINED</cellRepresentation>
+    <cellDepth>8BIT_U</cellDepth>
+    <totalDimensions>2</totalDimensions>
+    <dimensionSize type="ROW">
+      <size>4</size>
+    </dimensionSize>
+    <dimensionSize type="COLUMN">
+      <size>4</size>
+    </dimensionSize>
+    <ULTCoordinate>
+
+
+
+
+
+
+      <row>0</row>
+      <column>0</column>
+    </ULTCoordinate>
+    <blocking>
+      <type>REGULAR</type>
+      <totalRowBlocks>1</totalRowBlocks>
+      <totalColumnBlocks>1</totalColumnBlocks>
+      <rowBlockSize>4</rowBlockSize>
+      <columnBlockSize>4</columnBlockSize>
+    </blocking>
+    <interleaving>BSQ</interleaving>
+    <pyramid>
+      <type>NONE</type>
+    </pyramid>
+    <compression>
+      <type>NONE</type>
+    </compression>
+  </rasterInfo>
+  <layerInfo>
+    <layerDimension>BAND</layerDimension>
+    <objectLayer>
+      <layerNumber>0</layerNumber>
+      <layerDimensionOrdinate>0</layerDimensionOrdinate>
+      <layerID/>
+      <colorMap>
+        <colors>
+          <cell value="0" red="255" green="0" blue="0" alpha="255"/>
+          <cell value="1" red="0" green="128" blue="0" alpha="255"/>
+          <cell value="2" red="0" green="0" blue="255" alpha="255"/>
+        </colors>
+      </colorMap>
+    </objectLayer>
+    <subLayer>
+      <layerNumber>1</layerNumber>
+      <layerDimensionOrdinate>0</layerDimensionOrdinate>
+      <layerID/>
+      <colorMap>
+        <colors>
+          <cell value="0" red="255" green="0" blue="0" alpha="255"/>
+          <cell value="1" red="0" green="128" blue="0" alpha="255"/>
+          <cell value="2" red="0" green="0" blue="255" alpha="255"/>
+        </colors>
+      </colorMap>
+    </subLayer>
+  </layerInfo>
+</georasterMetadata>

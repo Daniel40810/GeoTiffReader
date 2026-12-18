@@ -39,10 +39,11 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
     /** Endung der Projektdateien. */
     public static final String EXTENSION = "gtstudio";
     /**
-     * Fassung 2 kennt Auswertungen und Höhenlinien, Fassung 3 Zuschnitte, andere Gitter und Formeln. Geschrieben wird immer
-     * die kleinste, die genügt; dann öffnet auch ein älteres Programm die Datei, wenn es kann.
+     * Fassung 2 kennt Auswertungen und Höhenlinien, Fassung 3 Zuschnitte, andere Gitter und Formeln, Fassung 4 GeoRaster
+     * aus jeder Tabelle und über Verbindungsprofile. Geschrieben wird immer die kleinste, die genügt; dann öffnet auch ein
+     * älteres Programm die Datei, wenn es kann.
      */
-    private static final int VERSION = 3;
+    private static final int VERSION = 4;
 
     /**
      * @param palette leer: die für neue Dateien übliche
@@ -57,6 +58,9 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
 
         /** Die Fassung, die ein Programm kennen muss, um die Ebene zu verstehen. */
         private int version() {
+            if (source.kind() == Layer.Kind.ORACLE && !source.id().matches("\\d+")) {
+                return 4;
+            }
             if (source.kind() == Layer.Kind.FORMULA || !isPlain(steps)) {
                 return 3;
             }
@@ -143,7 +147,7 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
             case BUNDLED -> put(sb, k + "quelle", "beispiel");
             case ORACLE -> {
                 put(sb, k + "quelle", "oracle");
-                put(sb, k + "nummer", s.id());
+                put(sb, k + (s.id().matches("\\d+") ? "nummer" : "georaster"), s.id());
             }
             case FORMULA -> {
                 Calculation c = s.calculation();
@@ -444,7 +448,7 @@ public record Project(List<Entry> layers, int active, View view, Light light) {
                 return Layer.Source.bundled();
             }
             case "oracle" -> {
-                return Layer.Source.oracle(p.getProperty(k + "nummer", ""));
+                return Layer.Source.oracle(p.getProperty(k + "georaster", p.getProperty(k + "nummer", "")));
             }
             case "rechner" -> {
                 return calculation(p, k, folder);

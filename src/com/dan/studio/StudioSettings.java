@@ -106,12 +106,54 @@ public final class StudioSettings {
 
     void setMode(ViewPane.Mode m) { values.setze("ansicht", m.name()); }
 
-    /** Ordner mit {@code gdal_translate}, leer = selbst suchen. */
     /** Zuletzt gewählte Einstellung eines Exports. */
     String getExport(String key, String fallback) { return values.text("export." + key, fallback); }
 
     void setExport(String key, String value) { values.setze("export." + key, value); }
 
+    /** Höchstens so viele Verbindungsprofile. */
+    static final int MAX_PROFILES = 20;
+
+    /**
+     * Die Verbindungsprofile für Oracle, ohne Passwörter. Gibt es noch keines, steht das der lokalen Entwicklung da:
+     * DB02 auf PDBORCL.
+     */
+    java.util.List<com.dan.georaster.Profile> getProfiles() {
+        java.util.List<com.dan.georaster.Profile> out = new java.util.ArrayList<>();
+        for (int i = 1; i <= MAX_PROFILES; i++) {
+            String k = "oracle.profil." + i + ".";
+            String name = values.text(k + "name", "");
+            if (name.isBlank()) {
+                continue;
+            }
+            try {
+                out.add(new com.dan.georaster.Profile(name, values.text(k + "rechner", "localhost"), Integer.parseInt(values.text(k + "port", "1521")),
+                        values.text(k + "dienst", ""), values.text(k + "benutzer", "")));
+            } catch (IllegalArgumentException ex) {
+                // ein beschädigter Eintrag fällt weg
+            }
+        }
+        return out.isEmpty() ? java.util.List.of(com.dan.georaster.Profile.local("DB02")) : out;
+    }
+
+    void setProfiles(java.util.List<com.dan.georaster.Profile> profiles) {
+        for (int i = 1; i <= MAX_PROFILES; i++) {
+            String k = "oracle.profil." + i + ".";
+            com.dan.georaster.Profile p = i <= profiles.size() ? profiles.get(i - 1) : null;
+            values.setze(k + "name", p == null ? null : p.name());
+            values.setze(k + "rechner", p == null ? null : p.host());
+            values.setze(k + "port", p == null ? null : Integer.toString(p.port()));
+            values.setze(k + "dienst", p == null ? null : p.service());
+            values.setze(k + "benutzer", p == null ? null : p.user());
+        }
+    }
+
+    /** Name des aktiven Profils; leer = das erste. */
+    String getActiveProfile() { return values.text("oracle.aktiv", ""); }
+
+    void setActiveProfile(String name) { values.setze("oracle.aktiv", name == null || name.isBlank() ? null : name); }
+
+    /** Ordner mit {@code gdal_translate}, leer = selbst suchen. */
     String getGdalFolder() { return values.text("gdal", ""); }
 
     void setGdalFolder(String path) { values.setze("gdal", path.isBlank() ? null : path.strip()); }

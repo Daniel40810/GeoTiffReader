@@ -14,6 +14,7 @@ import com.dan.geotiff.GeoReference;
 import com.dan.geotiff.GeoTiffException;
 import com.dan.geotiff.GeoTiffFile;
 import com.dan.geotiff.GeoTiffWriter;
+import com.dan.geotiff.RasterSource;
 
 /**
  * Was beim Export einer Ebene in die GeoTIFF-Datei kommt. Drei Fälle:
@@ -43,7 +44,12 @@ public final class RasterExport implements Closeable {
 
     /** Die Datei unverändert, nur vielleicht anders gepackt oder aufgebaut. */
     public static RasterExport ofFile(Path path) throws IOException {
-        GeoTiffFile f = GeoTiffFile.open(path);
+        return ofSource(RasterSource.file(path));
+    }
+
+    /** Eine Quelle unverändert: eine Datei oder ein GeoRaster, mit allen Bändern und Werten. */
+    public static RasterExport ofSource(RasterSource.Opener opener) throws IOException {
+        RasterSource f = opener.open();
         try {
             int w = f.getWidth();
             CellType type = typeOf(f);
@@ -52,7 +58,9 @@ public final class RasterExport implements Closeable {
             GeoReference geo = f.getGeoReference();
             writer.transform(geo.getTransform()).crs(geo.getCrs(), geo).noData(f.getNoData()).mask(f.hasMask());
             describe(writer, f, true, true);
-            writer.text(f.getTextFields().getOrDefault("Beschreibung", ""));
+            if (f instanceof GeoTiffFile file) {
+                writer.text(file.getTextFields().getOrDefault("Beschreibung", ""));
+            }
             return new RasterExport(writer, List.of(f), summary(f.getBandCount(), type, w, f.getHeight()));
         } catch (IOException | RuntimeException | Error ex) {
             f.close();
@@ -67,13 +75,18 @@ public final class RasterExport implements Closeable {
      * @throws IllegalArgumentException wenn der Rechenweg eine Auswertung enthält
      */
     public static RasterExport ofSteps(Path path, boolean categories, List<? extends Step> steps) throws IOException {
+        return ofSteps(RasterSource.file(path), categories, steps);
+    }
+
+    /** Wie {@link #ofSteps(Path, boolean, List)} für jede Quelle. */
+    public static RasterExport ofSteps(RasterSource.Opener opener, boolean categories, List<? extends Step> steps) throws IOException {
         if (steps.stream().anyMatch(s -> s instanceof Analysis)) {
             throw new IllegalArgumentException("Eine Auswertung hat nur ein Band; dafür gibt es RasterExport.of");
         }
-        GeoTiffFile f = GeoTiffFile.open(path);
+        RasterSource f = opener.open();
         List<Closeable> open = new ArrayList<>(List.of(f));
         try {
-            Raster first = RasterLoader.source(path, 0, categories, List.of());
+            Raster first = RasterLoader.source(opener, 0, categories, List.of());
             open.add(first);
             if (steps.size() == 1 && steps.get(0) instanceof Crop c && !first.isFlippedX() && !first.isFlippedY()) {
                 return exactCrop(f, first, c, open);
@@ -81,7 +94,7 @@ public final class RasterExport implements Closeable {
             int bands = f.getBandCount();
             Raster[] r = new Raster[bands];
             for (int b = 0; b < bands; b++) {
-                r[b] = RasterLoader.source(path, b, categories, steps);
+                r[b] = RasterLoader.source(opener, b, categories, steps);
                 open.add(r[b]);
             }
             RasterLocation place = r[0].getMetadata().getLocation();
@@ -115,7 +128,7 @@ public final class RasterExport implements Closeable {
     }
 
     /** Ein Zuschnitt unmittelbar aus der Datei: dieselben Werte, derselbe Zahlentyp, nur weniger Zellen. */
-    private static RasterExport exactCrop(GeoTiffFile f, Raster raster, Crop c, List<Closeable> open) throws IOException {
+    private static RasterExport exactCrop(RasterSource f, Raster raster, Crop c, List<Closeable> open) throws IOException {
         RasterLocation place = raster.getMetadata().getLocation();
         Crop.Window win;
         try {
@@ -184,7 +197,7 @@ public final class RasterExport implements Closeable {
         };
     }
 
-    private static CellType typeOf(GeoTiffFile f) throws GeoTiffException {
+    private static CellType typeOf(RasterSource f) throws GeoTiffException {
         if (f.getCellType().isComplex()) {
             throw new GeoTiffException("Komplexe Zahlen lassen sich nicht exportieren");
         }
@@ -197,7 +210,7 @@ public final class RasterExport implements Closeable {
      * @param kept  die Werte sind die der Datei, Farbtabelle und Farbbedeutung gelten weiter
      * @param exact auch Faktor und Versatz gelten weiter; sonst sind sie schon angewandt
      */
-    private static void describe(GeoTiffWriter writer, GeoTiffFile f, boolean kept, boolean exact) throws IOException {
+    private static void describe(GeoTiffWriter writer, RasterSource f, boolean kept, boolean exact) throws IOException {
         int alpha = -1;
         for (int b = 0; b < f.getBandCount(); b++) {
             if (f.getBandMeaning(b).equals("Alpha")) {

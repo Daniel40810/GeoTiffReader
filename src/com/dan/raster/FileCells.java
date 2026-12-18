@@ -5,10 +5,11 @@ import java.util.function.BooleanSupplier;
 import java.util.function.DoubleConsumer;
 
 import com.dan.geotiff.GeoTiffFile;
+import com.dan.geotiff.RasterSource;
 import com.dan.geotiff.GeoTiffFile.CellRow;
 
-/** Ein Band einer Datei. */
-record FileCells(GeoTiffFile file, int band) implements Cells {
+/** Ein Band einer Quelle: einer Datei oder eines GeoRasters. */
+record FileCells(RasterSource file, int band) implements Cells {
 
     /** So viele Zellen gehen höchstens auf einmal durch; danach lässt sich abbrechen und der Fortschritt melden. */
     private static final int STEP_CELLS = 16 << 20;
@@ -91,7 +92,8 @@ record FileCells(GeoTiffFile file, int band) implements Cells {
     public int rowsPerStep(int cells) {
         int w = file.getWidth();
         // Ein unkomprimierter Streifen lässt sich auch zum Teil lesen
-        int rows = !file.isCompressed() && !file.isTiled() ? Math.max(1, cells / w) : wholeBlocks(w, file.getBlockSize(0)[1], cells);
+        boolean partial = file instanceof GeoTiffFile f && !f.isCompressed() && !f.isTiled();
+        int rows = partial ? Math.max(1, cells / w) : wholeBlocks(w, file.getBlockSize(0)[1], cells);
         return Math.min(rows, file.getHeight());
     }
 

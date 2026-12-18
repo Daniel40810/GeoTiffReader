@@ -282,6 +282,51 @@ public final class GeoTiffWriter {
         return (long) width * height * bands * size;
     }
 
+    // ------------------------------------------------------------------ Inhalt, auch für andere Ziele (GeoRaster)
+
+    public int getWidth() { return width; }
+
+    public int getHeight() { return height; }
+
+    public int getBandCount() { return bands; }
+
+    /** Der Zahlentyp, wie er geschrieben wird. */
+    public CellType getCellType() { return type; }
+
+    /** Woher die Zeilen kommen; {@code NaN} = keine Daten. */
+    public Source getSource() { return source; }
+
+    /** Die Abbildung oder {@code null}. */
+    public double[] getTransform() { return transform == null ? null : transform.clone(); }
+
+    public Crs getCrs() { return crs; }
+
+    public Double getNoData() { return noData; }
+
+    /** {@code true}: Zellen ohne Daten stehen in einer Maske. */
+    public boolean hasMask() { return mask; }
+
+    /** Farbtabelle (0xRRGGBB je Wert) oder {@code null}. */
+    public int[] getColours() { return colours == null ? null : colours.clone(); }
+
+    public Photometric getPhotometric() { return photometric; }
+
+    /** Band mit der Deckkraft oder -1. */
+    public int getAlphaBand() { return alpha; }
+
+    /** {@code true}: Die Werte sind Klassen; Übersichten nehmen die nächste Zelle. */
+    public boolean isClasses() { return classes; }
+
+    public String getDescription(int band) { return descriptions[band] == null ? "" : descriptions[band]; }
+
+    public String getUnit(int band) { return units[band] == null ? "" : units[band]; }
+
+    public double getScale(int band) { return scales[band]; }
+
+    public double getOffset(int band) { return offsets[band]; }
+
+    public String getText() { return text; }
+
     // ------------------------------------------------------------------ Schreiben
 
     /**

@@ -51,6 +51,8 @@ public final class Studio {
     final StudioSettings settings;
     final LayerStack layers = new LayerStack();
     final LayerLoader loader = new LayerLoader(layers);
+    /** Der Zugang zu Oracle; Passwörter nur für diesen Lauf. */
+    final OracleLink oracle;
     final Stage stage = new Stage(layers);
     final Prober prober = new Prober(stage);
     final MapCanvas map = new MapCanvas(stage);
@@ -79,6 +81,12 @@ public final class Studio {
 
     public Studio(StudioSettings settings) {
         this.settings = settings;
+        oracle = new OracleLink(settings, () -> java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow());
+        loader.setConnector(oracle);
+        oracle.onConnected(() -> {
+            loader.databaseChanged();
+            say("Mit Oracle verbunden: " + oracle.active().describe() + "; die Paletten aus COLOR_ADMIN stehen jetzt zur Wahl", Tone.INFO);
+        });
         loader.setErrorListener((layer, reason) -> messages.show("„" + layer + "“: " + reason, Tone.ERROR));
         scene.setErrorListener((layer, reason) -> messages.show("„" + layer + "“: " + reason, Tone.ERROR));
         map.setErrorListener((layer, reason) -> messages.show("„" + layer + "“: " + reason, Tone.ERROR));
@@ -410,8 +418,9 @@ public final class Studio {
         add(new Layer(Layer.Source.bundled(), 0, null, null));
     }
 
-    void openOracle(String rid) {
-        add(new Layer(Layer.Source.oracle(rid), 0, null, null));
+    /** Legt ein GeoRaster als Ebene an; geöffnet wird im Hintergrund. */
+    void openOracle(com.dan.georaster.GeoRasterKey key) {
+        add(new Layer(Layer.Source.oracle(key), 0, null, null));
     }
 
     private void add(Layer layer) {

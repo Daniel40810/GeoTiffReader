@@ -11,6 +11,7 @@ import com.dan.fcombobox.FComboBox;
 import com.dan.ffilechooser.FFileFilter;
 import com.dan.flabel.FLabel;
 import com.dan.geotiff.GeoTiffWriter;
+import com.dan.geotiff.RasterSource;
 import com.dan.geotiff.GeoTiffWriter.Compression;
 import com.dan.layer.Layer;
 import com.dan.raster.Analysis;
@@ -75,17 +76,19 @@ final class GeoTiffDialog {
         return d;
     }
 
-    /** Was in die Datei kommt: die Datei selbst, ihre Bänder nach dem Rechenweg oder das gezeigte Raster. */
-    static RasterExport content(Layer l) throws IOException {
-        File f = l.getFile();
+    /**
+     * Was hineinkommt, in eine Datei oder nach Oracle: die Quelle selbst (Datei oder GeoRaster), ihre Bänder nach dem
+     * Rechenweg oder das gezeigte Raster.
+     */
+    static RasterExport content(Studio studio, Layer l) throws IOException {
         List<Step> steps = l.getSteps();
-        boolean file = f != null && l.getSource().kind() != Layer.Kind.FORMULA && l.getSource().kind() != Layer.Kind.ORACLE;
-        if (file && steps.isEmpty()) {
-            return RasterExport.ofFile(f.toPath());
+        RasterSource.Opener source = l.getSource().kind() == Layer.Kind.FORMULA ? null : studio.loader.opener(l.getSource());
+        if (source != null && steps.isEmpty()) {
+            return RasterExport.ofSource(source);
         }
-        if (file && steps.stream().noneMatch(Analysis.class::isInstance)) {
+        if (source != null && steps.stream().noneMatch(Analysis.class::isInstance)) {
             boolean classes = l.getStyle().isCategories() || l.getRaster().getMetadata().getAppearance().colourTable() != null;
-            RasterExport e = RasterExport.ofSteps(f.toPath(), classes, steps);
+            RasterExport e = RasterExport.ofSteps(source, classes, steps);
             e.writer().text(l.getName());
             return e;
         }
@@ -94,14 +97,13 @@ final class GeoTiffDialog {
         return e;
     }
 
-    /** Wie die Ebene in die Datei kommt, in einem Satz. */
+    /** Wie die Ebene hineinkommt, in einem Satz. */
     static String explain(Layer l) {
-        File f = l.getFile();
-        boolean file = f != null && l.getSource().kind() != Layer.Kind.FORMULA && l.getSource().kind() != Layer.Kind.ORACLE;
-        if (file && l.getSteps().isEmpty()) {
-            return "Die Datei unverändert";
+        boolean source = l.getSource().kind() != Layer.Kind.FORMULA;
+        if (source && l.getSteps().isEmpty()) {
+            return l.getSource().kind() == Layer.Kind.ORACLE ? "Das GeoRaster unverändert" : "Die Datei unverändert";
         }
-        if (file && l.getSteps().stream().noneMatch(Analysis.class::isInstance)) {
+        if (source && l.getSteps().stream().noneMatch(Analysis.class::isInstance)) {
             return l.getSteps().size() == 1 && l.getSteps().get(0) instanceof com.dan.raster.Crop ? "Alle Bänder zugeschnitten, Werte unverändert"
                     : "Alle Bänder nach dem Rechenweg";
         }
@@ -140,7 +142,7 @@ final class GeoTiffDialog {
     /** Größe und Zahlentyp, ohne die Oberfläche aufzuhalten. */
     private void describe() {
         new Background<String>().run((cancelled, progress) -> {
-            try (RasterExport e = content(layer)) {
+            try (RasterExport e = content(studio, layer)) {
                 return explain(layer) + ": " + e.getSummary() + String.format(Locale.GERMANY, ", ungepackt %s", mb(e.writer().rawBytes()));
             }
         }, content::setText, reason -> {
@@ -172,7 +174,7 @@ final class GeoTiffDialog {
 
     private String write(File target, java.util.function.BooleanSupplier cancelled, java.util.function.DoubleConsumer progress) throws IOException {
         GeoTiffWriter.Settings s = settings();
-        try (RasterExport e = content(layer)) {
+        try (RasterExport e = content(studio, layer)) {
             if (!e.write(target.toPath(), s, cancelled, progress)) {
                 return null;
             }

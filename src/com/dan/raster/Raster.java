@@ -15,6 +15,7 @@ import java.util.stream.IntStream;
 
 import com.dan.geotiff.GeoTiffException;
 import com.dan.geotiff.GeoTiffFile;
+import com.dan.geotiff.RasterSource;
 
 /**
  * Ein Band einer Rasterdatei oder eine Auswertung davon, beliebig groß. Gelesen
@@ -830,7 +831,7 @@ public final class Raster implements Closeable {
     }
 
     /** Meldet einen verständlichen Grund, wenn das Band nicht existiert. */
-    static void checkBand(GeoTiffFile file, int band) throws GeoTiffException {
+    static void checkBand(RasterSource file, int band) throws GeoTiffException {
         if (band < 0 || band >= file.getBandCount()) {
             throw new GeoTiffException("Die Datei hat nur " + file.getBandCount() + " Bänder");
         }

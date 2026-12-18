@@ -18,6 +18,38 @@ public final class GdalMetadata {
 
     private GdalMetadata() { }
 
+    /**
+     * Angaben, die nicht aus einer Datei stammen, etwa aus einem GeoRaster. Jedes Feld hat einen Eintrag je Band; leere
+     * Texte, Faktor 1 und Versatz 0 bedeuten „nicht angegeben“.
+     *
+     * @param colours Farbe, für die das Band steht ({@code Red}, {@code Green}, {@code Blue}), oder leer
+     */
+    public static GdalMetadata of(String[] descriptions, String[] colours, String[] units, double[] scales, double[] offsets) {
+        GdalMetadata m = new GdalMetadata();
+        for (int b = 0; b < descriptions.length; b++) {
+            Map<String, String> v = new LinkedHashMap<>();
+            put(v, "description", descriptions[b]);
+            put(v, "colorinterp", colours[b]);
+            put(v, "unittype", units[b]);
+            if (scales[b] != 1) {
+                v.put("scale", Double.toString(scales[b]));
+            }
+            if (offsets[b] != 0) {
+                v.put("offset", Double.toString(offsets[b]));
+            }
+            if (!v.isEmpty()) {
+                m.bands.put(b, v);
+            }
+        }
+        return m;
+    }
+
+    private static void put(Map<String, String> m, String key, String value) {
+        if (value != null && !value.isEmpty()) {
+            m.put(key, value);
+        }
+    }
+
     static GdalMetadata parse(String xml) {
         GdalMetadata m = new GdalMetadata();
         if (xml == null || xml.isBlank()) {

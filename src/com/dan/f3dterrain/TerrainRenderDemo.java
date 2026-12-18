@@ -11,8 +11,8 @@ import com.dan.layer.ElevationClipRange;
 import com.dan.layer.Exaggeration;
 import com.dan.layer.Palettes;
 import com.dan.raster.BundledRaster;
-import com.dan.raster.FileRasterTerrainDAO;
 import com.dan.raster.Raster;
+import com.dan.raster.RasterLoader;
 import com.dan.raster.TerrainDevConfig;
 
 /**
@@ -33,11 +33,14 @@ public final class TerrainRenderDemo {
         File target = new File(args.length >= 3 ? args[2] : TerrainDevConfig.DEFAULT_OUTPUT_PNG);
 
         F3DScene scene;
-        try (Raster raster = new FileRasterTerrainDAO().loadFromFile(file)) {
+        try (Raster raster = RasterLoader.load(file.toPath(), 0)) {
             raster.complete(null);
             System.out.println("Raster: " + raster);
             ElevationClipRange range = ElevationClipRange.forDisplay(raster);
-            PaletteDTO palette = Palettes.loadOrBuiltIn(new ColorAdminDAO(TerrainDevConfig::openConnection), paletteName);
+            // Ohne Fenster gibt es niemanden, der ein Passwort nennt: nur die eingebauten Paletten
+            PaletteDTO palette = Palettes.loadOrBuiltIn(new ColorAdminDAO(() -> {
+                throw new java.sql.SQLException("Ohne Oracle");
+            }), paletteName);
             System.out.println("Palette: " + palette.getPaletteName());
             scene = F3DScene.of(raster, range, palette, Exaggeration.suggest(raster, range));
         }

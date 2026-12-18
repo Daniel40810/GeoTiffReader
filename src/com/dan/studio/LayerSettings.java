@@ -329,8 +329,8 @@ final class LayerSettings extends JPanel {
             if (m.getAnalysis() != null ? !m.getAnalysis().isAngle() && !a.greyImage() : !a.greyImage() && a.colourTable() == null) {
                 out.add(Style.Mode.LINES);
             }
-            if (m.getAnalysis() != null || l.getFile() == null) {
-                return out;
+            if (m.getAnalysis() != null || l.getSource().kind() == Layer.Kind.FORMULA) {
+                return out; // Farbbild und Farbtabelle gibt es nur bei Bändern einer Datei oder eines GeoRasters
             }
             if (m.getBandCount() > 2 || a.colourBands() != null) {
                 out.add(0, Style.Mode.PICTURE);

@@ -1,0 +1,84 @@
+<georasterMetadata xmlns="http://xmlns.oracle.com/spatial/georaster">
+  <objectInfo>
+    <rasterType>20001</rasterType>
+    <isBlank>false</isBlank>
+    <defaultRed>1</defaultRed>
+    <defaultGreen>1</defaultGreen>
+    <defaultBlue>1</defaultBlue>
+  </objectInfo>
+  <rasterInfo>
+    <cellRepresentation>UNDEFINED</cellRepresentation>
+    <cellDepth>32BIT_REAL</cellDepth>
+    <totalDimensions>2</totalDimensions>
+    <dimensionSize type="ROW">
+      <size>960</size>
+    </dimensionSize>
+    <dimensionSize type="COLUMN">
+      <size>1116</size>
+    </dimensionSize>
+    <ULTCoordinate>
+      <row>0</row>
+      <column>0</column>
+    </ULTCoordinate>
+    <blocking>
+      <type>REGULAR</type>
+      <totalRowBlocks>2</totalRowBlocks>
+      <totalColumnBlocks>3</totalColumnBlocks>
+      <rowBlockSize>512</rowBlockSize>
+      <columnBlockSize>512</columnBlockSize>
+    </blocking>
+    <interleaving>BSQ</interleaving>
+    <pyramid>
+      <type>DECREASE</type>
+      <resampling>AVERAGE4</resampling>
+      <maxLevel>4</maxLevel>
+    </pyramid>
+    <compression>
+      <type>NONE</type>
+    </compression>
+  </rasterInfo>
+  <spatialReferenceInfo>
+    <isReferenced>true</isReferenced>
+    <isRectified>true</isRectified>
+    <SRID>3824</SRID>
+    <spatialResolution dimensionType="X">
+      <resolution>0.008333333333333331</resolution>
+    </spatialResolution>
+    <spatialResolution dimensionType="Y">
+      <resolution>0.008333333333333331</resolution>
+    </spatialResolution>
+    <modelCoordinateLocation>CENTER</modelCoordinateLocation>
+    <modelType>FunctionalFitting</modelType>
+    <polynomialModel rowOff="0" columnOff="0" xOff="0" yOff="0" zOff="0" rowScale="1" columnScale="1" xScale="1" yScale="1" zScale="1">
+      <pPolynomial pType="1" nVars="2" order="1" nCoefficients="3">
+         <polynomialCoefficients>6623.5 0 -120</polynomialCoefficients>
+      </pPolynomial>
+      <qPolynomial pType="1" nVars="0" order="0" nCoefficients="1">
+         <polynomialCoefficients>1</polynomialCoefficients>
+      </qPolynomial>
+      <rPolynomial pType="1" nVars="2" order="1" nCoefficients="3">
+         <polynomialCoefficients>-696.5000000000005 120 0</polynomialCoefficients>
+      </rPolynomial>
+
+
+
+
+
+
+      <sPolynomial pType="1" nVars="0" order="0" nCoefficients="1">
+        <polynomialCoefficients>1</polynomialCoefficients>
+      </sPolynomial>
+    </polynomialModel>
+  </spatialReferenceInfo>
+  <layerInfo>
+    <layerDimension>BAND</layerDimension>
+    <objectLayer>
+      <layerNumber>0</layerNumber>
+      <layerDimensionOrdinate>0</layerDimensionOrdinate>
+      <layerID/>
+      <NODATA>
+        <value>-3.39999995214436e+38</value>
+      </NODATA>
+    </objectLayer>
+  </layerInfo>
+</georasterMetadata>

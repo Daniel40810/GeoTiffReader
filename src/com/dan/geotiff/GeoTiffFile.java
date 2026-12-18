@@ -23,7 +23,7 @@ import java.util.Set;
  * Neben der Datei liegende Ergänzungen von GDAL werden mitgelesen: Masken
  * ({@code .msk}) und Übersichten ({@code .ovr}).
  */
-public final class GeoTiffFile implements Closeable {
+public final class GeoTiffFile implements RasterSource {
 
     /** Übliche Endungen, ohne Punkt. */
     public static final java.util.List<String> EXTENSIONS = java.util.List.of("tif", "tiff", "gtiff", "btf", "tf8");
@@ -190,6 +190,8 @@ public final class GeoTiffFile implements Closeable {
     // ------------------------------------------------------------------ Aufbau
 
     public Path getPath() { return src.path(); }
+    @Override
+    public String getName() { return src.path().getFileName().toString(); }
     public long getFileSize() { return src.length(); }
     public boolean isBigTiff() { return src.isBigTiff(); }
     public boolean isLittleEndian() { return src.order() == java.nio.ByteOrder.LITTLE_ENDIAN; }
@@ -285,13 +287,6 @@ public final class GeoTiffFile implements Closeable {
         int few = Math.max(1, (4 << 20) / im.width);
         int rows = im.compression == Codecs.NONE && !im.tiled ? few : (few + im.blockHeight - 1) / im.blockHeight * im.blockHeight;
         return Math.max(1, Math.min(Math.min(rows, im.height), (Integer.MAX_VALUE - 16) / im.width));
-    }
-
-    /** Liest das ganze Band des Hauptbildes; Zellen ohne Daten sind {@code NaN}. */
-    public double[] readBand(int band) throws IOException {
-        double[] out = new double[Math.multiplyExact(main.width, main.height)];
-        read(0, band, 0, 0, main.width, main.height, out);
-        return out;
     }
 
     /** Wie {@link #read(int, int, int, int, int, int, float[])} mit doppelter Genauigkeit. */

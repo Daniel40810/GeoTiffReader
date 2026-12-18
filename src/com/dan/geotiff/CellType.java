@@ -36,7 +36,7 @@ public record CellType(Kind kind, int bits) {
     }
 
     /** Kleinster darstellbarer Wert ganzzahliger Typen, sonst minus unendlich. */
-    double min() {
+    public double min() {
         return switch (kind) {
             case UNSIGNED -> 0;
             case SIGNED -> -Math.pow(2, bits - 1);
@@ -44,7 +44,8 @@ public record CellType(Kind kind, int bits) {
         };
     }
 
-    double max() {
+    /** Größter darstellbarer Wert ganzzahliger Typen, sonst unendlich. */
+    public double max() {
         return switch (kind) {
             case UNSIGNED -> Math.pow(2, bits) - 1;
             case SIGNED -> Math.pow(2, bits - 1) - 1;

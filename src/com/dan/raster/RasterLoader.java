@@ -6,7 +6,7 @@ import java.util.List;
 
 import com.dan.geotiff.GeoReference;
 import com.dan.geotiff.GeoTiffException;
-import com.dan.geotiff.GeoTiffFile;
+import com.dan.geotiff.RasterSource;
 
 /**
  * Öffnet ein Band einer GeoTIFF-Datei zur Anzeige: Norden nach oben,
@@ -29,7 +29,12 @@ public final class RasterLoader {
 
     /** @param categories die Werte sind Klassen und dürfen nicht gemittelt werden */
     public static Raster load(Path path, int band, boolean categories) throws IOException {
-        GeoTiffFile file = GeoTiffFile.open(path);
+        return load(RasterSource.file(path), band, categories);
+    }
+
+    /** Wie {@link #load(Path, int, boolean)} für jede Quelle, etwa ein GeoRaster. */
+    public static Raster load(RasterSource.Opener opener, int band, boolean categories) throws IOException {
+        RasterSource file = opener.open();
         try {
             Raster r = load(file, band, categories, 1, null);
             if (r.isComplete()) {
@@ -53,12 +58,17 @@ public final class RasterLoader {
      * @param steps leer: das Band selbst
      */
     public static Raster load(Path path, int band, boolean categories, List<? extends Step> steps) throws IOException {
-        return steps.isEmpty() ? load(path, band, categories) : load(path, band, categories, steps, 1, null);
+        return load(RasterSource.file(path), band, categories, steps);
+    }
+
+    /** Wie {@link #load(Path, int, boolean, List)} für jede Quelle. */
+    public static Raster load(RasterSource.Opener opener, int band, boolean categories, List<? extends Step> steps) throws IOException {
+        return steps.isEmpty() ? load(opener, band, categories) : load(opener, band, categories, steps, 1, null);
     }
 
     /** @param like ein schon geöffnetes Raster mit denselben Zellen, dessen Stichprobe gilt, oder {@code null} */
-    static Raster load(Path path, int band, boolean categories, List<? extends Step> steps, int share, Raster like) throws IOException {
-        GeoTiffFile file = GeoTiffFile.open(path);
+    static Raster load(RasterSource.Opener opener, int band, boolean categories, List<? extends Step> steps, int share, Raster like) throws IOException {
+        RasterSource file = opener.open();
         Raster root;
         try {
             root = prepare(file, band, categories, share, null);
@@ -71,7 +81,12 @@ public final class RasterLoader {
 
     /** Wie {@link #load(Path, int, boolean, List)}, aber ohne Vorschau: für ein Raster, aus dem nur gerechnet wird. */
     public static Raster source(Path path, int band, boolean categories, List<? extends Step> steps) throws IOException {
-        GeoTiffFile file = GeoTiffFile.open(path);
+        return source(RasterSource.file(path), band, categories, steps);
+    }
+
+    /** Wie {@link #source(Path, int, boolean, List)} für jede Quelle. */
+    public static Raster source(RasterSource.Opener opener, int band, boolean categories, List<? extends Step> steps) throws IOException {
+        RasterSource file = opener.open();
         try {
             return derive(prepare(file, band, categories, 1, null), steps, 1);
         } catch (IOException | RuntimeException | Error ex) {
@@ -81,7 +96,7 @@ public final class RasterLoader {
     }
 
     /** Wie {@link #load(Path, int)} mit einer schon geöffneten Datei, die der Aufrufer erst nach dem Raster schließt. */
-    public static Raster load(GeoTiffFile file, int band) throws IOException {
+    public static Raster load(RasterSource file, int band) throws IOException {
         return load(file, band, false, 1, null);
     }
 
@@ -90,13 +105,13 @@ public final class RasterLoader {
      * @param share      Zahl der Bänder, die zugleich geöffnet werden
      * @param like       ein schon geöffnetes Band derselben Datei oder {@code null}
      */
-    static Raster load(GeoTiffFile file, int band, boolean categories, int share, Raster like) throws IOException {
+    static Raster load(RasterSource file, int band, boolean categories, int share, Raster like) throws IOException {
         Raster raster = prepare(file, band, categories, share, like);
         raster.open(like);
         return raster;
     }
 
-    private static Raster prepare(GeoTiffFile file, int band, boolean categories, int share, Raster like) throws IOException {
+    private static Raster prepare(RasterSource file, int band, boolean categories, int share, Raster like) throws IOException {
         Raster.checkBand(file, band);
         GeoReference geo = file.getGeoReference();
         double[] t = geo.getTransform();
@@ -109,7 +124,7 @@ public final class RasterLoader {
         if (unit.isEmpty() && file.getBandCount() == 1) {
             unit = geo.getVerticalUnit();
         }
-        RasterMetadataDTO meta = new RasterMetadataDTO(file.getPath().getFileName().toString(), geo.getEpsg(),
+        RasterMetadataDTO meta = new RasterMetadataDTO(file.getName(), geo.getEpsg(),
                 RasterLocation.of(geo, file.getWidth(), file.getHeight(), flipX, flipY), band, bandNames(file), unit,
                 like != null ? like.getMetadata().getAppearance() : Appearance.of(file));
         Mix mix = categories || meta.getAppearance().colourTable() != null ? Mix.NEAREST : Mix.MEAN;
@@ -227,7 +242,7 @@ public final class RasterLoader {
     }
 
     /** Anzeigenamen der Bänder, etwa „Band 1: Rot“. */
-    public static String[] bandNames(GeoTiffFile file) {
+    public static String[] bandNames(RasterSource file) {
         String[] out = new String[file.getBandCount()];
         for (int b = 0; b < out.length; b++) {
             String s = file.getMetadata().getDescription(b);

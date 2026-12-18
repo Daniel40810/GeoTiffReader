@@ -17,8 +17,8 @@ import java.nio.file.StandardCopyOption;
  * <p>
  * Läuft die Anwendung aus {@code build/classes} (NetBeans), wird die Datei dort
  * direkt verwendet. Aus dem JAR heraus wird sie einmal je Programmlauf in einen
- * Temp-Ordner entpackt und beim Beenden gelöscht - Leser und Upload nach
- * Oracle ({@link OracleRasterTerrainDAO#importToOracle}) arbeiten auf echten Dateien.
+ * Temp-Ordner entpackt und beim Beenden gelöscht; der Leser arbeitet auf echten
+ * Dateien.
  */
 public final class BundledRaster {
 

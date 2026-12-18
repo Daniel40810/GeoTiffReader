@@ -85,9 +85,12 @@ final class StudioCommands {
                 .hilfe("Karte mit Titel, Legende, Maßstab und Nordpfeil zum Drucken, georeferenziert");
         add("export.measure", export, "Messung als GeoJSON …", "ctrl shift Y", window::exportMeasurement)
                 .wenn(() -> studio.finished(false) != null || studio.finished(true) != null).hilfe("Die gemessene Strecke oder Fläche mit ihren Maßen");
-        add("oracle.load", "Datei/Oracle", "GeoRaster laden …", "ctrl L", () -> window.oracle.load());
-        add("oracle.save", "Datei/Oracle", "Ebene als GeoRaster speichern …", "ctrl shift L", () -> window.oracle.save(active()))
-                .wenn(() -> ready.getAsBoolean() && active().getFile() != null && !active().isDerived());
+        add("oracle.load", "Datei/Oracle", "GeoRaster laden …", "ctrl L", () -> window.oracle.load())
+                .hilfe("Aus jeder GeoRaster-Tabelle, die das aktive Profil lesen darf");
+        add("oracle.save", "Datei/Oracle", "Ebene als GeoRaster speichern …", "ctrl shift L", () -> window.oracle.save(active())).wenn(ready)
+                .hilfe("Dasselbe wie beim GeoTIFF-Export, in die Tabelle " + com.dan.georaster.GeoRasterWriter.TABLE + " der Datenbank");
+        add("oracle.connections", "Datei/Oracle", "Verbindungen …", "ctrl alt L", () -> window.oracle.connections())
+                .hilfe("Profile für Oracle: Rechner, Dienst, Benutzer; das Passwort wird je Programmlauf erfragt");
         add("app.settings", "Datei", "Einstellungen …", "ctrl COMMA", window::showSettings);
         add("app.exit", "Datei", "Beenden", "ctrl Q", window::exit);
     }

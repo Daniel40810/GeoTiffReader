@@ -25,7 +25,7 @@ public final class Layer {
 
     /**
      * @param file        die Datei; {@code null}, wenn das Raster woanders herkommt
-     * @param id          Nummer des GeoRasters in Oracle, sonst leer
+     * @param id          Kennung des GeoRasters in Oracle ({@link com.dan.georaster.GeoRasterKey#text}), sonst leer
      * @param calculation die Formel mit ihren Rastern, oder {@code null}
      */
     public record Source(Kind kind, File file, String id, Calculation calculation) {
@@ -38,12 +38,25 @@ public final class Layer {
             return new Source(Kind.BUNDLED, null, "", null);
         }
 
-        public static Source oracle(String rid) {
-            return new Source(Kind.ORACLE, null, rid, null);
+        /** @param key die Kennung als Text oder, aus alten Projekten, die Nummer in GR_SIMPLE */
+        public static Source oracle(String key) {
+            return new Source(Kind.ORACLE, null, key, null);
+        }
+
+        public static Source oracle(com.dan.georaster.GeoRasterKey key) {
+            return oracle(key.text());
         }
 
         public static Source of(Calculation c) {
             return new Source(Kind.FORMULA, null, "", c);
+        }
+
+        private static String oracleTitle(String id) {
+            try {
+                return com.dan.georaster.GeoRasterKey.parse(id).title();
+            } catch (IllegalArgumentException ex) {
+                return "GeoRaster " + id;
+            }
         }
 
         /** Name ohne Ordner und Endung. */
@@ -51,7 +64,7 @@ public final class Layer {
             String n = switch (kind) {
                 case FILE -> file.getName();
                 case BUNDLED -> com.dan.raster.TerrainDevConfig.DEFAULT_TIFF_RESOURCE;
-                case ORACLE -> "GeoRaster " + id;
+                case ORACLE -> oracleTitle(id);
                 case FORMULA -> calculation.formula().length() > 48 ? calculation.formula().substring(0, 47).strip() + "…" : calculation.formula();
             };
             int dot = n.lastIndexOf('.');

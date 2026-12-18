@@ -207,8 +207,8 @@ Deckkraft scheint durch, was darunter liegt.
 
 ### 🎨 Farben und Klassen
 
-Neun Paletten sind eingebaut, von klassischen Höhenstufen über Viridis bis zur Meerestiefe, jede auch umgekehrt. Ist
-Oracle erreichbar, kommen die aus dem Schema `COLOR_ADMIN` dazu. Statt eines Verlaufs zeigt eine Ebene auf Wunsch
+Neun Paletten sind eingebaut, von klassischen Höhenstufen über Viridis bis zur Meerestiefe, jede auch umgekehrt. Nach
+der ersten Verbindung zu Oracle kommen die aus dem Schema `COLOR_ADMIN` dazu. Statt eines Verlaufs zeigt eine Ebene auf Wunsch
 Klassen: mit runden Grenzen, gleichen Abständen, gleich vielen Zellen oder einer Farbe je Wert. Bringt die Datei eine
 Farbtabelle mit, gilt diese.
 
@@ -362,6 +362,12 @@ Geprüft wird das im Ordner `test`, in NetBeans mit Umschalt+F6:
   elf Zahlentypen mit drei Kompressionen als Streifen, Kacheln und COG, 188 Kopien der Lesedateien, eigene
   Koordinatensysteme, Zuschnitt und Umprojektion, Bilder, Höhenlinien, Messungen und Kartenblätter; dazu die COG-Regeln
   von GDAL, 10 000 × 10 000 Zellen mit begrenztem Speicher und alle Fenster im laufenden Programm
+- **`Phase9Check`:** Oracle GeoRaster hin und zurück. Ohne Datenbank: die Metadaten deiner Datenbank, 21 Arten der
+  Ablage im Speicher nachgebaut und 92 Varianten, die der Schreiber an Oracle schicken würde. Mit Datenbank: elf
+  Zahlentypen, die Lesedateien und 5000 × 4000 Zellen hin und zurück, dazu jedes vorhandene GeoRaster; Schiedsrichter
+  ist Oracle selbst mit `getCellValue`, `getModelCoordinate` und `validateGeoRaster`. Das Passwort kommt aus
+  `GTS_ORACLE_PASSWORT` oder aus einem Fenster, geschrieben wird nur in Tabellen mit `GTS_PRUEF_`, die am Ende wieder
+  weg sind.
 
 ---
 
@@ -442,6 +448,7 @@ java -cp "dist/GeoTiffReader.jar;lib/*" com.dan.f3dterrain.TerrainRenderDemo `
 | ⌨️ `Strg+E`, `Strg+Umschalt+C` | Ansicht als PNG speichern, in die Zwischenablage kopieren |
 | ⌨️ `Strg+T`, `Strg+Umschalt+P` | Ebene als GeoTIFF, Kartenblatt als PDF |
 | ⌨️ `Strg+Umschalt+W`, `J`, `Y` | Karte als Bild, Höhenlinien und Messung als GeoJSON |
+| ⌨️ `Strg+L`, `Strg+Umschalt+L`, `Strg+Alt+L` | GeoRaster laden, Ebene als GeoRaster speichern, Verbindungen zu Oracle |
 | ⌨️ `F4`, `F2`, `F3`, `F11` | Ebenen, Darstellung und Meldungen auf- und zuklappen, nur das Bild zeigen |
 | ⌨️ `Strg+K`, `F1` | Befehl suchen, alle Tasten zeigen |
 
@@ -452,18 +459,36 @@ neue Dateien und den Ordner von GDAL. Die Einstellungen liegen in `%APPDATA%\Geo
 
 ## Oracle
 
-Oracle wird nur für weitere Paletten und für GeoRaster gebraucht. Ist die Datenbank nicht erreichbar, läuft das
-Programm mit den eingebauten Paletten weiter. GeoRaster lädst und speicherst du unter **Datei → Oracle**.
+Oracle ist nicht nötig. Mit einer Datenbank, die Oracle Spatial enthält, lädst und speicherst du GeoRaster, und die
+Paletten aus dem Schema `COLOR_ADMIN` kommen zu den eingebauten dazu. Gebraucht wird nur der JDBC-Treiber in `lib/`;
+alles Übrige erledigt das Programm selbst.
 
-| Was | Wo |
+| Befehl unter **Datei → Oracle** | Wirkung | Taste |
+| :-- | :-- | :-- |
+| **GeoRaster laden …** | zeigt jedes GeoRaster, das der Benutzer lesen darf, aus allen Tabellen, mit Größe, Zahlentyp, Bändern und System; mehrere auf einmal | `Strg+L` |
+| **Ebene als GeoRaster speichern …** | schreibt die gewählte Ebene in die Tabelle `GTS_RASTER`, wahlweise mit Deflate und Pyramide | `Strg+Umschalt+L` |
+| **Verbindungen …** | Profile anlegen, ändern, prüfen und eines davon wählen | `Strg+Alt+L` |
+
+Ein **Profil** besteht aus Name, Rechner, Port, Dienst und Benutzer; voreingestellt ist `DB02` auf
+`localhost:1521/PDBORCL`. Das Passwort fragt das Programm einmal je Programmlauf ab, wenn es die Verbindung zum ersten
+Mal braucht. Gespeichert wird es nirgends. Die Paletten aus `COLOR_ADMIN` erscheinen nach der ersten Verbindung im
+Programmlauf, etwa nach „Verbindung prüfen“.
+
+Gespeichert wird alles, was die Ebene trägt: alle Bänder im eigenen Zahlentyp, NoData oder Maske, Bandnamen, Einheit,
+Skalierung, Farbtabelle und die Lage mit SRID. Die Pyramide rechnet Oracle. Bevor das Raster bleibt, muss Oracle es mit
+`SDO_GEOR.validateGeoRaster` für gültig erklären; abgebrochen oder gescheitert bleibt nichts zurück. Die Tabelle legt das
+Programm beim ersten Speichern selbst an:
+
+| Spalte | Inhalt |
 | :-- | :-- |
-| Verbindung | [`TerrainDevConfig.java`](src/com/dan/raster/TerrainDevConfig.java): `JDBC_URL`, `DB_USER`, `DB_PASSWORD` |
-| Paletten | Schema `COLOR_ADMIN`, View `CA_PALETTE_V` |
-| Raster | Tabelle `GR_SIMPLE` (Spalten `RID`, `RASTER`) |
-| Prozeduren | [`oracle/Proc_STS.sql`](oracle/Proc_STS.sql) (Export), [`oracle/STS_IMPORT.sql`](oracle/STS_IMPORT.sql) (Import) |
+| `ID` | Nummer aus der Sequence `GTS_RASTER_SEQ` |
+| `NAME`, `QUELLE`, `ERSTELLT` | Name im Programm, Herkunft, Zeitpunkt |
+| `EINHEITEN` | Einheit je Band, durch `\|` getrennt |
+| `RASTER` | das GeoRaster; seine Blöcke liegen in `GTS_RASTER_RDT` |
 
-> Die eingetragenen Zugangsdaten gelten nur für die lokale Entwicklung. Für jeden anderen Einsatz gehören sie in eine
-> Konfiguration außerhalb des Repositorys.
+Gelesen werden die Blöcke direkt: 1 bis 64 Bit, BSQ, BIL und BIP, ungepackt oder mit Deflate. Die Pyramide des
+GeoRasters dient als Übersicht, deshalb öffnet auch ein großes Raster sofort. Im Projekt steht eine solche Ebene mit
+Profil, Tabelle und Raster-ID; beim Öffnen fragt das Programm nach dem Passwort.
 
 ---
 
@@ -481,10 +506,11 @@ Programm mit den eingebauten Paletten weiter. GeoRaster lädst und speicherst du
 | `src/com/dan/layer/` | Ebenen: Liste, Laden im Hintergrund, Darstellung, Farben, gemeinsamer Stand beider Ansichten |
 | `src/com/dan/crs/` | Koordinatensysteme: Register, Projektionen, Umrechnung, Längen und Flächen auf dem Ellipsoid; nur auf Java aufgebaut |
 | `src/com/dan/geotiff/` | Eigener GeoTIFF-Leser und -Schreiber mit Begleitdateien, auch Cloud Optimized GeoTIFF |
-| `src/com/dan/raster/` | Raster öffnen, Übersichten und Ausschnitte, Auswertungen, Zuschnitt, Umrechnen, Formeln, Volumen, Statistik, Dateiauskunft, Export, GeoRaster in Oracle |
+| `src/com/dan/raster/` | Raster öffnen, Übersichten und Ausschnitte, Auswertungen, Zuschnitt, Umrechnen, Formeln, Volumen, Statistik, Dateiauskunft, Export |
+| `src/com/dan/georaster/` | Oracle GeoRaster: Profile, Metadaten, Blöcke lesen, Schreiben, Verzeichnis aller GeoRaster; ohne Oberfläche |
 | `test/` | Prüfläufe und Testdateien |
 | `tools/` | Skripte, die Register und Prüfdaten aus PROJ und GDAL erzeugen und geschriebene Dateien mit GDAL prüfen |
-| `oracle/` | Prozeduren für GeoRaster-Export und -Import |
+| `oracle/` | Erkundung und Schreibprobe: zeigen, was die eigene Datenbank an GeoRaster kann, und räumen hinter sich auf |
 | `packaging/` | Programmsymbol als `.ico`, auch für die `.exe` |
 | `docs/WERKBUCH.md` | Ziel, Fahrplan und Stand der Entwicklung |
 | `lib/` | [FStyle](https://github.com/Daniel40810/FStyle) für Oberfläche und Paletten, Steuerhaus für Menü, Andockbereiche und Befehlssuche, Oracle JDBC und Spatial |
@@ -530,6 +556,12 @@ Aktiv ist „Kachel“ (links). Den Entwurf wechselst du mit `DEFAULT` in
   fällt dort etwas zu klein aus. Eine Krümmung bleibt an solchen Stellen und am Rand des Rasters leer.
 - **Auswertung von Auswertungen:** Gerechnet wird immer aus den Werten der Datei, nicht aus einem anderen Ergebnis.
 - **Projektion:** Die Ansicht ist orthografisch, also ohne perspektivische Verkürzung.
+- **GeoRaster lesen:** Blöcke mit JPEG oder anderer Kompression als Deflate öffnet das Programm nicht, ebenso keine Lage
+  über Passpunkte oder Polynome höherer Ordnung; ein solches Raster meldet das. Die Dateiauskunft gibt es nur für Dateien.
+- **GeoRaster schreiben:** GeoRaster kennt weder 16-Bit-Kommazahlen noch 64-Bit-Ganzzahlen; sie stehen als 32- und
+  64-Bit-Kommazahlen darin, die Werte bleiben gleich. Hat eine Ganzzahl-Ebene eine Maske und bleibt im Typ kein Wert
+  für die leeren Zellen frei, wird sie eine Stufe breiter abgelegt. Ein selbst definiertes System ohne SRID in Oracle geht ohne Lage hinein,
+  das Programm sagt es dabei. Die Pyramide rechnet Oracle mit Mittelwert über vier Zellen, Klassen mit der nächsten Zelle.
 
 ---
 

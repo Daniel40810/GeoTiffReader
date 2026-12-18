@@ -10,7 +10,7 @@ import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.DoubleConsumer;
 
-import com.dan.geotiff.GeoTiffFile;
+import com.dan.geotiff.RasterSource;
 
 /**
  * Drei Bänder einer Datei als Farbbild, auf Wunsch mit einem vierten für die
@@ -45,7 +45,12 @@ public final class Picture implements Closeable {
      * @param colours Bänder für Rot, Grün und Blau, ab 0
      */
     public static Picture open(Path path, int[] colours) throws IOException {
-        GeoTiffFile file = GeoTiffFile.open(path);
+        return open(RasterSource.file(path), colours);
+    }
+
+    /** Wie {@link #open(Path, int[])} für jede Quelle, etwa ein GeoRaster. */
+    public static Picture open(RasterSource.Opener opener, int[] colours) throws IOException {
+        RasterSource file = opener.open();
         try {
             int alpha = Appearance.of(file).alphaBand();
             int[] wanted = Arrays.copyOf(colours, alpha < 0 ? 3 : 4);
@@ -79,11 +84,16 @@ public final class Picture implements Closeable {
 
     /** Wie {@link #open(Path, int[])}, aber jedes Band geht denselben Rechenweg. */
     public static Picture open(Path path, int[] colours, List<? extends Step> steps) throws IOException {
+        return open(RasterSource.file(path), colours, steps);
+    }
+
+    /** Wie {@link #open(Path, int[], List)} für jede Quelle. */
+    public static Picture open(RasterSource.Opener opener, int[] colours, List<? extends Step> steps) throws IOException {
         if (steps.isEmpty()) {
-            return open(path, colours);
+            return open(opener, colours);
         }
         int alpha;
-        try (GeoTiffFile file = GeoTiffFile.open(path)) {
+        try (RasterSource file = opener.open()) {
             alpha = Appearance.of(file).alphaBand();
         }
         int[] wanted = Arrays.copyOf(colours, alpha < 0 ? 3 : 4);
@@ -99,7 +109,7 @@ public final class Picture implements Closeable {
                     bands[i] = wanted[k] == wanted[i] ? bands[k] : bands[i];
                 }
                 if (bands[i] == null) {
-                    bands[i] = RasterLoader.load(path, wanted[i], false, steps, share, own.isEmpty() ? null : own.get(0));
+                    bands[i] = RasterLoader.load(opener, wanted[i], false, steps, share, own.isEmpty() ? null : own.get(0));
                     own.add(bands[i]);
                 }
             }

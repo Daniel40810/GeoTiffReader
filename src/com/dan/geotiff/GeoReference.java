@@ -86,6 +86,19 @@ public final class GeoReference {
     }
 
     /**
+     * Eine Lage, die nicht aus einer Datei stammt, etwa aus einem GeoRaster.
+     *
+     * @param transform die sechs Werte der Abbildung, gemessen an der Zellecke, oder {@code null}
+     * @param crs       das Koordinatensystem oder {@code null}
+     * @param code      Nummer, unter der die Quelle das System führt (EPSG oder Oracle-SRID), 0 ohne
+     */
+    public static GeoReference of(double[] transform, Crs crs, int code) {
+        Model model = crs == null ? Model.UNKNOWN : crs.isGeographic() ? Model.GEOGRAPHIC : Model.PROJECTED;
+        int epsg = crs != null && crs.getCode() > 0 ? crs.getCode() : code;
+        return new GeoReference(transform == null ? null : transform.clone(), crs, model, epsg, 0, 0, false, null, 0, "", "", null);
+    }
+
+    /**
      * Ergänzt die Angaben aus Begleitdateien mit der Rangfolge von GDAL: {@code .aux.xml} vor der Datei selbst,
      * diese vor World-Datei und {@code .prj}.
      */

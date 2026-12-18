@@ -19,7 +19,8 @@ import com.dan.ftextfield.FTextfield;
  * Der gemeinsame Rahmen der Exportfenster: Einstellungen, Zieldatei mit
  * Auswahl, eine Zeile für Hinweise und Fortschritt, „Exportieren“. Geschrieben
  * wird im Hintergrund; „Abbrechen“ hält es an, und dann bleibt keine halbe
- * Datei zurück.
+ * Datei zurück. Ohne Dateiart geht es nicht in eine Datei, sondern etwa nach
+ * Oracle; dann fehlt die Zeile für die Datei.
  */
 final class ExportForm {
 
@@ -41,13 +42,18 @@ final class ExportForm {
     private Job job;
     private Runnable before = () -> { };
 
-    /** @param name Vorschlag für den Dateinamen ohne Endung */
+    /**
+     * @param name   Vorschlag für den Dateinamen ohne Endung
+     * @param filter Art der Datei; {@code null}: Es wird keine Datei geschrieben
+     */
     ExportForm(Window owner, Studio studio, String title, int width, int height, String name, FFileFilter filter) {
         this.studio = studio;
         this.filter = filter;
         dialog = Dialogs.window(owner, title, width, height, false);
         File folder = studio.settings.getLastFolder();
-        file.setText(new File(folder, Dialogs.fileName(name) + "." + ending()).getPath());
+        if (filter != null) {
+            file.setText(new File(folder, Dialogs.fileName(name) + "." + ending()).getPath());
+        }
         file.setPreferredSize(new Dimension(320, 40));
         close = Dialogs.button("Abbrechen", this::cancel);
         go.setText("Exportieren");
@@ -72,12 +78,14 @@ final class ExportForm {
     /** Legt die Arbeit fest und zeigt das Fenster; {@code extra} kommt neben die Einstellungen, etwa eine Vorschau. */
     void show(Job j, JComponent extra) {
         job = j;
-        FButton choose = Dialogs.button("…", this::choose);
-        JPanel where = new JPanel(new BorderLayout(6, 0));
-        where.setOpaque(false);
-        where.add(file, BorderLayout.CENTER);
-        where.add(choose, BorderLayout.EAST);
-        row("Datei", where);
+        if (filter != null) {
+            FButton choose = Dialogs.button("…", this::choose);
+            JPanel where = new JPanel(new BorderLayout(6, 0));
+            where.setOpaque(false);
+            where.add(file, BorderLayout.CENTER);
+            where.add(choose, BorderLayout.EAST);
+            row("Datei", where);
+        }
         row("", status);
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
@@ -116,6 +124,11 @@ final class ExportForm {
     }
 
     FButton getButton() { return go; }
+
+    /** Beschriftet den Knopf, der die Arbeit startet, etwa „Speichern“. */
+    void setAction(String text) {
+        go.setText(text);
+    }
 
     /** Setzt die Zieldatei, als hätte der Benutzer sie eingetippt. */
     void setFile(File f) {
@@ -163,19 +176,25 @@ final class ExportForm {
         if (work.isBusy()) {
             return;
         }
-        File f = target();
-        if (f == null) {
-            return;
-        }
-        if (f.exists() && !Dialogs.confirm(dialog, "„" + f.getName() + "“ gibt es schon.\nÜberschreiben?", "Überschreiben")) {
-            return;
+        File f = null;
+        if (filter != null) {
+            f = target();
+            if (f == null) {
+                return;
+            }
+            if (f.exists() && !Dialogs.confirm(dialog, "„" + f.getName() + "“ gibt es schon.\nÜberschreiben?", "Überschreiben")) {
+                return;
+            }
         }
         before.run();
-        studio.settings.setLastFolder(f.getParentFile());
+        if (f != null) {
+            studio.settings.setLastFolder(f.getParentFile());
+        }
+        File target = f;
         go.setEnabled(false);
         status.setForeground(Look.quiet());
         status.setText("Wird geschrieben …");
-        work.run((cancelled, progress) -> job.run(f, cancelled, progress), done -> {
+        work.run((cancelled, progress) -> job.run(target, cancelled, progress), done -> {
             studio.tell(done, Studio.Tone.SUCCESS);
             dialog.dispose();
         }, reason -> {

@@ -4,13 +4,13 @@ import java.io.IOException;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleConsumer;
 
-import com.dan.geotiff.GeoTiffFile;
+import com.dan.geotiff.RasterSource;
 
 /** Kennzahlen eines Bandes über alle Zellen der vollen Auflösung, so gespeichert wie in der Datei. */
 public record BandStatistics(long valid, long empty, double min, double max, double mean, double deviation) {
 
     /** Rechnet auf allen Kernen; das Raster muss nicht in den Speicher passen. */
-    public static BandStatistics compute(GeoTiffFile file, int band) throws IOException {
+    public static BandStatistics compute(RasterSource file, int band) throws IOException {
         return compute(file, band, () -> false, null);
     }
 
@@ -19,7 +19,7 @@ public record BandStatistics(long valid, long empty, double min, double max, dou
      * @param progress  erhält Werte von 0 bis 1, oder {@code null}
      * @return {@code null}, wenn abgebrochen
      */
-    public static BandStatistics compute(GeoTiffFile file, int band, BooleanSupplier cancelled, DoubleConsumer progress) throws IOException {
+    public static BandStatistics compute(RasterSource file, int band, BooleanSupplier cancelled, DoubleConsumer progress) throws IOException {
         BandScan scan = new BandScan(new FileCells(file, band), null);
         return scan.run(cancelled, progress) ? scan.statistics() : null;
     }

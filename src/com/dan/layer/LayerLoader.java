@@ -3,6 +3,7 @@ package com.dan.layer;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.InvalidPathException;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -18,20 +19,22 @@ import java.util.function.DoubleConsumer;
 import javax.swing.SwingUtilities;
 
 import com.dan.fdal.color.ColorAdminDAO;
+import com.dan.fdal.color.ConnectionProvider;
 import com.dan.fdal.color.PaletteDTO;
 import com.dan.geotiff.GeoTiffException;
-import com.dan.geotiff.GeoTiffFile;
+import com.dan.geotiff.RasterSource;
+import com.dan.georaster.Connector;
+import com.dan.georaster.GeoRasterKey;
+import com.dan.georaster.GeoRasterSource;
 import com.dan.raster.Analysis;
 import com.dan.raster.Appearance;
 import com.dan.raster.BundledRaster;
 import com.dan.raster.Formula;
-import com.dan.raster.OracleRasterTerrainDAO;
 import com.dan.raster.Picture;
 import com.dan.raster.Raster;
 import com.dan.raster.RasterLoader;
 import com.dan.raster.RasterTerrainException;
 import com.dan.raster.Step;
-import com.dan.raster.TerrainDevConfig;
 
 /**
  * Öffnet die Dateien der Ebenen abseits des Oberflächen-Threads. Eine große
@@ -55,6 +58,7 @@ public final class LayerLoader {
     private BiConsumer<Layer, String> errors = (l, m) -> { };
     private Consumer<Layer> opened = l -> { };
     private String defaultPalette = Palettes.BUILT_IN_NAME;
+    private volatile Connector connector = Connector.NONE;
 
     public LayerLoader(LayerStack stack) {
         this.stack = stack;
@@ -66,6 +70,69 @@ public final class LayerLoader {
             t.setDaemon(true);
             return t;
         });
+    }
+
+    /** Woher Verbindungen zu Oracle kommen, für GeoRaster und Paletten. */
+    public void setConnector(Connector c) {
+        connector = c == null ? Connector.NONE : c;
+    }
+
+    /**
+     * Seit eben gibt es eine Verbindung zu Oracle: Paletten, die vorher nicht zu haben waren, werden neu geholt.
+     * Im Oberflächen-Thread aufrufen.
+     */
+    public void databaseChanged() {
+        palettes.clear();
+        for (Layer l : stack.getLayers()) {
+            if (l.paletteName != null && !Palettes.builtInNames().contains(l.paletteName)) {
+                loadPalette(l);
+            }
+        }
+    }
+
+    /**
+     * Öffnet die Quelle einer Ebene, so oft wie nötig: eine Datei oder ein GeoRaster; {@code null} bei einer Formel.
+     * Ein GeoRaster bekommt bei jedem Öffnen eine eigene Verbindung.
+     */
+    public RasterSource.Opener opener(Layer.Source source) throws IOException {
+        return switch (source.kind()) {
+            case FILE, BUNDLED -> {
+                try {
+                    yield RasterSource.file(file(source).toPath());
+                } catch (RasterTerrainException ex) {
+                    throw new IOException(ex.getMessage(), ex);
+                }
+            }
+            case ORACLE -> {
+                GeoRasterKey key;
+                try {
+                    key = GeoRasterKey.parse(source.id());
+                } catch (IllegalArgumentException ex) {
+                    throw new GeoTiffException(ex.getMessage());
+                }
+                Connector c = connector;
+                yield () -> {
+                    try {
+                        return GeoRasterSource.open(c.connect(key.profile()), key);
+                    } catch (SQLException ex) {
+                        throw new GeoTiffException("Keine Verbindung zu Oracle: " + ex.getMessage().strip(), ex);
+                    }
+                };
+            }
+            case FORMULA -> null;
+        };
+    }
+
+    /** Die Verbindung für Paletten aus COLOR_ADMIN, nur wenn sie ohne Rückfrage zu haben ist. */
+    private ConnectionProvider quiet() {
+        Connector c = connector;
+        return () -> {
+            java.sql.Connection con = c.connectQuietly();
+            if (con == null) {
+                throw new SQLException("Noch nicht mit Oracle verbunden");
+            }
+            return con;
+        };
     }
 
     /** Bekommt jede Ebene, die sich nicht öffnen oder nicht zu Ende lesen ließ, mit dem Grund. */
@@ -96,7 +163,7 @@ public final class LayerLoader {
         }
         openers.execute(() -> {
             try {
-                Opened o = open(source, band, style, steps);
+                Opened o = open(opener(source), source, band, style, steps);
                 SwingUtilities.invokeLater(() -> {
                     if (number != layer.request || !stack.contains(layer)) {
                         LayerStack.close(o.raster);
@@ -129,23 +196,23 @@ public final class LayerLoader {
         });
     }
 
-    private static Opened open(Layer.Source source, int band, Style wanted, List<Step> steps) throws Exception {
-        File file = file(source);
+    private Opened open(RasterSource.Opener opener, Layer.Source source, int band, Style wanted, List<Step> steps) throws Exception {
+        File file = source.kind() == Layer.Kind.ORACLE || source.kind() == Layer.Kind.FORMULA ? null : file(source);
         Analysis analysis = steps.stream().filter(Analysis.class::isInstance).map(Analysis.class::cast).findFirst().orElse(null);
         Raster raster;
         Picture picture = null;
         Style style = wanted;
-        if (analysis != null || file == null) {
+        if (analysis != null || opener == null) {
             if (style == null || style.mode() == Style.Mode.PICTURE || style.mode() == Style.Mode.TABLE || analysis == null && style.isCategories()) {
                 style = keep(Style.PLAIN, wanted);
             }
-            raster = file != null ? RasterLoader.load(file.toPath(), Math.min(band, bandCount(file) - 1), false, steps) : raster(source, band, false, steps);
+            raster = opener != null ? RasterLoader.load(opener, Math.min(band, bandCount(opener) - 1), false, steps) : raster(source, band, false, steps);
             return new Opened(raster, null, ElevationClipRange.forDisplay(raster), file, style, values(raster, style),
                     analysis != null ? Palettes.nameFor(analysis) : Palettes.nameFor(raster));
         }
         Appearance look;
         int bands;
-        try (GeoTiffFile f = GeoTiffFile.open(file.toPath())) {
+        try (RasterSource f = opener.open()) {
             look = Appearance.of(f);
             bands = f.getBandCount();
         }
@@ -154,10 +221,10 @@ public final class LayerLoader {
             style = keep(Style.suggest(look), wanted);
         }
         if (style.mode() == Style.Mode.PICTURE) {
-            picture = Picture.open(file.toPath(), style.bands(), steps);
+            picture = Picture.open(opener, style.bands(), steps);
             raster = picture.getBand(0);
         } else {
-            raster = RasterLoader.load(file.toPath(), Math.min(band, bands - 1), style.isCategories(), steps);
+            raster = RasterLoader.load(opener, Math.min(band, bands - 1), style.isCategories(), steps);
         }
         return new Opened(raster, picture, ElevationClipRange.forDisplay(raster), file, style, values(raster, style), Palettes.nameFor(raster));
     }
@@ -176,13 +243,10 @@ public final class LayerLoader {
     }
 
     /** Ein einzelnes Raster, am Ende seines Rechenwegs; eines aus einer Datei ist nur dazu da, dass aus ihm gerechnet wird. */
-    private static Raster raster(Layer.Source source, int band, boolean categories, List<Step> steps) throws RasterTerrainException, IOException {
-        File file = file(source);
-        if (file != null) {
-            return RasterLoader.source(file.toPath(), Math.min(band, bandCount(file) - 1), categories, steps);
-        }
-        if (source.kind() == Layer.Kind.ORACLE) {
-            return RasterLoader.derive(new OracleRasterTerrainDAO(TerrainDevConfig::openConnection).loadFromOracle(source.id()), steps);
+    private Raster raster(Layer.Source source, int band, boolean categories, List<Step> steps) throws RasterTerrainException, IOException {
+        RasterSource.Opener opener = opener(source);
+        if (opener != null) {
+            return RasterLoader.source(opener, Math.min(band, bandCount(opener) - 1), categories, steps);
         }
         Calculation c = source.calculation();
         Formula formula = Formula.parse(c.formula());
@@ -203,18 +267,18 @@ public final class LayerLoader {
     }
 
     /** {@code true}: Zwischen den Werten gibt es keine Mittelwerte, weil es Farbnummern sind. */
-    private static boolean categories(Calculation.Operand o) throws RasterTerrainException, IOException {
-        File file = file(o.source());
-        if (file == null) {
+    private boolean categories(Calculation.Operand o) throws IOException {
+        RasterSource.Opener opener = opener(o.source());
+        if (opener == null) {
             return false;
         }
-        try (GeoTiffFile f = GeoTiffFile.open(file.toPath())) {
+        try (RasterSource f = opener.open()) {
             return Appearance.of(f).colourTable() != null;
         }
     }
 
-    private static int bandCount(File file) throws IOException {
-        try (GeoTiffFile f = GeoTiffFile.open(file.toPath())) {
+    private static int bandCount(RasterSource.Opener opener) throws IOException {
+        try (RasterSource f = opener.open()) {
             return f.getBandCount();
         }
     }
@@ -363,7 +427,7 @@ public final class LayerLoader {
         String name = layer.paletteName;
         // Ein Fehlschlag bleibt gemerkt, sonst wartete jede Ebene von Neuem auf eine Datenbank, die es nicht gibt
         palettes.computeIfAbsent(name, n -> Palettes.builtInNames().contains(n) ? CompletableFuture.completedFuture(Palettes.load(null, n))
-                : CompletableFuture.supplyAsync(() -> Palettes.loadOrBuiltIn(new ColorAdminDAO(TerrainDevConfig::openConnection), n), database))
+                : CompletableFuture.supplyAsync(() -> Palettes.loadOrBuiltIn(new ColorAdminDAO(quiet()), n), database))
                 .thenAccept(p -> {
                     Runnable r = () -> {
                         if (name.equals(layer.paletteName)) {
@@ -384,7 +448,7 @@ public final class LayerLoader {
         database.execute(() -> {
             try {
                 List<String> all = new ArrayList<>(Palettes.builtInNames());
-                all.addAll(Palettes.names(TerrainDevConfig::openConnection));
+                all.addAll(Palettes.names(quiet()));
                 SwingUtilities.invokeLater(() -> sink.accept(all));
             } catch (RuntimeException ex) {
                 // ohne Datenbank bleibt es bei den eingebauten

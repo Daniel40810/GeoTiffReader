@@ -1263,7 +1263,7 @@ public final class Phase8Check extends Bench {
         settled();
         String explained = GeoTiffDialog.explain(cut);
         Path cutFile = dir.resolve("hoehen_ausschnitt.tif");
-        try (RasterExport e = GeoTiffDialog.content(cut)) {
+        try (RasterExport e = GeoTiffDialog.content(studio, cut)) {
             e.write(cutFile, Settings.cog(Compression.DEFLATE), () -> false, null);
         }
         String cutValues;
