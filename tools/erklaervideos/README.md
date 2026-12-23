@@ -19,6 +19,9 @@ Baut die Videos in `docs/videos/`. Nichts davon gehört zum Programm; `build.xml
 | E05 Auswertung | `e05_geotiff_auswertung` | 1:00 |
 | E06 Messen und Profil | `e06_geotiff_messen_profil` | 1:00 |
 | E07 Export | `e07_geotiff_export` | 0:59 |
+| E08 Zwei Zeiten vergleichen | `e08_geotiff_zwei_zeiten` | 1:02 |
+| E09 Koordinaten | `e09_geotiff_koordinaten` | 1:01 |
+| E10 Oracle GeoRaster | `e10_geotiff_oracle_georaster` | 0:59 |
 
 Ab E04 teilen sich die Drehbücher `helfer.py`: Vorspann, Abspann, Auswahllisten, Regler, Mausrad, Datei am Mauszeiger.
 
@@ -29,7 +32,8 @@ E07 zeigt eine Seite aus dem PDF, das der Dreh in `Karten` ablegt; vor dem Schne
 
 **Die Regie** (`test/…/Regie.java`) startet das Programm mit leeren Einstellungen und bedient es mit Maus und Befehlen. Bewegungen
 entstehen Bild für Bild: Jedes wartet, bis Karte und Gelände fertig sind, und beide rechnen ihr Bild dafür doppelt so fein.
-Eine Datenbank braucht sie nicht. Ein Dreh dauert drei bis sieben Minuten.
+Eine Datenbank braucht sie nicht: Für E10 stellt `FilmDatenbank.java` Oracle im Speicher nach, als JDBC-Treiber, der genau die
+Anweisungen des Programms versteht. Ein Dreh dauert drei bis sieben Minuten.
 
 **Umgebung:** `einrichten.sh` holt alles Nötige unter Ubuntu: JDK 21, Xvfb (`-screen 0 3072x1728x24`, Oberfläche mit
 `uiScale=2`), ffmpeg, fluidsynth, die Schriften Inter und Selawik (maßgleich mit Segoe UI), die Python-Bibliotheken und im Ordner

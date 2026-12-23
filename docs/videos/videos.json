@@ -512,6 +512,218 @@
         "bytes": 21022234,
         "sha256": "560eaf2fab4c38e5d2b25351a4ee931941f79dd513929d94e29371e9c8101430"
       }
+    },
+    {
+      "id": "E08",
+      "titel": "Zwei Zeiten vergleichen",
+      "staffel": "3 - Vertiefen",
+      "dauer_ms": 62367,
+      "breite": 1920,
+      "hoehe": 1080,
+      "bildrate": 30,
+      "sprache": "de",
+      "stand": "GeoTIFF Studio 1.0.0",
+      "erstellt": "2026-12-23",
+      "schlagworte": [
+        "Vergleich",
+        "Veränderung",
+        "Rasterrechner",
+        "Formel",
+        "wenn",
+        "Unterschied",
+        "Gletscher",
+        "Statistik",
+        "Mittelwert",
+        "Volumen",
+        "Abtrag",
+        "Auftrag",
+        "Bezugsfläche"
+      ],
+      "kapitel": [
+        {
+          "ab_ms": 0,
+          "titel": "Vorspann"
+        },
+        {
+          "ab_ms": 7013,
+          "titel": "Unterschied"
+        },
+        {
+          "ab_ms": 19382,
+          "titel": "Bedingung"
+        },
+        {
+          "ab_ms": 27522,
+          "titel": "Statistik"
+        },
+        {
+          "ab_ms": 33286,
+          "titel": "Volumen"
+        },
+        {
+          "ab_ms": 52054,
+          "titel": "Kurz gemerkt"
+        }
+      ],
+      "video": {
+        "datei": "e08_geotiff_zwei_zeiten.mp4",
+        "mime": "video/mp4",
+        "bytes": 16546234,
+        "sha256": "dae6cc360e1f1679338a8b806b7ca82816aeb05ddfe11f1e34ca1f1c4e196cb3"
+      },
+      "beschreibung": {
+        "datei": "e08_geotiff_zwei_zeiten.txt",
+        "mime": "text/plain",
+        "zeichensatz": "UTF-8",
+        "bytes": 3661,
+        "sha256": "93512e4b1a8f2444d0d122f866109bc2851ae717159686aa8a23e3619a1d1711"
+      },
+      "ohne_stimme": {
+        "datei": "e08_geotiff_zwei_zeiten_ohne_stimme.mp4",
+        "mime": "video/mp4",
+        "bytes": 16488857,
+        "sha256": "d37291acffec3dd7058f346f917f324f1dc83b9399f50227e6eaa2d71c6b2e46"
+      }
+    },
+    {
+      "id": "E09",
+      "titel": "Koordinaten",
+      "staffel": "3 - Vertiefen",
+      "dauer_ms": 61067,
+      "breite": 1920,
+      "hoehe": 1080,
+      "bildrate": 30,
+      "sprache": "de",
+      "stand": "GeoTIFF Studio 1.0.0",
+      "erstellt": "2026-12-23",
+      "schlagworte": [
+        "Koordinaten",
+        "Koordinatensystem",
+        "EPSG",
+        "Statuszeile",
+        "Länge",
+        "Breite",
+        "WGS 84",
+        "UTM",
+        "Umrechnen",
+        "Punkt",
+        "Umprojizieren",
+        "Auflösung",
+        "Zellgröße"
+      ],
+      "kapitel": [
+        {
+          "ab_ms": 0,
+          "titel": "Vorspann"
+        },
+        {
+          "ab_ms": 7960,
+          "titel": "Statuszeile"
+        },
+        {
+          "ab_ms": 18110,
+          "titel": "Umrechnen"
+        },
+        {
+          "ab_ms": 33804,
+          "titel": "Umprojizieren"
+        },
+        {
+          "ab_ms": 45814,
+          "titel": "Zusammen"
+        },
+        {
+          "ab_ms": 51296,
+          "titel": "Kurz gemerkt"
+        }
+      ],
+      "video": {
+        "datei": "e09_geotiff_koordinaten.mp4",
+        "mime": "video/mp4",
+        "bytes": 12252339,
+        "sha256": "bc4a9e0d78dc8a10ea67c9d25c99cca0b8f459f831a56981d0888f76bc46a890"
+      },
+      "beschreibung": {
+        "datei": "e09_geotiff_koordinaten.txt",
+        "mime": "text/plain",
+        "zeichensatz": "UTF-8",
+        "bytes": 3710,
+        "sha256": "21feeddafaa24c88021079251e50500d6a743325254094ca2404e2e6c9fbb799"
+      },
+      "ohne_stimme": {
+        "datei": "e09_geotiff_koordinaten_ohne_stimme.mp4",
+        "mime": "video/mp4",
+        "bytes": 12192215,
+        "sha256": "e8a2d00fb7a438ec35341b94d101efdc7639c7e83dd1d7d26c6394538424404e"
+      }
+    },
+    {
+      "id": "E10",
+      "titel": "Oracle GeoRaster",
+      "staffel": "3 - Vertiefen",
+      "dauer_ms": 58933,
+      "breite": 1920,
+      "hoehe": 1080,
+      "bildrate": 30,
+      "sprache": "de",
+      "stand": "GeoTIFF Studio 1.0.0",
+      "erstellt": "2026-12-23",
+      "schlagworte": [
+        "Oracle",
+        "GeoRaster",
+        "Oracle Spatial",
+        "Datenbank",
+        "Verbindung",
+        "Profil",
+        "Passwort",
+        "Laden",
+        "Speichern",
+        "GTS_RASTER",
+        "Pyramide",
+        "SRID",
+        "SQL"
+      ],
+      "kapitel": [
+        {
+          "ab_ms": 0,
+          "titel": "Vorspann"
+        },
+        {
+          "ab_ms": 8768,
+          "titel": "Verbinden"
+        },
+        {
+          "ab_ms": 19966,
+          "titel": "Laden"
+        },
+        {
+          "ab_ms": 32464,
+          "titel": "Speichern"
+        },
+        {
+          "ab_ms": 50208,
+          "titel": "Kurz gemerkt"
+        }
+      ],
+      "video": {
+        "datei": "e10_geotiff_oracle_georaster.mp4",
+        "mime": "video/mp4",
+        "bytes": 12584790,
+        "sha256": "8ecbcf24490cfab8acb6ec6c33917483c6ba1e40a12c9ac49ff99bedb8c20ed4"
+      },
+      "beschreibung": {
+        "datei": "e10_geotiff_oracle_georaster.txt",
+        "mime": "text/plain",
+        "zeichensatz": "UTF-8",
+        "bytes": 3419,
+        "sha256": "7c800a31bd503f489ed9133eaa87c6f130317e7fe25d51e8032a3cdf6ba7384b"
+      },
+      "ohne_stimme": {
+        "datei": "e10_geotiff_oracle_georaster_ohne_stimme.mp4",
+        "mime": "video/mp4",
+        "bytes": 12527279,
+        "sha256": "68872e0c826727920da569a0289c5b451e4e8cfc01df4690b27849e44eeed053"
+      }
     }
   ]
 }

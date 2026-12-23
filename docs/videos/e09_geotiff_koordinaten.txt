@@ -1,0 +1,71 @@
+KENNUNG: E09
+TITEL: Koordinaten
+REIHE: GeoTIFF Studio - Erklärvideos
+STAFFEL: 3 - Vertiefen
+DATEI: e09_geotiff_koordinaten.mp4
+DATEI_OHNE_STIMME: e09_geotiff_koordinaten_ohne_stimme.mp4
+DAUER: 1:01
+DAUER_S: 61.1
+FORMAT: MP4, H.264 und AAC, 1920 x 1080, 30 Bilder/s
+SPRACHE: de
+STAND: GeoTIFF Studio 1.0.0
+ERSTELLT: 2026-12-23
+SCHLAGWORTE: Koordinaten, Koordinatensystem, EPSG, Statuszeile, Länge, Breite, WGS 84, UTM, Umrechnen, Punkt, Umprojizieren, Auflösung, Zellgröße
+
+== KURZBESCHREIBUNG ==
+Das Video zeigt, wo die Koordinaten stehen, wie sie sich umrechnen lassen, wie ein eigener Punkt
+ins Bild kommt und wie eine Ebene in ein anderes Koordinatensystem wechselt.
+
+== KAPITEL ==
+0:00  Vorspann
+0:07  Statuszeile
+0:18  Umrechnen
+0:33  Umprojizieren
+0:45  Zusammen
+0:51  Kurz gemerkt
+
+== SCHRITTE ==
+1. Den Zeiger über Karte oder Gelände führen: Die Statuszeile nennt Koordinate, Wert und Zelle.
+2. Mit Strg+Umschalt+K die Schreibweise wechseln: System der Datei, Grad oder Grad, Minuten und Sekunden.
+3. Mit Strg+C die Koordinate unter der Maus kopieren.
+4. Mit Strg+G das Fenster „Koordinaten“ öffnen: Ecken und Mitte stehen im System der Datei und umgerechnet da.
+5. Unter „Eigener Punkt“ zuerst die Breite, dann die Länge eintragen, hier 78,1297 und 15,6942, den höchsten Punkt des Ausschnitts.
+6. „Im Bild zeigen“ markiert die Stelle in Karte und Gelände; Strg+Umschalt+D entfernt die Markierung.
+7. „Umprojizieren und Auflösung ändern“ öffnen und ein System suchen, nach Nummer oder Name, hier 3035, das europäische LAEA.
+8. Größe und Genauigkeit prüfen, dann „Als neue Ebene“ anklicken.
+9. Weitere Ebenen öffnen: Das Programm rechnet jede auf das System der Ansicht um.
+
+== TASTEN ==
+Strg+G           Koordinaten
+Strg+Umschalt+K  Schreibweise wechseln
+Strg+C           Koordinate kopieren
+Strg+Umschalt+D  Markierung entfernen
+Alt+Umschalt+Z   Umprojizieren und Auflösung ändern
+
+== GESPROCHENER TEXT ==
+0:01  Wo genau liegt dieser Punkt? GeoTIFF Studio kennt über sechstausend Koordinatensysteme.
+0:07  Unten stehen Koordinate, Höhe und Zelle unter der Maus.
+0:12  Strg, Umschalt und K wechselt zu Länge und Breite. Strg und C kopiert die Stelle.
+0:18  Strg und G öffnet das Fenster „Koordinaten“: die Ecken der Datei, auch umgerechnet.
+0:23  Ein eigener Punkt: zuerst die Breite, dann die Länge. Sofort stehen Zelle und Höhe dabei.
+0:30  Und so findet er sich auf der Karte und im Gelände.
+0:33  Umprojizieren bringt die Ebene in ein anderes System. Die Suche findet es nach Nummer oder Name.
+0:39  Vorher steht da, wie groß das neue Raster wird.
+0:45  Auch Ebenen aus verschiedenen Systemen passen zusammen. Jede landet am richtigen Ort.
+0:52  So liegt jede Karte dort, wo sie hingehört. Im letzten Video geht es um Oracle.
+
+== SIEHE AUCH ==
+E02 Karte und Gelände
+E04 Ebenen und Projekt
+E10 Oracle GeoRaster
+
+== NACHWEISE ==
+Höhen: Norwegian Polar Institute (2014), Terrengmodell Svalbard (S0 Terrengmodell), Stand 2009, CC BY 4.0,
+https://doi.org/10.21334/NPOLAR.2014.DCE53A47; Ausschnitt aus den Beispieldaten von xDEM
+(https://github.com/GlacioHack/xdem-data).
+Gletscherflächen: König, M., Kohler, J., Nuth, C. (2013), Glacier Area Outlines - Svalbard 1936-2010,
+Norwegian Polar Institute, CC BY 4.0, https://doi.org/10.21334/NPOLAR.2013.89F430F8; für dieses Video in ein Raster gewandelt.
+Bilder: GeoTIFF Studio 1.0.0; Bewegungen Bild für Bild aufgenommen.
+Musik: G. Verdi, La Traviata, Preludio. Noten: Mutopia Project (Mutopia-2008/01/13-1213, Satz Alberto Corella),
+CC0 1.0; für diese Videos neu besetzt und mit FluidSynth und MuseScore_General eingespielt.
+Stimme: Piper, deutsche Stimme „Thorsten“ (CC0). Computerstimme.

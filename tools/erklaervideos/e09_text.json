@@ -1,0 +1,52 @@
+[
+ [
+  "s00",
+  "Wo genau liegt dieser Punkt? Geo-Tiff Studio kennt über sechstausend Koordinatensysteme.",
+  "Wo genau liegt dieser Punkt? GeoTIFF Studio kennt über sechstausend Koordinatensysteme."
+ ],
+ [
+  "s10",
+  "Unten stehen Koordinate, Höhe und Zelle unter der Maus.",
+  "Unten stehen Koordinate, Höhe und Zelle unter der Maus."
+ ],
+ [
+  "s11",
+  "Steuerung, Umschalt und Ka wechselt zu Länge und Breite. Steuerung und Zeh kopiert die Stelle.",
+  "Strg, Umschalt und K wechselt zu Länge und Breite. Strg und C kopiert die Stelle."
+ ],
+ [
+  "s20",
+  "Steuerung und Ge öffnet das Fenster „Koordinaten“: die Ecken der Datei, auch umgerechnet.",
+  "Strg und G öffnet das Fenster „Koordinaten“: die Ecken der Datei, auch umgerechnet."
+ ],
+ [
+  "s21",
+  "Ein eigener Punkt: zuerst die Breite, dann die Länge. Sofort stehen Zelle und Höhe dabei.",
+  "Ein eigener Punkt: zuerst die Breite, dann die Länge. Sofort stehen Zelle und Höhe dabei."
+ ],
+ [
+  "s22",
+  "Und so findet er sich auf der Karte und im Gelände.",
+  "Und so findet er sich auf der Karte und im Gelände."
+ ],
+ [
+  "s30",
+  "Umprojizieren bringt die Ebene in ein anderes System. Die Suche findet es nach Nummer oder Name.",
+  "Umprojizieren bringt die Ebene in ein anderes System. Die Suche findet es nach Nummer oder Name."
+ ],
+ [
+  "s31",
+  "Vorher steht da, wie groß das neue Raster wird.",
+  "Vorher steht da, wie groß das neue Raster wird."
+ ],
+ [
+  "s40",
+  "Auch Ebenen aus verschiedenen Systemen passen zusammen. Jede landet am richtigen Ort.",
+  "Auch Ebenen aus verschiedenen Systemen passen zusammen. Jede landet am richtigen Ort."
+ ],
+ [
+  "s90",
+  "So liegt jede Karte dort, wo sie hingehört. Im letzten Video geht es um Orrakel.",
+  "So liegt jede Karte dort, wo sie hingehört. Im letzten Video geht es um Oracle."
+ ]
+]

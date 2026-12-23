@@ -1,0 +1,47 @@
+[
+ [
+  "s00",
+  "Ein Raster kann auch in der Datenbank liegen. Geo-Tiff Studio liest und schreibt GeoRaster in Orrakel.",
+  "Ein Raster kann auch in der Datenbank liegen. GeoTIFF Studio liest und schreibt GeoRaster in Oracle."
+ ],
+ [
+  "s10",
+  "Ein Verbindungsprofil nennt Rechner, Dienst und Benutzer.",
+  "Ein Verbindungsprofil nennt Rechner, Dienst und Benutzer."
+ ],
+ [
+  "s11",
+  "Das Passwort fragt das Programm einmal je Programmlauf. Gespeichert wird es nie.",
+  "Das Passwort fragt das Programm einmal je Programmlauf. Gespeichert wird es nie."
+ ],
+ [
+  "s20",
+  "Mit Steuerung und El kommt die Liste aller GeoRaster, die der Benutzer lesen darf.",
+  "Mit Strg und L kommt die Liste aller GeoRaster, die der Benutzer lesen darf."
+ ],
+ [
+  "s21",
+  "Geöffnet verhält sich ein GeoRaster wie eine Datei: auf der Karte, im Gelände, in der Auswertung.",
+  "Geöffnet verhält sich ein GeoRaster wie eine Datei: auf der Karte, im Gelände, in der Auswertung."
+ ],
+ [
+  "s30",
+  "Jede Ebene lässt sich auch speichern, hier die Hangneigung.",
+  "Jede Ebene lässt sich auch speichern, hier die Hangneigung."
+ ],
+ [
+  "s31",
+  "Orrakel rechnet die Pyramide und prüft das Raster. Erst dann bleibt es in der Tabelle.",
+  "Oracle rechnet die Pyramide und prüft das Raster. Erst dann bleibt es in der Tabelle."
+ ],
+ [
+  "s40",
+  "Danach steht es in der Liste und in der Tabelle, auch für andere Programme.",
+  "Danach steht es in der Liste und in der Tabelle, auch für andere Programme."
+ ],
+ [
+  "s90",
+  "Damit ist die Reihe komplett. Viel Freude mit Geo-Tiff Studio!",
+  "Damit ist die Reihe komplett. Viel Freude mit GeoTIFF Studio!"
+ ]
+]

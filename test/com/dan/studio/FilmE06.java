@@ -1,6 +1,5 @@
 package com.dan.studio;
 
-import java.awt.Component;
 import java.awt.Container;
 import java.awt.Rectangle;
 import java.awt.Window;
@@ -102,26 +101,5 @@ final class FilmE06 extends Regie {
         bild("ausschnitt");
         befehl("measure.clear", "sauber");
         befehl("view.fitLayer", "eingepasst");
-    }
-
-    /** Klickt die Ecken auf der Karte an und schließt ab; Stellen NAME_0 …, dazwischen Fahrten NAME_1 … */
-    private void zeichne(String name, int[][] zellen, double sekunden) throws Exception {
-        double[][] p = new double[zellen.length][];
-        for (int i = 0; i < p.length; i++) {
-            p[i] = aufDerKarte(zellen[i][0], zellen[i][1]);
-            punkt(name + "_" + i, studio.map, p[i][0], p[i][1]);
-        }
-        zeiger(studio.map, p[0][0], p[0][1]);
-        bild(name + "_vor");
-        druecke();
-        for (int i = 1; i < p.length; i++) {
-            double[] von = p[i - 1];
-            double[] bis = p[i];
-            fahrt(name + "_" + i, sekunden, (a, b) -> zeiger(studio.map, von[0] + (bis[0] - von[0]) * b, von[1] + (bis[1] - von[1]) * b));
-            druecke();
-        }
-        befehl("measure.finish");
-        ruhe(500);
-        ruhig();
     }
 }

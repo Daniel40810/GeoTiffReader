@@ -1,0 +1,69 @@
+KENNUNG: E08
+TITEL: Zwei Zeiten vergleichen
+REIHE: GeoTIFF Studio - Erklärvideos
+STAFFEL: 3 - Vertiefen
+DATEI: e08_geotiff_zwei_zeiten.mp4
+DATEI_OHNE_STIMME: e08_geotiff_zwei_zeiten_ohne_stimme.mp4
+DAUER: 1:02
+DAUER_S: 62.4
+FORMAT: MP4, H.264 und AAC, 1920 x 1080, 30 Bilder/s
+SPRACHE: de
+STAND: GeoTIFF Studio 1.0.0
+ERSTELLT: 2026-12-23
+SCHLAGWORTE: Vergleich, Veränderung, Rasterrechner, Formel, wenn, Unterschied, Gletscher, Statistik, Mittelwert, Volumen, Abtrag, Auftrag, Bezugsfläche
+
+== KURZBESCHREIBUNG ==
+Das Video vergleicht das Gelände von 1990 und 2009 auf Spitzbergen: Der Rasterrechner zeigt den Unterschied,
+eine Bedingung grenzt ihn auf die Gletscher ein, Statistik und Volumen nennen die Zahlen dazu.
+
+== KAPITEL ==
+0:00  Vorspann
+0:07  Unterschied
+0:19  Bedingung
+0:27  Statistik
+0:33  Volumen
+0:52  Kurz gemerkt
+
+== SCHRITTE ==
+1. Beide Raster öffnen, hier Spitzbergen 1990 und 2009; dazu die Flächen der Gletscher.
+2. Den Rasterrechner öffnen. Jede Ebene hat dort einen Buchstaben.
+3. Als Formel „b - a“ eintragen und „Als neue Ebene“ anklicken. Die Palette „Abweichung“ zeigt Verluste blau und Zuwachs rot.
+4. Bei ausgewählter Formel-Ebene den Rasterrechner noch einmal öffnen: Die Formel lässt sich ändern.
+5. „wenn(c > 0; b - a; leer)“ eintragen und „Ebene ändern“ anklicken: Nur noch Zellen auf den Gletschern zählen.
+6. Mit „Statistik und Histogramm“ den Mittelwert ablesen, hier rund −11 Meter.
+7. Mit dem Vieleck einen Gletscher umfahren und die Ebene von 2009 auswählen.
+8. „Volumen“ öffnen, als Bezugsfläche „Andere Ebene“ und als Vergleich die Ebene von 1990 wählen.
+9. „Abtrag“ nennt, was seitdem fehlt, „Auftrag“, was dazugekommen ist, „Bilanz“ den Unterschied.
+
+== TASTEN ==
+Alt+Umschalt+E  Rasterrechner
+Alt+Umschalt+T  Statistik und Histogramm
+Alt+Umschalt+G  Fläche messen
+Alt+Umschalt+O  Volumen
+
+== GESPROCHENER TEXT ==
+0:01  Was hat sich verändert? Zwei Raster derselben Gegend geben die Antwort.
+0:06  Im Rasterrechner trägt jede Ebene einen Buchstaben. b minus a ergibt den Unterschied.
+0:13  Blau ist seit 1990 gesunken, rot gewachsen. Am stärksten schrumpfen die Gletscher.
+0:19  Die Formel lässt sich ändern. Nun zählt nur noch, was auf einem Gletscher liegt.
+0:27  Die Statistik nennt die Zahl dazu: im Mittel rund elf Meter weniger in neunzehn Jahren.
+0:33  Wie viel Eis ist das? Dafür einen Gletscher umfahren und das Volumen öffnen.
+0:43  Verglichen wird mit dem Gelände von 1990. Abgetragen sind 39 Millionen Kubikmeter.
+0:53  So geht es auch mit Halden, Küsten und Baustellen. Im nächsten Video geht es um Koordinaten.
+
+== SIEHE AUCH ==
+E05 Auswertung
+E06 Messen und Profil
+E09 Koordinaten
+
+== NACHWEISE ==
+Höhen: Norwegian Polar Institute (2014), Terrengmodell Svalbard (S0 Terrengmodell), Stand 1990 und 2009, CC BY 4.0,
+https://doi.org/10.21334/NPOLAR.2014.DCE53A47; Ausschnitt aus den Beispieldaten von xDEM
+(https://github.com/GlacioHack/xdem-data).
+Gletscherflächen und Umriss nach: König, M., Kohler, J., Nuth, C. (2013), Glacier Area Outlines - Svalbard 1936-2010,
+Norwegian Polar Institute, CC BY 4.0, https://doi.org/10.21334/NPOLAR.2013.89F430F8; Umriss für dieses Video vereinfacht.
+Der Mittelwert gilt für die Flächen, die 2010 vergletschert waren, im gezeigten Ausschnitt.
+Bilder: GeoTIFF Studio 1.0.0; Bewegungen Bild für Bild aufgenommen.
+Musik: G. Verdi, La Traviata, Preludio. Noten: Mutopia Project (Mutopia-2008/01/13-1213, Satz Alberto Corella),
+CC0 1.0; für diese Videos neu besetzt und mit FluidSynth und MuseScore_General eingespielt.
+Stimme: Piper, deutsche Stimme „Thorsten“ (CC0). Computerstimme.

@@ -568,6 +568,52 @@ abstract class Regie {
         fahrt(name, sekunden, (a, b) -> rad(c, x, y, rasten * (b - a)));
     }
 
+    /** Klickt die Ecken auf der Karte an und schließt ab; Stellen NAME_0 …, dazwischen Fahrten NAME_1 … */
+    protected void zeichne(String name, int[][] zellen, double sekunden) throws Exception {
+        double[][] p = new double[zellen.length][];
+        for (int i = 0; i < p.length; i++) {
+            p[i] = aufDerKarte(zellen[i][0], zellen[i][1]);
+            punkt(name + "_" + i, studio.map, p[i][0], p[i][1]);
+        }
+        zeiger(studio.map, p[0][0], p[0][1]);
+        bild(name + "_vor");
+        druecke();
+        for (int i = 1; i < p.length; i++) {
+            double[] von = p[i - 1];
+            double[] bis = p[i];
+            fahrt(name + "_" + i, sekunden, (a, b) -> zeiger(studio.map, von[0] + (bis[0] - von[0]) * b, von[1] + (bis[1] - von[1]) * b));
+            druecke();
+        }
+        befehl("measure.finish");
+        ruhe(500);
+        ruhig();
+    }
+
+    /** Wartet, bis ein anderes Fenster als dieses oben liegt. */
+    protected Window naechstes(Window bisher) throws Exception {
+        for (int i = 0; i < 200; i++) {
+            Window w = holen(Regie::dialog);
+            if (w != bisher) {
+                ruhe(500);
+                return w;
+            }
+            Thread.sleep(50);
+        }
+        throw new IllegalStateException("Es kommt kein anderes Fenster");
+    }
+
+    /** Wartet, bis eine Bedingung im Oberflächen-Thread gilt. */
+    protected void bis(java.util.concurrent.Callable<Boolean> bedingung) throws Exception {
+        for (int i = 0; i < 1200; i++) {
+            if (holen(bedingung)) {
+                ruhe(300);
+                return;
+            }
+            Thread.sleep(50);
+        }
+        throw new IllegalStateException("Darauf wartet die Regie vergeblich");
+    }
+
     /** Der Knopf eines Befehls in der Werkzeugleiste. */
     protected CommandButton werkzeug(String id) throws Exception {
         for (CommandButton b : holen(() -> alle((Container) window.frame.getRootPane(), CommandButton.class))) {

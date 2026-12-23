@@ -54,6 +54,11 @@ class Buch:
         F=self.F; F.maus(t-.15,n+'_hier',.7); z=F.reihe(t,n,danach=danach,fade=0)
         if sprung: self.sanft.append((t,sprung,n))
         return z
+    def ecken(self,name,t,n,d):
+        """Klickt auf der Karte die Ecken NAME_0 … nacheinander an, die letzte mit Doppelklick; liefert das Ende."""
+        F=self.F; F.platte(t-.35,name+'_vor'); F.klick(t,name+'_0',.6); a=t+.1
+        for i in range(1,n): z=F.reihe(a,name+'_%d'%i,fade=0); F.zieh(a,a+d,name+'_%d'%i,taste=False); F.kl.append(z+.02); a=z+.1
+        F.kl.append(a+.08); return a+.1
     def anfang(self,nr,titel,zeile,luft=.5):
         """Vorspann mit dem ersten Satz; liefert den Beginn der Handlung."""
         F=self.F; e=F.sprich(1.5,'s00'); te=e+luft; b=1.15; vor=vorspann(nr,titel,zeile)
