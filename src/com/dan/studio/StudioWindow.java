@@ -232,6 +232,7 @@ public final class StudioWindow {
             palette.dispose();
         }
         palette = new Befehlspalette(frame, commands);
+        Look.scrollBars(palette.getContentPane());
         CommandRow.install(palette);
         shortcuts.use(commands);
     }

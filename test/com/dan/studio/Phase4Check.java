@@ -1,7 +1,9 @@
 package com.dan.studio;
 
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Window;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -14,6 +16,8 @@ import java.util.Random;
 import java.util.Set;
 
 import javax.swing.JDialog;
+import javax.swing.JScrollBar;
+import javax.swing.JScrollPane;
 import javax.swing.KeyStroke;
 
 import com.dan.crs.Crs;
@@ -29,6 +33,8 @@ import com.dan.layer.Style;
 import com.dan.raster.RasterLocation;
 import com.dan.steuerhaus.Befehl;
 import com.dan.steuerhaus.Befehle;
+import com.dan.steuerhaus.thema.Thema;
+import com.dan.steuerhaus.ui.Befehlspalette;
 
 /**
  * Prüflauf der Phase 4 (Oberfläche), in NetBeans mit Umschalt+F6. Dauert je
@@ -222,6 +228,45 @@ public final class Phase4Check extends Bench {
 
     // ------------------------------------------------------------------ Befehle
 
+    /** Öffnet die Befehlssuche in jedem Thema und nennt die, in denen ihre Bildlaufleiste helle Flächen hat. */
+    private static String brightInSearch() throws Exception {
+        List<String> bright = new ArrayList<>();
+        ui(() -> {
+            Thema before = Thema.aktuell();
+            for (Thema t : Thema.values()) {
+                t.anwenden();
+                window.showPalette();
+                for (Window w : Window.getWindows()) {
+                    if (w instanceof Befehlspalette && w.isVisible()) {
+                        JScrollBar bar = scrollBar(((Befehlspalette) w).getContentPane());
+                        BufferedImage image = new BufferedImage(Math.max(1, bar.getWidth()), Math.max(1, bar.getHeight()), BufferedImage.TYPE_INT_RGB);
+                        bar.paint(image.getGraphics());
+                        int light = 0;
+                        for (int rgb : image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth())) {
+                            light += (rgb >> 16 & 255) > 170 && (rgb >> 8 & 255) > 170 ? 1 : 0;
+                        }
+                        if (bar.getHeight() < 50 || light > 0) {
+                            bright.add(t.name + " (" + light + " helle Bildpunkte, " + bar.getHeight() + " hoch)");
+                        }
+                        w.setVisible(false);
+                    }
+                }
+            }
+            before.anwenden();
+        });
+        return String.join(", ", bright);
+    }
+
+    private static JScrollBar scrollBar(Container in) {
+        for (Component c : in.getComponents()) {
+            JScrollBar b = c instanceof JScrollPane p ? p.getVerticalScrollBar() : c instanceof Container inner ? scrollBar(inner) : null;
+            if (b != null) {
+                return b;
+            }
+        }
+        return null;
+    }
+
     private static void commands() throws Exception {
         open("nw", "no");
         Befehle all = window.getCommands();
@@ -264,6 +309,7 @@ public final class Phase4Check extends Bench {
         report(done.size() + " Befehle nacheinander ausgeführt, Schalter hin und zurück", stuck.isEmpty() && done.size() > 50, done.size() + " " + stuck);
         long dialogs = java.util.Arrays.stream(Window.getWindows()).filter(w -> w instanceof JDialog && w.isVisible()).count();
         report("Keiner davon hat ein Fenster offen gelassen", dialogs == 0, dialogs);
+        report("Die Befehlssuche zeigt in beiden Themen eine dunkle Bildlaufleiste", brightInSearch());
         run("project.new");
         settled();
     }

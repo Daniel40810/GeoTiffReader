@@ -1,0 +1,76 @@
+KENNUNG: E02
+TITEL: Karte und Gelände
+REIHE: GeoTIFF Studio - Erklärvideos
+STAFFEL: 1 - Einstieg
+DATEI: e02_geotiff_karte_gelaende.mp4
+DATEI_OHNE_STIMME: e02_geotiff_karte_gelaende_ohne_stimme.mp4
+DAUER: 1:17
+DAUER_S: 76.6
+FORMAT: MP4, H.264 und AAC, 1920 x 1080, 30 Bilder/s
+SPRACHE: de
+STAND: GeoTIFF Studio 1.0.0
+ERSTELLT: 2026-12-23
+SCHLAGWORTE: Karte, Gelände, 3D, Öffnen, Ziehen und Ablegen, Verschieben, Drehen, Neigen, Zoomen, Zelle, Koordinate, Ansicht
+
+== KURZBESCHREIBUNG ==
+Das Video zeigt, wie sich ein Raster öffnen und von allen Seiten ansehen lässt: als Karte und als Gelände,
+vom Überblick bis zur einzelnen Zelle.
+
+== KAPITEL ==
+0:00  Vorspann
+0:07  Öffnen
+0:18  Zwei Ansichten
+0:31  Drehen und neigen
+0:40  Zoomen
+0:57  Ganzes Fenster
+1:06  Kurz gemerkt
+
+== SCHRITTE ==
+1. Die Datei in das Fenster ziehen oder mit Strg+O öffnen; Karte und Gelände erscheinen nebeneinander.
+2. Mit F4 und F2 die Leisten am Rand einklappen; dieselben Tasten holen sie zurück.
+3. Die Karte mit gedrückter Maustaste verschieben; das Gelände geht mit.
+4. Den Mauszeiger über die Karte bewegen: Im Gelände zeigt ein Kreuz dieselbe Stelle, unten rechts stehen Koordinate, Höhe und Zelle.
+5. Im Gelände mit gedrückter linker Maustaste drehen und neigen.
+6. Mit der rechten Maustaste oder mit Umschalt das Gelände verschieben.
+7. Mit dem Mausrad auf die Stelle unter dem Mauszeiger zoomen; das Netz des Geländes wird dabei feiner.
+8. Auf der Karte weiter zoomen, bis Gitterlinien und die Werte der Zellen erscheinen.
+9. Ein Doppelklick passt alles wieder in das Fenster ein.
+10. Mit F9 füllt die Karte das Fenster, mit Umschalt+F9 das Gelände, mit Strg+F9 stehen beide nebeneinander.
+11. F6 zeigt das Gelände senkrecht von oben, F7 schräg von Südwesten.
+
+== TASTEN ==
+Strg+O       Datei öffnen
+F4, F2       Leisten links und rechts ein- und ausklappen
+F9           nur die Karte
+Umschalt+F9  nur das Gelände
+Strg+F9      Karte und Gelände nebeneinander
+F6, F7       Gelände von oben, Schrägansicht
+Pos1         alles wieder ins Bild, wie der Doppelklick
+
+== GESPROCHENER TEXT ==
+0:01  In GeoTIFF Studio liegt jedes Raster zweimal im Fenster: als Karte und als Gelände.
+0:07  Eine Datei wird einfach in das Fenster gezogen. Hier sind es die Berge und Täler von Spitzbergen.
+0:13  F4 und F2 klappen die Leisten am Rand ein. So bleibt mehr Platz für das Bild.
+0:18  Links liegt die Karte, rechts dasselbe als Gelände. Wer die Karte verschiebt, nimmt das Gelände mit.
+0:24  Auch der Mauszeiger ist in beiden zu sehen. Unten stehen die Koordinate und die Höhe.
+0:31  Mit gedrückter Maustaste lässt sich das Gelände drehen und neigen, fast bis zum Horizont.
+0:38  Die rechte Maustaste verschiebt es.
+0:40  Das Mausrad vergrößert die Stelle unter dem Mauszeiger. Das Gelände wird dabei immer feiner.
+0:46  Auf der Karte geht es weiter, bis jede Zelle mit ihrem Wert zu sehen ist.
+0:54  Ein Doppelklick zeigt wieder alles.
+0:57  F9 gibt der Karte das ganze Fenster, mit Umschalt bekommt es das Gelände.
+1:01  F6 blickt senkrecht von oben, F7 wieder schräg.
+1:07  Viel Freude beim Erkunden! Im nächsten Video geht es um Farben, Licht und Überhöhung.
+
+== SIEHE AUCH ==
+E01 Rundgang
+E03 Farben, Licht, Überhöhung
+
+== NACHWEISE ==
+Höhen: Norwegian Polar Institute (2014), Terrengmodell Svalbard (S0 Terrengmodell), Stand 2009, CC BY 4.0,
+https://doi.org/10.21334/NPOLAR.2014.DCE53A47; Ausschnitt aus den Beispieldaten von xDEM
+(https://github.com/GlacioHack/xdem-data).
+Bilder: GeoTIFF Studio 1.0.0; Bewegungen Bild für Bild aufgenommen, das Gelände ist überall fertig geladen.
+Musik: G. Verdi, La Traviata, Preludio. Noten: Mutopia Project (Mutopia-2008/01/13-1213, Satz Alberto Corella),
+CC0 1.0; für diese Videos neu besetzt und mit FluidSynth und MuseScore_General eingespielt.
+Stimme: Piper, deutsche Stimme „Thorsten“ (CC0). Computerstimme.

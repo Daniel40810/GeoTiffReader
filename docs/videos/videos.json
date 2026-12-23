@@ -1,0 +1,82 @@
+{
+  "reihe": "GeoTIFF Studio - Erklärvideos",
+  "version": 1,
+  "hinweis": "Je Video eine MP4 und eine Textdatei gleichen Namens (UTF-8 ohne BOM, LF).",
+  "videos": [
+    {
+      "id": "E02",
+      "titel": "Karte und Gelände",
+      "staffel": "1 - Einstieg",
+      "dauer_ms": 76567,
+      "breite": 1920,
+      "hoehe": 1080,
+      "bildrate": 30,
+      "sprache": "de",
+      "stand": "GeoTIFF Studio 1.0.0",
+      "erstellt": "2026-12-23",
+      "schlagworte": [
+        "Karte",
+        "Gelände",
+        "3D",
+        "Öffnen",
+        "Ziehen und Ablegen",
+        "Verschieben",
+        "Drehen",
+        "Neigen",
+        "Zoomen",
+        "Zelle",
+        "Koordinate",
+        "Ansicht"
+      ],
+      "kapitel": [
+        {
+          "ab_ms": 0,
+          "titel": "Vorspann"
+        },
+        {
+          "ab_ms": 7818,
+          "titel": "Öffnen"
+        },
+        {
+          "ab_ms": 18548,
+          "titel": "Zwei Ansichten"
+        },
+        {
+          "ab_ms": 31164,
+          "titel": "Drehen und neigen"
+        },
+        {
+          "ab_ms": 40884,
+          "titel": "Zoomen"
+        },
+        {
+          "ab_ms": 57251,
+          "titel": "Ganzes Fenster"
+        },
+        {
+          "ab_ms": 66246,
+          "titel": "Kurz gemerkt"
+        }
+      ],
+      "video": {
+        "datei": "e02_geotiff_karte_gelaende.mp4",
+        "mime": "video/mp4",
+        "bytes": 20660392,
+        "sha256": "d3d97214f788f5b8333ecf6ea053ca8dfce1fb4888872fbd0b0eedce2ef11cbb"
+      },
+      "beschreibung": {
+        "datei": "e02_geotiff_karte_gelaende.txt",
+        "mime": "text/plain",
+        "zeichensatz": "UTF-8",
+        "bytes": 3887,
+        "sha256": "360df67185b6e75d64b093e1bec188fbb9b9f42c8d821e322ec008e5cae191af"
+      },
+      "ohne_stimme": {
+        "datei": "e02_geotiff_karte_gelaende_ohne_stimme.mp4",
+        "mime": "video/mp4",
+        "bytes": 20580817,
+        "sha256": "5861110bb35498a34cc8fa358527a459f8c99c858305c4df04e04592f9685e47"
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+[
+ ["s00", "In Geo-Tiff Studio liegt jedes Raster zweimal im Fenster: als Karte und als Gelände.", "In GeoTIFF Studio liegt jedes Raster zweimal im Fenster: als Karte und als Gelände."],
+ ["s10", "Eine Datei wird einfach in das Fenster gezogen. Hier sind es die Berge und Täler von Spitzbergen.", "Eine Datei wird einfach in das Fenster gezogen. Hier sind es die Berge und Täler von Spitzbergen."],
+ ["s11", "F vier und F zwei klappen die Leisten am Rand ein. So bleibt mehr Platz für das Bild.", "F4 und F2 klappen die Leisten am Rand ein. So bleibt mehr Platz für das Bild."],
+ ["s20", "Links liegt die Karte, rechts dasselbe als Gelände. Wer die Karte verschiebt, nimmt das Gelände mit.", "Links liegt die Karte, rechts dasselbe als Gelände. Wer die Karte verschiebt, nimmt das Gelände mit."],
+ ["s21", "Auch der Mauszeiger ist in beiden zu sehen. Unten stehen die Koordinate und die Höhe.", "Auch der Mauszeiger ist in beiden zu sehen. Unten stehen die Koordinate und die Höhe."],
+ ["s30", "Mit gedrückter Maustaste lässt sich das Gelände drehen und neigen, fast bis zum Horizont.", "Mit gedrückter Maustaste lässt sich das Gelände drehen und neigen, fast bis zum Horizont."],
+ ["s31", "Die rechte Maustaste verschiebt es.", "Die rechte Maustaste verschiebt es."],
+ ["s40", "Das Mausrad vergrößert die Stelle unter dem Mauszeiger. Das Gelände wird dabei immer feiner.", "Das Mausrad vergrößert die Stelle unter dem Mauszeiger. Das Gelände wird dabei immer feiner."],
+ ["s41", "Auf der Karte geht es weiter, bis jede Zelle mit ihrem Wert zu sehen ist.", "Auf der Karte geht es weiter, bis jede Zelle mit ihrem Wert zu sehen ist."],
+ ["s42", "Ein Doppelklick zeigt wieder alles.", "Ein Doppelklick zeigt wieder alles."],
+ ["s50", "F neun gibt der Karte das ganze Fenster, mit Umschalt bekommt es das Gelände.", "F9 gibt der Karte das ganze Fenster, mit Umschalt bekommt es das Gelände."],
+ ["s51", "F sechs blickt senkrecht von oben, F sieben wieder schräg.", "F6 blickt senkrecht von oben, F7 wieder schräg."],
+ ["s90", "Viel Freude beim Erkunden! Im nächsten Video geht es um Farben, Licht und Überhöhung.", "Viel Freude beim Erkunden! Im nächsten Video geht es um Farben, Licht und Überhöhung."]
+]
