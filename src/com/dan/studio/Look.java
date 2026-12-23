@@ -58,8 +58,8 @@ final class Look {
     }
 
     /**
-     * Gibt den Bildlaufleisten darin das Aussehen des Programms. Nötig bei fremden Fenstern wie der Befehlssuche, die
-     * sonst die hellen von Swing zeigen.
+     * Gibt den Bildlaufleisten darin das Aussehen des Programms statt der hellen von Swing. Nötig bei fremden Fenstern
+     * wie der Befehlssuche und bei jedem einfachen {@link JScrollPane}.
      */
     static void scrollBars(Container in) {
         for (Component c : in.getComponents()) {
@@ -67,6 +67,9 @@ final class Look {
                 for (JScrollBar bar : new JScrollBar[] {pane.getVerticalScrollBar(), pane.getHorizontalScrollBar()}) {
                     bar.setUI(new ScrollBar());
                     bar.setOpaque(false);
+                    if (!bar.isPreferredSizeSet()) {
+                        bar.setPreferredSize(new Dimension(10, 10)); // die Länge gibt die Fläche vor
+                    }
                 }
                 pane.setOpaque(false);
             } else if (c instanceof Container inner) {

@@ -1,8 +1,24 @@
 {
-  "app": "GeoTIFF Studio",
-  "kopf": "GEOTIFF STUDIO",
-  "musik": {"skript": "musik_traviata.py", "noten": "traviata_preludio.midi"},
-  "filmklasse": "com.dan.studio.Film",
-  "ablage": ".geotiffstudio",
-  "hoeren": {"geotiff": "geotiff", "geo-tiff": "geotiff", "geo tiff": "geotiff", "f9": "f neun", "f6": "f sechs", "f7": "f sieben", "f2": "f zwei", "f4": "f vier"}
+ "app": "GeoTIFF Studio",
+ "kopf": "GEOTIFF STUDIO",
+ "musik": {
+  "skript": "musik_traviata.py",
+  "noten": "traviata_preludio.midi"
+ },
+ "filmklasse": "com.dan.studio.Film",
+ "ablage": ".geotiffstudio",
+ "hoeren": {
+  "geotiff": "geotiff",
+  "geo-tiff": "geotiff",
+  "geo tiff": "geotiff",
+  "1-fach": "einfach",
+  "f8": "f acht",
+  "f9": "f neun",
+  "f6": "f sechs",
+  "f7": "f sieben",
+  "f2": "f zwei",
+  "f4": "f vier",
+  "f1": "f eins",
+  "strg": "steuerung"
+ }
 }

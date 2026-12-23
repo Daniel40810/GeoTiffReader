@@ -4,6 +4,90 @@
   "hinweis": "Je Video eine MP4 und eine Textdatei gleichen Namens (UTF-8 ohne BOM, LF).",
   "videos": [
     {
+      "id": "E01",
+      "titel": "Rundgang",
+      "staffel": "1 - Einstieg",
+      "dauer_ms": 66700,
+      "breite": 1920,
+      "hoehe": 1080,
+      "bildrate": 30,
+      "sprache": "de",
+      "stand": "GeoTIFF Studio 1.0.0",
+      "erstellt": "2026-12-23",
+      "schlagworte": [
+        "Rundgang",
+        "Überblick",
+        "Karte",
+        "Gelände",
+        "Satellitenbild",
+        "Hangneigung",
+        "Hangrichtung",
+        "Höhenlinien",
+        "Messen",
+        "Höhenprofil",
+        "Rasterrechner",
+        "Gletscher",
+        "Kartenblatt",
+        "PDF",
+        "GeoRaster",
+        "Befehlssuche",
+        "Hilfe"
+      ],
+      "kapitel": [
+        {
+          "ab_ms": 0,
+          "titel": "Vorspann"
+        },
+        {
+          "ab_ms": 8411,
+          "titel": "Ansehen"
+        },
+        {
+          "ab_ms": 22369,
+          "titel": "Auswerten"
+        },
+        {
+          "ab_ms": 28269,
+          "titel": "Messen"
+        },
+        {
+          "ab_ms": 34705,
+          "titel": "Vergleichen"
+        },
+        {
+          "ab_ms": 42682,
+          "titel": "Weitergeben"
+        },
+        {
+          "ab_ms": 51818,
+          "titel": "Finden"
+        },
+        {
+          "ab_ms": 56918,
+          "titel": "Kurz gemerkt"
+        }
+      ],
+      "video": {
+        "datei": "e01_geotiff_rundgang.mp4",
+        "mime": "video/mp4",
+        "bytes": 18377000,
+        "sha256": "1f5ce2ddc11322b1cb52e98d592b759bff86cb01eaeef8fc5a29ed148845aa6c"
+      },
+      "beschreibung": {
+        "datei": "e01_geotiff_rundgang.txt",
+        "mime": "text/plain",
+        "zeichensatz": "UTF-8",
+        "bytes": 4109,
+        "sha256": "e286f53a74174ea79fe112d9b961bec69adfb4b8165f31b304581e169b40ab62"
+      },
+      "ohne_stimme": {
+        "datei": "e01_geotiff_rundgang_ohne_stimme.mp4",
+        "mime": "video/mp4",
+        "bytes": 18307185,
+        "sha256": "41407239f2d0a4aa37ba99eda831828550aaa9159718a607a90aa894806bbaae"
+      }
+    },
+    {
       "id": "E02",
       "titel": "Karte und Gelände",
       "staffel": "1 - Einstieg",
@@ -76,6 +160,75 @@
         "mime": "video/mp4",
         "bytes": 20580817,
         "sha256": "5861110bb35498a34cc8fa358527a459f8c99c858305c4df04e04592f9685e47"
+      }
+    },
+    {
+      "id": "E03",
+      "titel": "Farben, Licht, Überhöhung",
+      "staffel": "1 - Einstieg",
+      "dauer_ms": 62833,
+      "breite": 1920,
+      "hoehe": 1080,
+      "bildrate": 30,
+      "sprache": "de",
+      "stand": "GeoTIFF Studio 1.0.0",
+      "erstellt": "2026-12-23",
+      "schlagworte": [
+        "Palette",
+        "Farbverlauf",
+        "Klassen",
+        "Einteilung",
+        "Schummerung",
+        "Licht",
+        "Lichtrichtung",
+        "Überhöhung",
+        "maßstäblich",
+        "Darstellung"
+      ],
+      "kapitel": [
+        {
+          "ab_ms": 0,
+          "titel": "Vorspann"
+        },
+        {
+          "ab_ms": 7022,
+          "titel": "Paletten"
+        },
+        {
+          "ab_ms": 18266,
+          "titel": "Klassen"
+        },
+        {
+          "ab_ms": 27557,
+          "titel": "Licht"
+        },
+        {
+          "ab_ms": 40338,
+          "titel": "Überhöhung"
+        },
+        {
+          "ab_ms": 52434,
+          "titel": "Kurz gemerkt"
+        }
+      ],
+      "video": {
+        "datei": "e03_geotiff_farben_licht.mp4",
+        "mime": "video/mp4",
+        "bytes": 15871058,
+        "sha256": "66f6f2ff2edc91446f32b60122cf9bf174111a01cf15843e23c1a64927d9237b"
+      },
+      "beschreibung": {
+        "datei": "e03_geotiff_farben_licht.txt",
+        "mime": "text/plain",
+        "zeichensatz": "UTF-8",
+        "bytes": 3549,
+        "sha256": "d6ba0f8a067e4059ea069a588953511d258752edab90ade003c170c4a20cf011"
+      },
+      "ohne_stimme": {
+        "datei": "e03_geotiff_farben_licht_ohne_stimme.mp4",
+        "mime": "video/mp4",
+        "bytes": 15814476,
+        "sha256": "7d2cccc77133b5db812fe4dd854a4539ab32e78c92bcc7ba410d00569b1a3451"
       }
     }
   ]

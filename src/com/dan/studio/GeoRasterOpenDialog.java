@@ -92,6 +92,7 @@ final class GeoRasterOpenDialog {
         middle.setOpaque(false);
         middle.add(head, BorderLayout.NORTH);
         middle.add(scroll, BorderLayout.CENTER);
+        Look.scrollBars(middle);
         middle.add(status, BorderLayout.SOUTH);
         open.setText("Öffnen");
         open.setEnabled(false);

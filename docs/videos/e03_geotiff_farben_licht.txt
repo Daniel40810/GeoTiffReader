@@ -1,0 +1,73 @@
+KENNUNG: E03
+TITEL: Farben, Licht, Überhöhung
+REIHE: GeoTIFF Studio - Erklärvideos
+STAFFEL: 1 - Einstieg
+DATEI: e03_geotiff_farben_licht.mp4
+DATEI_OHNE_STIMME: e03_geotiff_farben_licht_ohne_stimme.mp4
+DAUER: 1:03
+DAUER_S: 62.8
+FORMAT: MP4, H.264 und AAC, 1920 x 1080, 30 Bilder/s
+SPRACHE: de
+STAND: GeoTIFF Studio 1.0.0
+ERSTELLT: 2026-12-23
+SCHLAGWORTE: Palette, Farbverlauf, Klassen, Einteilung, Schummerung, Licht, Lichtrichtung, Überhöhung, maßstäblich, Darstellung
+
+== KURZBESCHREIBUNG ==
+Das Video zeigt, wie Palette, Klassen, Licht und Überhöhung das Bild eines Geländes verändern,
+und wie die Einstellung zurück zum Vorschlag des Programms führt.
+
+== KAPITEL ==
+0:00  Vorspann
+0:07  Paletten
+0:18  Klassen
+0:27  Licht
+0:40  Überhöhung
+0:52  Kurz gemerkt
+
+== SCHRITTE ==
+1. Die Ebene in der Liste auswählen; ihre Farben stehen links unter „Ausgewählte Ebene“.
+2. Unter „Palette“ eine der neun eingebauten Paletten wählen, oder mit F8 und Umschalt+F8 durchblättern.
+3. Unter „Darstellung“ von „Farbverlauf“ auf „Klassen“ wechseln.
+4. Unter „Einteilung“ festlegen, wie die Grenzen entstehen: runde Grenzen, gleiche Abstände, gleich viele Zellen oder jeder Wert eine Klasse.
+5. Mit dem Regler darunter die höchste Zahl der Klassen einstellen.
+6. Rechts unter „Licht“ die Richtung des Lichts mit dem oberen Regler ändern; der Startwert ist Nordwest.
+7. Mit dem unteren Regler das Licht tiefer stellen; flaches Licht zeigt feine Formen.
+8. Unter „Überhöhung“ den Regler ziehen: 1-fach zeigt die Höhen maßstäblich.
+9. Mit „Passend“ kehrt der Vorschlag für dieses Gelände zurück.
+
+== TASTEN ==
+F8               nächste Palette
+Umschalt+F8      vorige Palette
+Strg+U           Palette umkehren
+Alt+Umschalt+1   Farbverlauf
+Alt+Umschalt+2   Klassen
+Strg+J           Schummerung ein und aus
+Strg+M           Höhen maßstäblich
+Strg+Umschalt+M  passende Überhöhung
+
+== GESPROCHENER TEXT ==
+0:01  Farben, Licht und Überhöhung entscheiden, wie viel ein Gelände verrät.
+0:06  Die Palette steht links, unter der ausgewählten Ebene. Neun sind eingebaut, vom Atlas bis zur Meerestiefe.
+0:13  F8 blättert durch alle Paletten, mit Umschalt geht es zurück.
+0:18  Statt des Verlaufs gibt es auch Klassen, mit runden Grenzen oder mit gleich vielen Zellen.
+0:23  Der Regler darunter bestimmt, wie viele es höchstens sind.
+0:27  Rechts wandert das Licht. Üblich ist Nordwesten, wie auf gedruckten Karten.
+0:34  Steht es tief über dem Horizont, treten auch kleine Formen hervor.
+0:40  Die Überhöhung streckt die Berge, damit das Gelände gut zu erkennen ist.
+0:44  1-fach heißt maßstäblich: So flach ist die Landschaft wirklich.
+0:48  „Passend“ stellt den Vorschlag für dieses Gelände wieder her.
+0:53  Die Datei bleibt bei alledem unverändert. Im nächsten Video geht es um Ebenen und Projekte.
+
+== SIEHE AUCH ==
+E02 Karte und Gelände
+E04 Ebenen und Projekt
+E05 Auswertung
+
+== NACHWEISE ==
+Höhen: Norwegian Polar Institute (2014), Terrengmodell Svalbard (S0 Terrengmodell), Stand 2009, CC BY 4.0,
+https://doi.org/10.21334/NPOLAR.2014.DCE53A47; Ausschnitt aus den Beispieldaten von xDEM
+(https://github.com/GlacioHack/xdem-data).
+Bilder: GeoTIFF Studio 1.0.0; Bewegungen Bild für Bild aufgenommen.
+Musik: G. Verdi, La Traviata, Preludio. Noten: Mutopia Project (Mutopia-2008/01/13-1213, Satz Alberto Corella),
+CC0 1.0; für diese Videos neu besetzt und mit FluidSynth und MuseScore_General eingespielt.
+Stimme: Piper, deutsche Stimme „Thorsten“ (CC0). Computerstimme.

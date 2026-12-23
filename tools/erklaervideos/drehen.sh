@@ -13,4 +13,4 @@ javac -encoding UTF-8 -nowarn -d "$KL" -cp "lib/*" $(find src test -name '*.java
 (cd src && tar cf - $(find . -type f ! -name '*.java')) | tar xf - -C "$KL"
 # jede Folge beginnt mit leerer Ablage, damit sie sich wiederholen lässt
 rm -rf "${ZIEL:?}/platten" "${HEIM:?}/${ABLAGE:?}"; mkdir -p "$HEIM"/{Desktop,Dokumente,Bilder,Downloads}
-java -Dsun.java2d.uiScale=2 -Xmx4g -Duser.home="$HEIM" -Dfilm.ziel="$ZIEL" -Dfilm.heim="$HEIM" -Dfilm.schrift=Selawik -Dfilm.werkzeug="$HIER" -Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Duser.language=de -Duser.country=DE -cp "lib/*:$KL" "$KLASSE$E"
+java -Dsun.java2d.uiScale=2 -Xmx4g -Duser.home="$HEIM" -Dfilm.ziel="$ZIEL" -Dfilm.heim="$HEIM" -Dfilm.schrift=Selawik -Dfilm.werkzeug="$HIER" --add-opens java.desktop/javax.swing.plaf.basic=ALL-UNNAMED -Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Duser.language=de -Duser.country=DE -cp "lib/*:$KL" "$KLASSE$E"

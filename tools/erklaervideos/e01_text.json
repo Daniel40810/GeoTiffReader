@@ -1,0 +1,13 @@
+[
+ ["s00", "Willkommen in Geo-Tiff Studio, dem Programm für Höhenmodelle, Luftbilder und Satellitenbilder.", "Willkommen in GeoTIFF Studio, dem Programm für Höhenmodelle, Luftbilder und Satellitenbilder."],
+ ["s10", "Links liegt die Karte, rechts dasselbe als Gelände, das sich frei drehen lässt.", "Links liegt die Karte, rechts dasselbe als Gelände, das sich frei drehen lässt."],
+ ["s11", "An den Seiten stehen die Ebenen mit ihren Farben und die Regler für Licht und Überhöhung.", "An den Seiten stehen die Ebenen mit ihren Farben und die Regler für Licht und Überhöhung."],
+ ["s12", "Auch Satellitenbilder lassen sich öffnen, hier der Maunt Everest.", "Auch Satellitenbilder lassen sich öffnen, hier der Mount Everest."],
+ ["s20", "Ein Klick macht aus Höhen eine Karte der Hangneigung, der Hangrichtung oder Höhenlinien.", "Ein Klick macht aus Höhen eine Karte der Hangneigung, der Hangrichtung oder Höhenlinien."],
+ ["s30", "Das Lineal misst Strecken, und das Höhenprofil zeigt den Schnitt durch das Gelände.", "Das Lineal misst Strecken, und das Höhenprofil zeigt den Schnitt durch das Gelände."],
+ ["s40", "Der Rasterrechner vergleicht zwei Zeiten: Blau ist, wo die Gletscher von neunzehnhundertneunzig bis zweitausendneun an Höhe verloren haben.", "Der Rasterrechner vergleicht zwei Zeiten: Blau ist, wo die Gletscher von 1990 bis 2009 an Höhe verloren haben."],
+ ["s50", "Fertige Karten gehen als Kartenblatt im PDF hinaus, als Bild oder wieder als Geo-Tiff.", "Fertige Karten gehen als Kartenblatt im PDF hinaus, als Bild oder wieder als GeoTIFF."],
+ ["s51", "Mit Orrakel lassen sie sich auch in der Datenbank ablegen.", "Mit Oracle lassen sie sich auch in der Datenbank ablegen."],
+ ["s60", "Mit Steuerung und Ka findet sich jeder Befehl, und F eins erklärt alles.", "Mit Strg und K findet sich jeder Befehl, und F1 erklärt alles."],
+ ["s90", "Das war der Rundgang. Das nächste Video zeigt Karte und Gelände im Einzelnen.", "Das war der Rundgang. Das nächste Video zeigt Karte und Gelände im Einzelnen."]
+]

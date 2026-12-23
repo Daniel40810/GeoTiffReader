@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
 
+import javax.swing.DefaultListModel;
 import javax.swing.JDialog;
 import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
@@ -24,6 +25,7 @@ import com.dan.crs.Crs;
 import com.dan.crs.CrsRegistry;
 import com.dan.f3dterrain.F3DScene;
 import com.dan.f3dterrain.TestTiff;
+import com.dan.georaster.GeoRasterCatalog;
 import com.dan.layer.Layer;
 import com.dan.layer.LayerStack;
 import com.dan.layer.Prober.Probe;
@@ -238,16 +240,7 @@ public final class Phase4Check extends Bench {
                 window.showPalette();
                 for (Window w : Window.getWindows()) {
                     if (w instanceof Befehlspalette && w.isVisible()) {
-                        JScrollBar bar = scrollBar(((Befehlspalette) w).getContentPane());
-                        BufferedImage image = new BufferedImage(Math.max(1, bar.getWidth()), Math.max(1, bar.getHeight()), BufferedImage.TYPE_INT_RGB);
-                        bar.paint(image.getGraphics());
-                        int light = 0;
-                        for (int rgb : image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth())) {
-                            light += (rgb >> 16 & 255) > 170 && (rgb >> 8 & 255) > 170 ? 1 : 0;
-                        }
-                        if (bar.getHeight() < 50 || light > 0) {
-                            bright.add(t.name + " (" + light + " helle Bildpunkte, " + bar.getHeight() + " hoch)");
-                        }
+                        bright(t, scrollBar(((Befehlspalette) w).getContentPane()), bright);
                         w.setVisible(false);
                     }
                 }
@@ -255,6 +248,50 @@ public final class Phase4Check extends Bench {
             before.anwenden();
         });
         return String.join(", ", bright);
+    }
+
+    /** Füllt das Fenster „GeoRaster laden“ ohne Datenbank mit mehr Einträgen, als hineinpassen. */
+    private static String brightInRasterList() throws Exception {
+        List<String> bright = new ArrayList<>();
+        var create = GeoRasterOpenDialog.class.getDeclaredConstructor(Window.class, Studio.class, OracleLink.class);
+        var build = GeoRasterOpenDialog.class.getDeclaredMethod("build", Window.class);
+        create.setAccessible(true);
+        build.setAccessible(true);
+        ui(() -> {
+            Thema before = Thema.aktuell();
+            for (Thema t : Thema.values()) {
+                t.anwenden();
+                try {
+                    GeoRasterOpenDialog d = create.newInstance(window.frame, studio, studio.oracle);
+                    build.invoke(d, window.frame);
+                    @SuppressWarnings("unchecked")
+                    var items = (DefaultListModel<GeoRasterOpenDialog.Item>) d.list.getModel();
+                    for (int i = 1; i <= 60; i++) {
+                        items.addElement(new GeoRasterOpenDialog.Item(new GeoRasterCatalog.Entry(null, "Raster " + i, null, "nur für die Prüfung")));
+                    }
+                    d.dialog.validate();
+                    bright(t, scrollBar(d.dialog.getContentPane()), bright);
+                    d.dialog.dispose();
+                } catch (ReflectiveOperationException ex) {
+                    bright.add(ex.toString());
+                }
+            }
+            before.anwenden();
+        });
+        return String.join(", ", bright);
+    }
+
+    /** Malt die Leiste und meldet sie, wenn sie helle Flächen hat oder gar nicht zu sehen ist. */
+    private static void bright(Thema t, JScrollBar bar, List<String> into) {
+        BufferedImage image = new BufferedImage(Math.max(1, bar.getWidth()), Math.max(1, bar.getHeight()), BufferedImage.TYPE_INT_RGB);
+        bar.paint(image.getGraphics());
+        int light = 0;
+        for (int rgb : image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth())) {
+            light += (rgb >> 16 & 255) > 170 && (rgb >> 8 & 255) > 170 ? 1 : 0;
+        }
+        if (!bar.isVisible() || bar.getHeight() < 50 || light > 0) {
+            into.add(t.name + " (" + light + " helle Bildpunkte, " + bar.getHeight() + " hoch)");
+        }
     }
 
     private static JScrollBar scrollBar(Container in) {
@@ -310,6 +347,7 @@ public final class Phase4Check extends Bench {
         long dialogs = java.util.Arrays.stream(Window.getWindows()).filter(w -> w instanceof JDialog && w.isVisible()).count();
         report("Keiner davon hat ein Fenster offen gelassen", dialogs == 0, dialogs);
         report("Die Befehlssuche zeigt in beiden Themen eine dunkle Bildlaufleiste", brightInSearch());
+        report("Ebenso die Liste der GeoRaster, wenn sie länger ist als das Fenster", brightInRasterList());
         run("project.new");
         settled();
     }

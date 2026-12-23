@@ -38,15 +38,22 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageOutputStream;
+import javax.swing.JComboBox;
+import javax.swing.JList;
 import javax.swing.JRootPane;
 import javax.swing.RootPaneContainer;
 import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
+import javax.swing.plaf.basic.BasicSliderUI;
+import javax.swing.plaf.basic.ComboPopup;
+import javax.swing.text.JTextComponent;
 
 import com.dan.f3dterrain.F3DRenderer;
 import com.dan.f3dterrain.F3DScene;
 import com.dan.f3dterrain.F3DTerrainCanvas;
 import com.dan.f3dterrain.F3DViewMatrix;
+import com.dan.fslider.FSlider;
+import com.dan.layer.Layer;
 import com.dan.map.MapCanvas;
 import com.dan.map.MapRenderer;
 
@@ -166,6 +173,15 @@ abstract class Regie {
         s.append("\n  }\n}\n");
         Files.write(new File(ziel, "aufnahme.json").toPath(), s.toString().getBytes(StandardCharsets.UTF_8));
         System.out.println(reihen.values().stream().mapToInt(Integer::intValue).sum() + " Bilder, " + orte.size() + " Orte");
+    }
+
+    /** Legt eine der mitgelieferten Dateien in den Heimordner, als läge sie dort seit je. */
+    protected File karte(String name) throws IOException {
+        File datei = new File(heim, "Karten/" + name);
+        datei.getParentFile().mkdirs();
+        Files.copy(new File(System.getProperty("film.werkzeug", "tools/erklaervideos"), "daten/" + name).toPath(), datei.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        return datei;
     }
 
     // ------------------------------------------------------------------ Aufnehmen
@@ -512,6 +528,133 @@ abstract class Regie {
         });
     }
 
+    /** Klickt an der Stelle, an der der Mauszeiger steht. */
+    protected void druecke() throws Exception {
+        robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
+        robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+        ruhe(120);
+        ruhig();
+    }
+
+    /** Zeigt auf ein Bauteil, nimmt das auf (vor_NAME), klickt und nimmt das Ergebnis auf (NAME); merkt sich die Stelle. */
+    protected void anklicken(String name, Component c) throws Exception {
+        anklicken(name, flaeche(c, null));
+    }
+
+    protected void anklicken(String name, Rectangle r) throws Exception {
+        ort(name, r);
+        robot.mouseMove(r.x + r.width / 2, r.y + r.height / 2);
+        ruhe(450);
+        bild("vor_" + name);
+        druecke();
+        ruhe(350);
+        bild(name);
+    }
+
+    /** Schließt alle Fenster über dem Hauptfenster. */
+    protected void schliessen() throws Exception {
+        edt(() -> {
+            for (Window w : Window.getWindows()) {
+                if (w instanceof Dialog && w.isVisible()) {
+                    w.dispose();
+                }
+            }
+        });
+        ruhe(150);
+        ruhig();
+    }
+
+    /** Das oberste Fenster über dem Hauptfenster. */
+    protected static Window dialog() {
+        Window oben = null;
+        for (Window w : Window.getWindows()) {
+            if (w instanceof Dialog && w.isShowing()) {
+                oben = w;
+            }
+        }
+        return oben;
+    }
+
+    /** Tippt einen Text in das Feld, das den Fokus hat; nach jedem Zeichen ein Bild der Reihe NAME. */
+    protected void tippe(String name, JTextComponent feld, String text) throws Exception {
+        reihen.put(name, 0);
+        edt(feld::requestFocusInWindow);
+        ruhe(150);
+        for (int i = 1; i <= text.length(); i++) {
+            String bisher = text.substring(0, i);
+            edt(() -> feld.setText(bisher));
+            ruhe(120);
+            aufnehmen(name, false);
+        }
+        System.out.println("Getippt " + name + ": " + text);
+    }
+
+    /** Wählt in einer Auswahlliste: aufklappen (NAME_auf), auf den Eintrag zeigen (NAME_zeig), nehmen (NAME). */
+    protected void waehle(String name, JComboBox<?> box, Object eintrag) throws Exception {
+        anklicken(name + "_auf", box);
+        JList<?> liste = holen(() -> ((ComboPopup) box.getUI().getAccessibleChild(box, 0)).getList());
+        Rectangle r = holen(() -> {
+            for (int i = 0; i < liste.getModel().getSize(); i++) {
+                if (String.valueOf(liste.getModel().getElementAt(i)).equals(String.valueOf(eintrag))) {
+                    liste.ensureIndexIsVisible(i);
+                    return flaeche(liste, liste.getCellBounds(i, i));
+                }
+            }
+            throw new IllegalArgumentException(eintrag + " steht nicht zur Wahl");
+        });
+        ort(name + "_eintrag", r);
+        robot.mouseMove(r.x + r.width / 2, r.y + r.height / 2);
+        ruhe(300);
+        bild(name + "_zeig");
+        druecke();
+        parken(); // sonst leuchtet auf, was nach dem Zuklappen unter dem Zeiger liegt
+        ruhe(300);
+        bild(name);
+    }
+
+    /**
+     * Zieht einen Regler, die Ansichten folgen Bild für Bild. Merkt sich die Griffstellen als NAME_von und NAME_bis; der
+     * Zeiger fährt im Schnitt geradeaus dazwischen.
+     */
+    protected void regler(String name, FSlider s, int von, int bis, double sekunden) throws Exception {
+        edt(() -> {
+            s.setAnimated(false);
+            s.setValueIsAdjusting(true);
+        });
+        ort(name + "_von", griff(s, von));
+        ort(name + "_bis", griff(s, bis));
+        Field zeigt = feld(FSlider.class, "displayFrac");
+        fahrt(name, sekunden, (a, b) -> {
+            double wert = von + (bis - von) * b;
+            edt(() -> {
+                s.setValue((int) Math.round(wert));
+                try {
+                    zeigt.setDouble(s, (wert - s.getMinimum()) / (s.getMaximum() - s.getMinimum()));
+                } catch (IllegalAccessException x) {
+                    throw new IllegalStateException(x);
+                }
+            });
+            Rectangle g = griff(s, wert);
+            robot.mouseMove(g.x, g.y);
+            ruhe(15);
+        });
+        edt(() -> s.setValueIsAdjusting(false));
+        ruhig();
+    }
+
+    /** Wo der Griff bei diesem Wert steht. */
+    protected Rectangle griff(FSlider s, double wert) throws Exception {
+        Rectangle bahn = holen(() -> (Rectangle) feld(BasicSliderUI.class, "trackRect").get(s.getUI()));
+        double anteil = (wert - s.getMinimum()) / (s.getMaximum() - s.getMinimum());
+        return flaeche(s, new Rectangle((int) Math.round(bahn.x + anteil * bahn.width), s.getHeight() / 2, 0, 0));
+    }
+
+    /** Ein Bauteil, das das Programm für sich behält. */
+    @SuppressWarnings("unchecked")
+    protected static <T> T teil(Object von, String name) throws Exception {
+        return (T) feld(von.getClass(), name).get(von);
+    }
+
     // ------------------------------------------------------------------ Warten
 
     /** {@code true}: Alles ist gelesen und gerechnet, beide Ansichten zeigen den jetzigen Stand in der passenden Feinheit. */
@@ -524,7 +667,7 @@ abstract class Regie {
 
     /** Wartet, bis {@link #fertig()} auch nach der Pause gilt, nach der die Ansicht feiner nachlädt. */
     protected void ruhig() throws Exception {
-        if (studio.layers.isEmpty()) {
+        if (holen(() -> studio.layers.getVisible().isEmpty() && studio.layers.getLayers().stream().noneMatch(Layer::isLoading))) {
             ruhe(200);
             return;
         }

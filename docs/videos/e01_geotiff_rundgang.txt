@@ -1,0 +1,81 @@
+KENNUNG: E01
+TITEL: Rundgang
+REIHE: GeoTIFF Studio - Erklärvideos
+STAFFEL: 1 - Einstieg
+DATEI: e01_geotiff_rundgang.mp4
+DATEI_OHNE_STIMME: e01_geotiff_rundgang_ohne_stimme.mp4
+DAUER: 1:07
+DAUER_S: 66.7
+FORMAT: MP4, H.264 und AAC, 1920 x 1080, 30 Bilder/s
+SPRACHE: de
+STAND: GeoTIFF Studio 1.0.0
+ERSTELLT: 2026-12-23
+SCHLAGWORTE: Rundgang, Überblick, Karte, Gelände, Satellitenbild, Hangneigung, Hangrichtung, Höhenlinien, Messen, Höhenprofil, Rasterrechner, Gletscher, Kartenblatt, PDF, GeoRaster, Befehlssuche, Hilfe
+
+== KURZBESCHREIBUNG ==
+Das Video führt einmal durch das ganze Programm: ansehen, auswerten, messen, vergleichen, weitergeben und finden.
+Die anderen Videos vertiefen die einzelnen Themen.
+
+== KAPITEL ==
+0:00  Vorspann
+0:08  Ansehen
+0:22  Auswerten
+0:28  Messen
+0:34  Vergleichen
+0:42  Weitergeben
+0:51  Finden
+0:56  Kurz gemerkt
+
+== SCHRITTE ==
+1. Ein Raster öffnen: Links erscheint die Karte, rechts dasselbe als Gelände.
+2. Das Gelände mit gedrückter Maustaste drehen.
+3. Links stehen die Ebenen mit ihren Farben, rechts Messen, Überhöhung und Licht.
+4. Auch Luft- und Satellitenbilder öffnen; liegen sie weit entfernt, blendet das Programm die anderen Ebenen aus.
+5. Im Menü „Auswertung“ Hangneigung, Hangrichtung oder Höhenlinien wählen; jede wird eine neue Ebene.
+6. Mit dem Lineal Punkte auf der Karte anklicken, ein Doppelklick schließt die Strecke ab.
+7. Mit „Höhenprofil“ den Schnitt durch das Gelände entlang der Strecke zeigen.
+8. Mit zwei Rastern derselben Gegend den Rasterrechner öffnen und „b - a“ eintragen: Das Ergebnis zeigt den Unterschied.
+9. Unter „Datei“ und „Exportieren“ die Karte als Kartenblatt im PDF, als Bild oder als GeoTIFF speichern.
+10. Unter „Datei“ und „Oracle“ eine Ebene als GeoRaster in der Datenbank ablegen.
+11. Mit Strg+K einen Befehl nach seinem Namen suchen, mit F1 die Hilfe öffnen.
+
+== TASTEN ==
+Strg+O           Datei öffnen
+Alt+Umschalt+H   Hangneigung
+Alt+Umschalt+R   Hangrichtung
+Alt+Umschalt+C   Höhenlinien
+Alt+Umschalt+D   Strecke messen
+Alt+Umschalt+P   Höhenprofil
+Alt+Umschalt+E   Rasterrechner
+Strg+Umschalt+P  Kartenblatt als PDF
+Strg+Umschalt+L  Ebene als GeoRaster speichern
+Strg+K           Befehl suchen
+F1               Hilfe
+
+== GESPROCHENER TEXT ==
+0:01  Willkommen in GeoTIFF Studio, dem Programm für Höhenmodelle, Luftbilder und Satellitenbilder.
+0:08  Links liegt die Karte, rechts dasselbe als Gelände, das sich frei drehen lässt.
+0:13  An den Seiten stehen die Ebenen mit ihren Farben und die Regler für Licht und Überhöhung.
+0:18  Auch Satellitenbilder lassen sich öffnen, hier der Mount Everest.
+0:22  Ein Klick macht aus Höhen eine Karte der Hangneigung, der Hangrichtung oder Höhenlinien.
+0:28  Das Lineal misst Strecken, und das Höhenprofil zeigt den Schnitt durch das Gelände.
+0:34  Der Rasterrechner vergleicht zwei Zeiten: Blau ist, wo die Gletscher von 1990 bis 2009 an Höhe verloren haben.
+0:42  Fertige Karten gehen als Kartenblatt im PDF hinaus, als Bild oder wieder als GeoTIFF.
+0:48  Mit Oracle lassen sie sich auch in der Datenbank ablegen.
+0:51  Mit Strg und K findet sich jeder Befehl, und F1 erklärt alles.
+0:58  Das war der Rundgang. Das nächste Video zeigt Karte und Gelände im Einzelnen.
+
+== SIEHE AUCH ==
+E02 Karte und Gelände
+E03 Farben, Licht, Überhöhung
+
+== NACHWEISE ==
+Höhen: Norwegian Polar Institute (2014), Terrengmodell Svalbard (S0 Terrengmodell), Stand 1990 und 2009, CC BY 4.0,
+https://doi.org/10.21334/NPOLAR.2014.DCE53A47; Ausschnitt aus den Beispieldaten von xDEM
+(https://github.com/GlacioHack/xdem-data).
+Satellitenbild: Landsat 7, 30.10.2000, U.S. Geological Survey; aus den Beispieldaten von GeoUtils
+(https://github.com/GlacioHack/geoutils-data).
+Bilder: GeoTIFF Studio 1.0.0, aufgenommen ohne Datenbank; Bewegungen Bild für Bild.
+Musik: G. Verdi, La Traviata, Preludio. Noten: Mutopia Project (Mutopia-2008/01/13-1213, Satz Alberto Corella),
+CC0 1.0; für diese Videos neu besetzt und mit FluidSynth und MuseScore_General eingespielt.
+Stimme: Piper, deutsche Stimme „Thorsten“ (CC0). Computerstimme.
