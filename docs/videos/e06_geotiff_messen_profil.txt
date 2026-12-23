@@ -1,0 +1,70 @@
+KENNUNG: E06
+TITEL: Messen und Profil
+REIHE: GeoTIFF Studio - Erklärvideos
+STAFFEL: 2 - Arbeiten
+DATEI: e06_geotiff_messen_profil.mp4
+DATEI_OHNE_STIMME: e06_geotiff_messen_profil_ohne_stimme.mp4
+DAUER: 1:00
+DAUER_S: 59.9
+FORMAT: MP4, H.264 und AAC, 1920 x 1080, 30 Bilder/s
+SPRACHE: de
+STAND: GeoTIFF Studio 1.0.0
+ERSTELLT: 2026-12-23
+SCHLAGWORTE: Messen, Lineal, Strecke, Länge, Fläche, Umfang, Vieleck, Höhenprofil, Vergleich, Gletscher, Zuschneiden, Ausschnitt, Erdellipsoid
+
+== KURZBESCHREIBUNG ==
+Das Video misst einen Gletscher auf Spitzbergen: seine Länge, seinen Höhenverlauf 2009 und 1990
+und die Fläche in seinem Umriss. Am Ende wird daraus ein Ausschnitt.
+
+== KAPITEL ==
+0:00  Vorspann
+0:07  Strecke
+0:23  Höhenprofil
+0:36  Fläche
+0:50  Kurz gemerkt
+
+== SCHRITTE ==
+1. In der Werkzeugleiste das Lineal wählen und Punkte auf der Karte oder im Gelände anklicken; ein Doppelklick schließt die Strecke ab.
+2. Rechts unter „Messen“ die Maße ablesen; sie sind auf dem Erdellipsoid gerechnet.
+3. „Höhenprofil“ öffnen und den Zeiger über die Kurve führen: Die Stelle erscheint auch auf der Karte.
+4. Unter „Vergleich mit“ eine zweite Ebene derselben Gegend wählen; sie legt sich als Linie darüber.
+5. Mit dem Vieleck einen Umriss anklicken, um Fläche und Umfang zu messen.
+6. Mit „Zuschneiden“ die ausgewählte Ebene auf den Umriss begrenzen; der Ausschnitt ist eine eigene Ebene.
+7. Ecken einer Messung lassen sich auch danach noch ziehen; das Profil folgt.
+
+== TASTEN ==
+Alt+Umschalt+D  Strecke messen
+Alt+Umschalt+G  Fläche messen
+Alt+Umschalt+Q  Rechteck messen
+Eingabe         Messung abschließen
+Rücktaste       letzten Punkt zurücknehmen
+Esc             Messung entfernen
+Alt+Umschalt+Y  Messung kopieren
+Alt+Umschalt+P  Höhenprofil
+Alt+Umschalt+X  Zuschneiden
+
+== GESPROCHENER TEXT ==
+0:01  Wie lang ist der Gletscher, wie steil fällt er ab? Messen und Profil geben die Antwort.
+0:11  Mit dem Lineal Punkte anklicken, ein Doppelklick schließt ab. Die Strecke liegt auch auf dem Gelände.
+0:18  Rechts stehen die Maße, gerechnet auf dem Ellipsoid der Erde.
+0:23  Das Höhenprofil zeigt den Schnitt entlang der Strecke. Der Zeiger erscheint auch auf der Karte.
+0:29  Eine zweite Ebene legt sich als Linie darüber, hier dasselbe Gelände von 1990.
+0:36  Das Vieleck misst Umfang und Fläche.
+0:43  Zuschneiden macht daraus einen Ausschnitt, als eigene Ebene.
+0:51  Die Ecken lassen sich auch später noch ziehen. Im nächsten Video geht es um den Export.
+
+== SIEHE AUCH ==
+E05 Auswertung
+E07 Export
+E08 Zwei Zeiten vergleichen
+
+== NACHWEISE ==
+Höhen: Norwegian Polar Institute (2014), Terrengmodell Svalbard (S0 Terrengmodell), Stand 1990 und 2009, CC BY 4.0,
+https://doi.org/10.21334/NPOLAR.2014.DCE53A47; Ausschnitt aus den Beispieldaten von xDEM
+(https://github.com/GlacioHack/xdem-data).
+Umriss des Gletschers nach: König, M., Kohler, J., Nuth, C. (2013), Glacier Area Outlines - Svalbard 1936-2010,
+Norwegian Polar Institute, CC BY 4.0, https://doi.org/10.21334/NPOLAR.2013.89F430F8; für dieses Video vereinfacht.
+Bilder: GeoTIFF Studio 1.0.0; Bewegungen Bild für Bild aufgenommen.
+Musik: G. Verdi, La Traviata, Preludio. Noten: Mutopia Project (Mutopia-2008/01/13-1213, Satz Alberto Corella),
+CC0 1.0; für diese Videos neu besetzt und mit FluidSynth und MuseScore_General eingespielt.
+Stimme: Piper, deutsche Stimme „Thorsten“ (CC0). Computerstimme.

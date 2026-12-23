@@ -200,6 +200,7 @@ class Film:
             if v<=0: continue
             x0,y0=s.schirm(k,r[0],r[1]); x1,y1=s.schirm(k,r[0]+r[2],r[1]+r[3]); x0,y0,x1,y1=[int(round(q)) for q in(x0,y0,x1,y1)]
             hell=b.copy(); cv2.convertScaleAbs(b,dst=b,alpha=1-du*v); ax,ay,bx,by=max(0,x0),max(0,y0),min(W,x1),min(H,y1)
+            if bx<=ax or by<=ay: b=hell; continue               # gerade nicht im Bild
             m=lochmaske(x1-x0,y1-y0)[ay-y0:by-y0,ax-x0:bx-x0]; cv2.copyTo(hell[ay:by,ax:bx],m,b[ay:by,ax:bx]); rahmen(x1-x0,y1-y0).auf(b,x0-12,y0-12,v)
         return b,k
     def maus_bei(s,t):

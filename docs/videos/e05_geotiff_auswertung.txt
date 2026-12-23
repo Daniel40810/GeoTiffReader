@@ -1,0 +1,73 @@
+KENNUNG: E05
+TITEL: Auswertung
+REIHE: GeoTIFF Studio - Erklärvideos
+STAFFEL: 2 - Arbeiten
+DATEI: e05_geotiff_auswertung.mp4
+DATEI_OHNE_STIMME: e05_geotiff_auswertung_ohne_stimme.mp4
+DAUER: 1:00
+DAUER_S: 60.0
+FORMAT: MP4, H.264 und AAC, 1920 x 1080, 30 Bilder/s
+SPRACHE: de
+STAND: GeoTIFF Studio 1.0.0
+ERSTELLT: 2026-12-23
+SCHLAGWORTE: Auswertung, Hangneigung, Hangrichtung, Schummerung, Rauheit, Lageindex, Krümmung, Höhenlinien, Statistik, Histogramm, Grad, Prozent
+
+== KURZBESCHREIBUNG ==
+Das Video zeigt, was sich aus Höhen berechnen lässt: Neigung, Richtung und Form der Hänge,
+Höhenlinien in passendem Abstand und die Verteilung der Werte als Histogramm.
+
+== KAPITEL ==
+0:00  Vorspann
+0:07  Hangneigung
+0:18  Weitere
+0:27  Höhenlinien
+0:40  Statistik
+0:50  Kurz gemerkt
+
+== SCHRITTE ==
+1. Die Ebene mit den Höhen auswählen.
+2. In der Werkzeugleiste das Dreieck anklicken: Die Hangneigung entsteht als neue Ebene.
+3. Links unter „Ausgewählte Ebene“ das Maß von „In Grad“ auf „In Prozent“ stellen.
+4. Im Menü „Auswertung“ Hangrichtung, Schummerung, Rauheit, Lageindex oder Krümmung wählen; die Ebene mit den Höhen muss dafür ausgewählt sein.
+5. Mit „Höhenlinien“ eine Ebene aus Linien anlegen; ihr Abstand passt sich dem Raster an, feinere Linien erscheinen beim Heranzoomen.
+6. Links den Abstand eintragen und Farbe und Strichstärke wählen.
+7. Mit „Statistik und Histogramm“ sehen, wie sich die Werte verteilen; der Zeiger im Histogramm nennt Bereich und Anteil.
+8. Mit „Kopieren“ die Werte als Tabelle in die Zwischenablage legen und in Excel einfügen.
+
+== TASTEN ==
+Alt+Umschalt+H      Hangneigung
+Alt+Umschalt+R      Hangrichtung
+Alt+Umschalt+S      Schummerung
+Alt+Umschalt+U      Rauheit
+Alt+Umschalt+I      Lageindex
+Alt+Umschalt+K      Krümmung
+Alt+Umschalt+V      nächstes Maß
+Alt+Umschalt+C      Höhenlinien
+Alt+Umschalt+Komma  Höhenlinien dichter
+Alt+Umschalt+Punkt  Höhenlinien weiter auseinander
+Alt+Umschalt+T      Statistik und Histogramm
+
+== GESPROCHENER TEXT ==
+0:01  Aus Höhen lässt sich viel ablesen. Die Auswertung rechnet es aus, Zelle für Zelle.
+0:07  Ein Klick auf das Dreieck, und die Hangneigung liegt als neue Ebene auf dem Gelände.
+0:13  Links wechselt das Maß, hier von Grad auf Prozent.
+0:18  Im Menü stehen auch Hangrichtung, Schummerung, Rauheit, Lageindex und Krümmung.
+0:27  Höhenlinien passen ihren Abstand dem Raster an. Aus der Nähe erscheinen auch die feinen.
+0:34  Links lässt er sich ändern, ebenso Farbe und Strichstärke.
+0:40  Statistik und Histogramm zeigen, wie sich die Werte verteilen, über alle Zellen.
+0:45  Ein Klick auf „Kopieren“ legt alles als Tabelle in die Zwischenablage.
+0:52  Die Datei bleibt dabei unberührt. Im nächsten Video geht es ums Messen.
+
+== SIEHE AUCH ==
+E03 Farben, Licht, Überhöhung
+E06 Messen und Profil
+E08 Zwei Zeiten vergleichen
+
+== NACHWEISE ==
+Höhen: Norwegian Polar Institute (2014), Terrengmodell Svalbard (S0 Terrengmodell), Stand 2009, CC BY 4.0,
+https://doi.org/10.21334/NPOLAR.2014.DCE53A47; Ausschnitt aus den Beispieldaten von xDEM
+(https://github.com/GlacioHack/xdem-data).
+Bilder: GeoTIFF Studio 1.0.0; Bewegungen Bild für Bild aufgenommen.
+Musik: G. Verdi, La Traviata, Preludio. Noten: Mutopia Project (Mutopia-2008/01/13-1213, Satz Alberto Corella),
+CC0 1.0; für diese Videos neu besetzt und mit FluidSynth und MuseScore_General eingespielt.
+Stimme: Piper, deutsche Stimme „Thorsten“ (CC0). Computerstimme.

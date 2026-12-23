@@ -45,7 +45,7 @@ final class FileInfoDialog {
         }
     };
     private final StringBuilder text = new StringBuilder();
-    private final FLabel status = new FLabel();
+    private final FLabel status = Dialogs.label("", Look.text());
 
     private FileInfoDialog() { }
 

@@ -1,0 +1,72 @@
+KENNUNG: E04
+TITEL: Ebenen und Projekt
+REIHE: GeoTIFF Studio - Erklärvideos
+STAFFEL: 2 - Arbeiten
+DATEI: e04_geotiff_ebenen_projekt.mp4
+DATEI_OHNE_STIMME: e04_geotiff_ebenen_projekt_ohne_stimme.mp4
+DAUER: 1:00
+DAUER_S: 59.6
+FORMAT: MP4, H.264 und AAC, 1920 x 1080, 30 Bilder/s
+SPRACHE: de
+STAND: GeoTIFF Studio 1.0.0
+ERSTELLT: 2026-12-23
+SCHLAGWORTE: Ebenen, Kacheln, Farbskala, Deckkraft, Auflage, Gletscher, Reihenfolge, Sichtbarkeit, Projekt, Speichern, gtstudio
+
+== KURZBESCHREIBUNG ==
+Das Video zeigt, wie mehrere Raster als Ebenen zusammenliegen: Kacheln schließen aneinander an,
+Auflagen wie Gletscherflächen legen sich auf das Gelände, und ein Projekt hebt alles zusammen auf.
+
+== KAPITEL ==
+0:00  Vorspann
+0:07  Ebenen
+0:18  Deckkraft
+0:28  Reihenfolge
+0:34  Projekt
+0:50  Kurz gemerkt
+
+== SCHRITTE ==
+1. Mehrere Dateien gemeinsam ins Fenster ziehen, jede wird eine Ebene.
+2. Rechts unter „Farbskala“ das Häkchen „Für alle Ebenen gemeinsam“ gesetzt lassen: Gleiche Höhen haben dann in allen Ebenen dieselbe Farbe.
+3. Eine Auflage öffnen, etwa Gletscherflächen; sie legt sich auf das Gelände, das die Höhen formen.
+4. Links unter „Ausgewählte Ebene“ den Regler „Deckkraft“ ziehen, bis die Ebenen darunter durchscheinen.
+5. Mit dem Häkchen in der Liste eine Ebene ausblenden und wieder zeigen.
+6. Mit den Pfeilen unter der Liste die ausgewählte Ebene nach oben oder unten schieben.
+7. Mit Strg+S das Projekt speichern; es hält Dateien, Farben und Blick fest.
+8. Das Projekt später öffnen oder ins Fenster ziehen: Alles liegt da, wo es war. Die Pfade sind auch relativ gespeichert, der ganze Ordner darf also umziehen.
+
+== TASTEN ==
+Strg+S           Projekt speichern
+Strg+Umschalt+S  Projekt speichern unter
+Strg+Umschalt+O  Projekt öffnen
+Strg+H           ausgewählte Ebene ein- und ausblenden
+Strg+Umschalt+H  nur diese Ebene zeigen
+Alt+Pfeil auf    Ebene nach oben
+Alt+Pfeil ab     Ebene nach unten
+Strg+Umschalt+G  Farbskala gemeinsam oder einzeln
+
+== GESPROCHENER TEXT ==
+0:01  In GeoTIFF Studio wird jede Datei zu einer Ebene. Zusammen ergeben sie ein Projekt.
+0:07  Vier Kacheln, gemeinsam ins Fenster gezogen, schließen nahtlos aneinander an.
+0:12  Dafür sorgt die gemeinsame Farbskala: Dieselbe Farbe bedeutet überall dieselbe Höhe.
+0:18  Höhen formen das Gelände. Alles andere legt sich darauf, hier die Flächen der Gletscher.
+0:23  Mit der Deckkraft scheint durch, was darunter liegt.
+0:28  Das Häkchen blendet eine Ebene aus, die Pfeile ändern die Reihenfolge.
+0:38  Mit Strg und S landet alles im Projekt: Dateien, Farben und Blick.
+0:44  Wieder geöffnet, liegt alles da, wo es war, auch wenn der ganze Ordner umgezogen ist.
+0:51  So bleibt die Arbeit erhalten. Im nächsten Video geht es um die Auswertung.
+
+== SIEHE AUCH ==
+E03 Farben, Licht, Überhöhung
+E05 Auswertung
+E08 Zwei Zeiten vergleichen
+
+== NACHWEISE ==
+Höhen: Norwegian Polar Institute (2014), Terrengmodell Svalbard (S0 Terrengmodell), Stand 2009, CC BY 4.0,
+https://doi.org/10.21334/NPOLAR.2014.DCE53A47; Ausschnitt aus den Beispieldaten von xDEM
+(https://github.com/GlacioHack/xdem-data).
+Gletscherflächen: König, M., Kohler, J., Nuth, C. (2013), Glacier Area Outlines - Svalbard 1936-2010,
+Norwegian Polar Institute, CC BY 4.0, https://doi.org/10.21334/NPOLAR.2013.89F430F8; für dieses Video in ein Raster gewandelt.
+Bilder: GeoTIFF Studio 1.0.0; Bewegungen Bild für Bild aufgenommen.
+Musik: G. Verdi, La Traviata, Preludio. Noten: Mutopia Project (Mutopia-2008/01/13-1213, Satz Alberto Corella),
+CC0 1.0; für diese Videos neu besetzt und mit FluidSynth und MuseScore_General eingespielt.
+Stimme: Piper, deutsche Stimme „Thorsten“ (CC0). Computerstimme.

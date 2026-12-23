@@ -38,6 +38,8 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageOutputStream;
+import javax.swing.AbstractButton;
+import javax.swing.JLabel;
 import javax.swing.JComboBox;
 import javax.swing.JList;
 import javax.swing.JRootPane;
@@ -496,6 +498,90 @@ abstract class Regie {
     protected void befehl(String id, String name) throws Exception {
         befehl(id);
         bild(name);
+    }
+
+    /** Stößt einen Befehl an, der ein Fenster öffnet und wartet, bis es zugeht. */
+    protected void fenster(String id) throws Exception {
+        SwingUtilities.invokeLater(() -> window.getCommands().finde(id).ausfuehren());
+        for (int i = 0; i < 100 && holen(() -> dialog() == null); i++) {
+            Thread.sleep(50);
+        }
+        ruhe(600);
+    }
+
+    /** Trägt im obersten Fenster als Ziel D:\Karten\NAME ein, wie es unter Windows aussieht; gesucht wird das Feld mit dieser Endung. */
+    protected void ziel(String name) throws Exception {
+        setzeZiel("D:\\Karten\\" + name);
+    }
+
+    /** Trägt im obersten Fenster ein Ziel ein, in das Feld, das schon eine Datei dieser Art nennt. */
+    protected void setzeZiel(String pfad) throws Exception {
+        String endung = pfad.substring(pfad.lastIndexOf('.'));
+        edt(() -> {
+            for (JTextComponent t : alle((Container) dialog(), JTextComponent.class)) {
+                if (t.getText().endsWith(endung)) {
+                    t.setText(pfad);
+                }
+            }
+        });
+        ruhe(100);
+    }
+
+    /** Kürzt den Weg im Dateifenster so, wie er unter Windows aussieht: D: > Karten. */
+    protected void windowsWeg() throws Exception {
+        Container weg = teil(dialog(), "breadcrumbBar");
+        edt(() -> {
+            Component[] c = weg.getComponents();
+            for (int i = 0; i < c.length; i++) {
+                if (c[i] instanceof JLabel l && (i == 0 || l.getText().equals("home") || l.getText().equals(heim.getName()))) {
+                    if (i == 0) {
+                        l.setText("D:");
+                    } else {
+                        l.setVisible(false);
+                        c[i - 1].setVisible(false);
+                    }
+                }
+            }
+        });
+        ruhe(200);
+    }
+
+    /** Dreht das Gelände mit gedrückter Maustaste; Zeigerstellen NAME_von und NAME_bis. */
+    protected void drehe(String name, double x, double y, double dx, double dy, double yaw, double pitch, double sekunden) throws Exception {
+        F3DTerrainCanvas c = studio.canvas;
+        punkt(name + "_von", c, x, y);
+        punkt(name + "_bis", c, x + dx, y + dy);
+        zeiger(c, x, y);
+        maus(c, MouseEvent.MOUSE_PRESSED, x, y, 1, 1);
+        fahrt(name, sekunden, (a, b) -> {
+            edt(() -> c.rotate((float) (yaw * (b - a)), (float) (pitch * (b - a))));
+            zeiger(c, x + dx * b, y + dy * b);
+        });
+        maus(c, MouseEvent.MOUSE_RELEASED, x + dx, y + dy, 1, 1);
+        ruhig();
+    }
+
+    /** Vergrößert eine Ansicht mit dem Mausrad; die Stelle heißt NAME_hier. */
+    protected void vergroessere(String name, Component c, double x, double y, double rasten, double sekunden) throws Exception {
+        punkt(name + "_hier", c, x, y);
+        zeiger(c, x, y);
+        fahrt(name, sekunden, (a, b) -> rad(c, x, y, rasten * (b - a)));
+    }
+
+    /** Der Knopf eines Befehls in der Werkzeugleiste. */
+    protected CommandButton werkzeug(String id) throws Exception {
+        for (CommandButton b : holen(() -> alle((Container) window.frame.getRootPane(), CommandButton.class))) {
+            if (id.equals(teil(b, "id")) && holen(b::isShowing)) {
+                return b;
+            }
+        }
+        throw new IllegalStateException("Kein Knopf für " + id);
+    }
+
+    /** Der sichtbare Knopf im obersten Fenster, dessen Aufschrift so beginnt. */
+    protected Component knopf(String anfang) throws Exception {
+        return holen(() -> alle((Container) dialog(), AbstractButton.class).stream()
+                .filter(b -> b.isShowing() && b.getText() != null && b.getText().startsWith(anfang)).findFirst().orElseThrow());
     }
 
     /** Ein Mausereignis in einer Ansicht; {@code taste}: 0 = keine, 1 = links, 3 = rechts. */

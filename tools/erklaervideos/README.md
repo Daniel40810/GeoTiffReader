@@ -15,6 +15,15 @@ Baut die Videos in `docs/videos/`. Nichts davon gehört zum Programm; `build.xml
 | E01 Rundgang | `e01_geotiff_rundgang` | 1:07 |
 | E02 Karte und Gelände | `e02_geotiff_karte_gelaende` | 1:17 |
 | E03 Farben, Licht, Überhöhung | `e03_geotiff_farben_licht` | 1:03 |
+| E04 Ebenen und Projekt | `e04_geotiff_ebenen_projekt` | 1:00 |
+| E05 Auswertung | `e05_geotiff_auswertung` | 1:00 |
+| E06 Messen und Profil | `e06_geotiff_messen_profil` | 1:00 |
+| E07 Export | `e07_geotiff_export` | 0:59 |
+
+Ab E04 teilen sich die Drehbücher `helfer.py`: Vorspann, Abspann, Auswahllisten, Regler, Mausrad, Datei am Mauszeiger.
+
+E07 zeigt eine Seite aus dem PDF, das der Dreh in `Karten` ablegt; vor dem Schneiden:
+`pdftoppm -r 300 -png -singlefile Karten/Spitzbergen_2009.pdf e07/seite`.
 
 `stand.py e02 12.5` malt ein einzelnes Bild. Einen Abschnitt neu: `bauen.py e02 NAME 4`.
 
@@ -30,6 +39,10 @@ Eine Datenbank braucht sie nicht. Ein Dreh dauert drei bis sieben Minuten.
 - **Höhen** (`daten/Spitzbergen_1990.tif`, `Spitzbergen_2009.tif`): Norwegian Polar Institute (2014), Terrengmodell Svalbard (S0 Terrengmodell),
   [doi 10.21334/NPOLAR.2014.DCE53A47](https://doi.org/10.21334/NPOLAR.2014.DCE53A47), CC BY 4.0; Ausschnitt aus
   [xdem-data](https://github.com/GlacioHack/xdem-data)
+- **Kacheln** (`daten/Kachel_NW.tif`, `NO`, `SW`, `SO`): dieselben Höhen von 2009, in vier Teile geschnitten mit `daten/machen.py`
+- **Gletscherflächen** (`daten/Gletscher_2010.tif`): König, M., Kohler, J., Nuth, C. (2013), Glacier Area Outlines - Svalbard 1936-2010,
+  Norwegian Polar Institute, [doi 10.21334/NPOLAR.2013.89F430F8](https://doi.org/10.21334/NPOLAR.2013.89F430F8), CC BY 4.0; mit
+  `daten/machen.py` auf das Raster der Höhen gebracht
 - **Satellitenbild** (`daten/Everest_Landsat.tif`): Landsat 7, 30.10.2000, U.S. Geological Survey, gemeinfrei; aus
   [geoutils-data](https://github.com/GlacioHack/geoutils-data)
 - **Musik:** Verdi, La Traviata, Preludio. Noten vom Mutopia Project (Satz Alberto Corella), CC0 1.0

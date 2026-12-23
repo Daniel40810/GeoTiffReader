@@ -42,8 +42,10 @@ final class Dialogs {
 
     private Dialogs() { }
 
+    /** Eine Beschriftung. Sie leuchtet nicht auf, wenn die Maus darüberfährt: Zu klicken gibt es dort nichts. */
     static FLabel label(String text, Color colour) {
         FLabel l = new FLabel();
+        l.setHoverEnabled(false);
         l.setText(text);
         l.setForeground(colour);
         l.setHorizontalAlignment(SwingConstants.LEFT);

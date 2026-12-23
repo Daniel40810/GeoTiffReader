@@ -1,0 +1,63 @@
+KENNUNG: E07
+TITEL: Export
+REIHE: GeoTIFF Studio - Erklärvideos
+STAFFEL: 2 - Arbeiten
+DATEI: e07_geotiff_export.mp4
+DATEI_OHNE_STIMME: e07_geotiff_export_ohne_stimme.mp4
+DAUER: 0:59
+DAUER_S: 59.0
+FORMAT: MP4, H.264 und AAC, 1920 x 1080, 30 Bilder/s
+SPRACHE: de
+STAND: GeoTIFF Studio 1.0.0
+ERSTELLT: 2026-12-23
+SCHLAGWORTE: Export, GeoTIFF, COG, Cloud Optimized GeoTIFF, PNG, JPEG, World-Datei, Kartenblatt, PDF, Gitterlinien, Maßstab, GeoJSON, Höhenlinien, Messung
+
+== KURZBESCHREIBUNG ==
+Das Video zeigt, wie Ergebnisse das Programm verlassen: als GeoTIFF oder COG, als Bild mit World-Datei,
+als Kartenblatt im PDF und als GeoJSON.
+
+== KAPITEL ==
+0:00  Vorspann
+0:07  GeoTIFF
+0:16  Bild
+0:24  Kartenblatt
+0:38  GeoJSON
+0:49  Kurz gemerkt
+
+== SCHRITTE ==
+1. Mit Strg+T die ausgewählte Ebene als GeoTIFF speichern; „Cloud Optimized GeoTIFF (COG)“ eignet sich für Dateien, die im Netz liegen.
+2. Mit Strg+Umschalt+W die Karte als PNG oder JPEG speichern; die World-Datei daneben trägt ihre Lage.
+3. Mit Strg+Umschalt+P das Kartenblatt öffnen, Titel, Papier und Maßstab festlegen und bei Bedarf „Gitterlinien über der Karte“ anhaken.
+4. „Exportieren“ schreibt das PDF mit Legende, Maßstab, Nordpfeil und Koordinaten am Rand.
+5. Mit Strg+Umschalt+J Höhenlinien im gewünschten Abstand als GeoJSON speichern.
+6. Eine Messung mit Strg+Umschalt+Y ebenso als GeoJSON speichern.
+
+== TASTEN ==
+Strg+T           Ebene als GeoTIFF
+Strg+Umschalt+W  Karte als Bild
+Strg+Umschalt+P  Kartenblatt als PDF
+Strg+Umschalt+J  Höhenlinien als GeoJSON
+Strg+Umschalt+Y  Messung als GeoJSON
+
+== GESPROCHENER TEXT ==
+0:01  Was im Programm entsteht, geht in Formaten hinaus, die jedes GIS liest.
+0:07  Strg und T speichert die Ebene als GeoTIFF, auf Wunsch für das Netz als Cloud Optimized GeoTIFF.
+0:16  Als Bild bekommt die Karte eine World-Datei mit. So liegt sie auch anderswo am richtigen Ort.
+0:24  Das Kartenblatt ist fertig zum Drucken. Gitterlinien kommen mit einem Häkchen dazu.
+0:30  Legende, Maßstab, Nordpfeil und Koordinaten am Rand stehen schon darauf.
+0:38  Höhenlinien und Messungen gehen als GeoJSON hinaus.
+0:50  Damit ist die zweite Staffel komplett. Weiter geht es mit dem Vergleich zweier Zeiten.
+
+== SIEHE AUCH ==
+E04 Ebenen und Projekt
+E06 Messen und Profil
+E10 Oracle GeoRaster
+
+== NACHWEISE ==
+Höhen: Norwegian Polar Institute (2014), Terrengmodell Svalbard (S0 Terrengmodell), Stand 2009, CC BY 4.0,
+https://doi.org/10.21334/NPOLAR.2014.DCE53A47; Ausschnitt aus den Beispieldaten von xDEM
+(https://github.com/GlacioHack/xdem-data).
+Bilder: GeoTIFF Studio 1.0.0; Bewegungen Bild für Bild aufgenommen.
+Musik: G. Verdi, La Traviata, Preludio. Noten: Mutopia Project (Mutopia-2008/01/13-1213, Satz Alberto Corella),
+CC0 1.0; für diese Videos neu besetzt und mit FluidSynth und MuseScore_General eingespielt.
+Stimme: Piper, deutsche Stimme „Thorsten“ (CC0). Computerstimme.

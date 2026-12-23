@@ -1,0 +1,37 @@
+[
+ [
+  "s00",
+  "Was im Programm entsteht, geht in Formaten hinaus, die jedes GIS liest.",
+  "Was im Programm entsteht, geht in Formaten hinaus, die jedes GIS liest."
+ ],
+ [
+  "s10",
+  "Steuerung und T speichert die Ebene als Geo-Tiff, auf Wunsch für das Netz als Cloud Optimized Geo-Tiff.",
+  "Strg und T speichert die Ebene als GeoTIFF, auf Wunsch für das Netz als Cloud Optimized GeoTIFF."
+ ],
+ [
+  "s20",
+  "Als Bild bekommt die Karte eine Wörld-Datei mit. So liegt sie auch anderswo am richtigen Ort.",
+  "Als Bild bekommt die Karte eine World-Datei mit. So liegt sie auch anderswo am richtigen Ort."
+ ],
+ [
+  "s30",
+  "Das Kartenblatt ist fertig zum Drucken. Gitterlinien kommen mit einem Häkchen dazu.",
+  "Das Kartenblatt ist fertig zum Drucken. Gitterlinien kommen mit einem Häkchen dazu."
+ ],
+ [
+  "s31",
+  "Legende, Maßstab, Nordpfeil und Koordinaten am Rand stehen schon darauf.",
+  "Legende, Maßstab, Nordpfeil und Koordinaten am Rand stehen schon darauf."
+ ],
+ [
+  "s40",
+  "Höhenlinien und Messungen gehen als Geo-Jason hinaus.",
+  "Höhenlinien und Messungen gehen als GeoJSON hinaus."
+ ],
+ [
+  "s90",
+  "Damit ist die zweite Staffel komplett. Weiter geht es mit dem Vergleich zweier Zeiten.",
+  "Damit ist die zweite Staffel komplett. Weiter geht es mit dem Vergleich zweier Zeiten."
+ ]
+]

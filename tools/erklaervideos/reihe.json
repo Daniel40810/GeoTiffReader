@@ -19,6 +19,9 @@
   "f2": "f zwei",
   "f4": "f vier",
   "f1": "f eins",
-  "strg": "steuerung"
+  "strg": "steuerung",
+  "gis": "gis",
+  "geojson": "geojason",
+  "geo-jason": "geojason"
  }
 }

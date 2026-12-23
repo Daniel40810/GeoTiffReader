@@ -3,6 +3,7 @@ package com.dan.studio;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Window;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -25,6 +26,7 @@ import com.dan.crs.Crs;
 import com.dan.crs.CrsRegistry;
 import com.dan.f3dterrain.F3DScene;
 import com.dan.f3dterrain.TestTiff;
+import com.dan.flabel.FLabel;
 import com.dan.georaster.GeoRasterCatalog;
 import com.dan.layer.Layer;
 import com.dan.layer.LayerStack;
@@ -294,6 +296,59 @@ public final class Phase4Check extends Bench {
         }
     }
 
+    /** Fährt im Hauptfenster und im Fenster zum Speichern als GeoRaster über jede Beschriftung und vergleicht ihr Bild vorher und nachher. */
+    private static String glowing() throws Exception {
+        List<FLabel> labels = new ArrayList<>();
+        GeoRasterSaveDialog[] d = {null};
+        ui(() -> {
+            d[0] = GeoRasterSaveDialog.show(window.frame, studio, studio.oracle, studio.layers.getActive());
+            collect(window.frame.getRootPane(), labels);
+            for (Window w : Window.getWindows()) {
+                if (w instanceof JDialog && w.isVisible()) {
+                    collect(w, labels);
+                }
+            }
+        });
+        Thread.sleep(400); // der Inhalt des Fensters wird im Hintergrund beschrieben
+        List<int[]> before = new ArrayList<>();
+        ui(() -> labels.forEach(l -> {
+            before.add(pixels(l));
+            l.dispatchEvent(new MouseEvent(l, MouseEvent.MOUSE_ENTERED, System.currentTimeMillis(), 0, 2, 2, 0, false));
+        }));
+        Thread.sleep(500);
+        Set<String> bright = new HashSet<>();
+        ui(() -> {
+            for (int i = 0; i < labels.size(); i++) {
+                if (!java.util.Arrays.equals(before.get(i), pixels(labels.get(i)))) {
+                    bright.add("„" + labels.get(i).getText() + "“");
+                }
+                labels.get(i).dispatchEvent(new MouseEvent(labels.get(i), MouseEvent.MOUSE_EXITED, System.currentTimeMillis(), 0, -1, -1, 0, false));
+            }
+            for (Window w : Window.getWindows()) {
+                if (w instanceof JDialog && w.isVisible()) {
+                    w.dispose();
+                }
+            }
+        });
+        return labels.size() < 20 ? "nur " + labels.size() + " Beschriftungen gefunden" : String.join(", ", bright);
+    }
+
+    private static void collect(Container in, List<FLabel> into) {
+        for (Component c : in.getComponents()) {
+            if (c instanceof FLabel l && l.getWidth() > 0 && l.getHeight() > 0) {
+                into.add(l);
+            } else if (c instanceof Container inner) {
+                collect(inner, into);
+            }
+        }
+    }
+
+    private static int[] pixels(Component c) {
+        BufferedImage image = new BufferedImage(c.getWidth(), c.getHeight(), BufferedImage.TYPE_INT_RGB);
+        c.paint(image.getGraphics());
+        return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+    }
+
     private static JScrollBar scrollBar(Container in) {
         for (Component c : in.getComponents()) {
             JScrollBar b = c instanceof JScrollPane p ? p.getVerticalScrollBar() : c instanceof Container inner ? scrollBar(inner) : null;
@@ -348,6 +403,7 @@ public final class Phase4Check extends Bench {
         report("Keiner davon hat ein Fenster offen gelassen", dialogs == 0, dialogs);
         report("Die Befehlssuche zeigt in beiden Themen eine dunkle Bildlaufleiste", brightInSearch());
         report("Ebenso die Liste der GeoRaster, wenn sie länger ist als das Fenster", brightInRasterList());
+        report("Keine Beschriftung leuchtet auf, wenn die Maus darüberfährt", glowing());
         run("project.new");
         settled();
     }

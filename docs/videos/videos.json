@@ -230,6 +230,288 @@
         "bytes": 15814476,
         "sha256": "7d2cccc77133b5db812fe4dd854a4539ab32e78c92bcc7ba410d00569b1a3451"
       }
+    },
+    {
+      "id": "E04",
+      "titel": "Ebenen und Projekt",
+      "staffel": "2 - Arbeiten",
+      "dauer_ms": 59567,
+      "breite": 1920,
+      "hoehe": 1080,
+      "bildrate": 30,
+      "sprache": "de",
+      "stand": "GeoTIFF Studio 1.0.0",
+      "erstellt": "2026-12-23",
+      "schlagworte": [
+        "Ebenen",
+        "Kacheln",
+        "Farbskala",
+        "Deckkraft",
+        "Auflage",
+        "Gletscher",
+        "Reihenfolge",
+        "Sichtbarkeit",
+        "Projekt",
+        "Speichern",
+        "gtstudio"
+      ],
+      "kapitel": [
+        {
+          "ab_ms": 0,
+          "titel": "Vorspann"
+        },
+        {
+          "ab_ms": 7508,
+          "titel": "Ebenen"
+        },
+        {
+          "ab_ms": 18408,
+          "titel": "Deckkraft"
+        },
+        {
+          "ab_ms": 28223,
+          "titel": "Reihenfolge"
+        },
+        {
+          "ab_ms": 34323,
+          "titel": "Projekt"
+        },
+        {
+          "ab_ms": 50324,
+          "titel": "Kurz gemerkt"
+        }
+      ],
+      "video": {
+        "datei": "e04_geotiff_ebenen_projekt.mp4",
+        "mime": "video/mp4",
+        "bytes": 15369603,
+        "sha256": "7e06559e57a4f73a5d29c96e310cce50ca5168dfba651a13c1b610c385a0c465"
+      },
+      "beschreibung": {
+        "datei": "e04_geotiff_ebenen_projekt.txt",
+        "mime": "text/plain",
+        "zeichensatz": "UTF-8",
+        "bytes": 3698,
+        "sha256": "2fd33b12aa8b14efbfa8eb0d70bc9c6c703ff2437acdcfbfb28b2d5e4a557405"
+      },
+      "ohne_stimme": {
+        "datei": "e04_geotiff_ebenen_projekt_ohne_stimme.mp4",
+        "mime": "video/mp4",
+        "bytes": 15317867,
+        "sha256": "9963de442a0b8aa47f9bd3e5ce59fb08d91ed0e2b3886be7d48b59837a6d4aa5"
+      }
+    },
+    {
+      "id": "E05",
+      "titel": "Auswertung",
+      "staffel": "2 - Arbeiten",
+      "dauer_ms": 60033,
+      "breite": 1920,
+      "hoehe": 1080,
+      "bildrate": 30,
+      "sprache": "de",
+      "stand": "GeoTIFF Studio 1.0.0",
+      "erstellt": "2026-12-23",
+      "schlagworte": [
+        "Auswertung",
+        "Hangneigung",
+        "Hangrichtung",
+        "Schummerung",
+        "Rauheit",
+        "Lageindex",
+        "Krümmung",
+        "Höhenlinien",
+        "Statistik",
+        "Histogramm",
+        "Grad",
+        "Prozent"
+      ],
+      "kapitel": [
+        {
+          "ab_ms": 0,
+          "titel": "Vorspann"
+        },
+        {
+          "ab_ms": 7611,
+          "titel": "Hangneigung"
+        },
+        {
+          "ab_ms": 18744,
+          "titel": "Weitere"
+        },
+        {
+          "ab_ms": 27494,
+          "titel": "Höhenlinien"
+        },
+        {
+          "ab_ms": 40361,
+          "titel": "Statistik"
+        },
+        {
+          "ab_ms": 50903,
+          "titel": "Kurz gemerkt"
+        }
+      ],
+      "video": {
+        "datei": "e05_geotiff_auswertung.mp4",
+        "mime": "video/mp4",
+        "bytes": 20514962,
+        "sha256": "bddfa5c63f32de5dbc88a5db0ac3a0d849942f2f487ab2e8e7034650ac3ed034"
+      },
+      "beschreibung": {
+        "datei": "e05_geotiff_auswertung.txt",
+        "mime": "text/plain",
+        "zeichensatz": "UTF-8",
+        "bytes": 3482,
+        "sha256": "48bf130a08b2e5cc3ebc34fb319c957f54d4d82ebab6f97c45195ce89697d159"
+      },
+      "ohne_stimme": {
+        "datei": "e05_geotiff_auswertung_ohne_stimme.mp4",
+        "mime": "video/mp4",
+        "bytes": 20470215,
+        "sha256": "34052cad49d4c5ef9ec444bdd3f2ba53ce34f6467a2834744e70feef3a947b1c"
+      }
+    },
+    {
+      "id": "E06",
+      "titel": "Messen und Profil",
+      "staffel": "2 - Arbeiten",
+      "dauer_ms": 59867,
+      "breite": 1920,
+      "hoehe": 1080,
+      "bildrate": 30,
+      "sprache": "de",
+      "stand": "GeoTIFF Studio 1.0.0",
+      "erstellt": "2026-12-23",
+      "schlagworte": [
+        "Messen",
+        "Lineal",
+        "Strecke",
+        "Länge",
+        "Fläche",
+        "Umfang",
+        "Vieleck",
+        "Höhenprofil",
+        "Vergleich",
+        "Gletscher",
+        "Zuschneiden",
+        "Ausschnitt",
+        "Erdellipsoid"
+      ],
+      "kapitel": [
+        {
+          "ab_ms": 0,
+          "titel": "Vorspann"
+        },
+        {
+          "ab_ms": 7811,
+          "titel": "Strecke"
+        },
+        {
+          "ab_ms": 23120,
+          "titel": "Höhenprofil"
+        },
+        {
+          "ab_ms": 36387,
+          "titel": "Fläche"
+        },
+        {
+          "ab_ms": 50287,
+          "titel": "Kurz gemerkt"
+        }
+      ],
+      "video": {
+        "datei": "e06_geotiff_messen_profil.mp4",
+        "mime": "video/mp4",
+        "bytes": 14780624,
+        "sha256": "7bbb05075fa37bc4181b80b4cf72c2ad7e42f6843aabd9f7abd993c509bcad21"
+      },
+      "beschreibung": {
+        "datei": "e06_geotiff_messen_profil.txt",
+        "mime": "text/plain",
+        "zeichensatz": "UTF-8",
+        "bytes": 3418,
+        "sha256": "b9443f402215456dfa884b793e160320bb0f09825498d896789f3eebd75a6935"
+      },
+      "ohne_stimme": {
+        "datei": "e06_geotiff_messen_profil_ohne_stimme.mp4",
+        "mime": "video/mp4",
+        "bytes": 14731885,
+        "sha256": "35567dc8c5cc7f1e643d8f30f72b400b8e8416f9d2aa1b2da7376db2cdd2ddce"
+      }
+    },
+    {
+      "id": "E07",
+      "titel": "Export",
+      "staffel": "2 - Arbeiten",
+      "dauer_ms": 59033,
+      "breite": 1920,
+      "hoehe": 1080,
+      "bildrate": 30,
+      "sprache": "de",
+      "stand": "GeoTIFF Studio 1.0.0",
+      "erstellt": "2026-12-23",
+      "schlagworte": [
+        "Export",
+        "GeoTIFF",
+        "COG",
+        "Cloud Optimized GeoTIFF",
+        "PNG",
+        "JPEG",
+        "World-Datei",
+        "Kartenblatt",
+        "PDF",
+        "Gitterlinien",
+        "Maßstab",
+        "GeoJSON",
+        "Höhenlinien",
+        "Messung"
+      ],
+      "kapitel": [
+        {
+          "ab_ms": 0,
+          "titel": "Vorspann"
+        },
+        {
+          "ab_ms": 7353,
+          "titel": "GeoTIFF"
+        },
+        {
+          "ab_ms": 16728,
+          "titel": "Bild"
+        },
+        {
+          "ab_ms": 24714,
+          "titel": "Kartenblatt"
+        },
+        {
+          "ab_ms": 38426,
+          "titel": "GeoJSON"
+        },
+        {
+          "ab_ms": 49305,
+          "titel": "Kurz gemerkt"
+        }
+      ],
+      "video": {
+        "datei": "e07_geotiff_export.mp4",
+        "mime": "video/mp4",
+        "bytes": 21075563,
+        "sha256": "f4d4879f519d99fc8afa09a154b66d012c748db4da9a174460ce2ffb8da15b22"
+      },
+      "beschreibung": {
+        "datei": "e07_geotiff_export.txt",
+        "mime": "text/plain",
+        "zeichensatz": "UTF-8",
+        "bytes": 2904,
+        "sha256": "c5047a16861dbf548e9a5774bdda3a6d24286f1e86f876816858f47a3489d2ad"
+      },
+      "ohne_stimme": {
+        "datei": "e07_geotiff_export_ohne_stimme.mp4",
+        "mime": "video/mp4",
+        "bytes": 21022234,
+        "sha256": "560eaf2fab4c38e5d2b25351a4ee931941f79dd513929d94e29371e9c8101430"
+      }
     }
   ]
 }
