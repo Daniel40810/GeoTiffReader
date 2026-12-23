@@ -89,9 +89,9 @@ public final class Decoration {
     // ------------------------------------------------------------------ Nordpfeil
 
     /**
-     * Nordpfeil oben rechts.
+     * Nordpfeil oben rechts, nach geografisch Nord.
      *
-     * @param yaw   Drehung der Ansicht in Grad; 0 = Norden oben
+     * @param yaw   Drehung der Ansicht in Grad, abzüglich des Winkels zu geografisch Nord; 0 = Norden oben
      * @param pitch Neigung; je flacher der Blick, desto flacher liegt der Pfeil
      */
     public static void north(Graphics2D g, Dimension size, double yaw, double pitch, Font font) {

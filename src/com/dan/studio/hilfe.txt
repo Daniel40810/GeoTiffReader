@@ -35,7 +35,7 @@ Mit der Tastatur, wie im Menü **Ansicht › Bewegen** und **Blickrichtung**:
 | `Alt+1`, `Alt+2`, `Alt+3`, `Alt+4` | Blick nach Norden, Osten, Süden, Westen
 | `Alt+Umschalt+L`, `Alt+Umschalt+M`, `Alt+Umschalt+N` | Legende, Maßstab, Nordpfeil ein- und ausblenden
 
-Beim Heranzoomen lädt das Programm den sichtbaren Ausschnitt feiner nach, bis jede Zelle ihren eigenen Punkt im Gelände hat. Auf der Karte wird sie dann zur Fläche mit Gitterlinien und ihrem Wert. Legende, Maßstab und Nordpfeil stehen mit im Bild.
+Beim Heranzoomen lädt das Programm den sichtbaren Ausschnitt feiner nach, bis jede Zelle ihren eigenen Punkt im Gelände hat. Auf der Karte wird sie dann zur Fläche mit Gitterlinien und ihrem Wert. Legende, Maßstab und Nordpfeil stehen mit im Bild. Der Pfeil zeigt nach geografisch Nord in der Mitte der Ansicht; in UTM weicht das nur wenig von oben ab, in polaren Systemen kann Norden überall liegen.
 
 Die Statuszeile nennt Koordinate, Wert und Zelle unter der Maus. Ein Klick auf die Koordinate oder `Strg+Umschalt+K` wechselt zwischen dem System der Datei und Länge und Breite; `Strg+C` kopiert sie.
 

@@ -459,17 +459,8 @@ public final class MapSheet {
 
     /** Winkel von der Oberkante des Blattes zu geografisch Nord, im Uhrzeigersinn, in Grad. */
     double northAngle() {
-        Crs crs = getCrs();
-        if (crs == null || !crs.isComputable()) {
-            return 0;
-        }
-        double[] c = map(box[0] + box[2] / 2, box[1] + box[3] / 2);
-        double[] ll = crs.toLonLat(c[0], c[1]);
-        double[] up = crs.fromLonLat(ll[0], ll[1] + 1e-4);
-        double[] a = frame.toModel(c[0], c[1]);
-        double[] b = frame.toModel(up[0], up[1]);
-        double angle = Math.toDegrees(Math.atan2(b[0] - a[0], b[1] - a[1]));
-        return Double.isFinite(angle) ? angle : 0;
+        double[] m = model(box[0] + box[2] / 2, box[1] + box[3] / 2);
+        return frame.northAngle(m[0], m[1]);
     }
 
     private void scaleBar(Paper p, double x, double y) {

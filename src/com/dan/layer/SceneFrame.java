@@ -1,5 +1,6 @@
 package com.dan.layer;
 
+import com.dan.crs.Crs;
 import com.dan.crs.CrsTransform;
 import com.dan.raster.RasterLocation;
 
@@ -63,6 +64,23 @@ public final class SceneFrame {
         double[] out = new double[2];
         fromReference(cell[0], cell[1], out);
         return out;
+    }
+
+    /**
+     * Winkel vom Oben des Modells zu geografisch Nord an dieser Stelle, im Uhrzeigersinn, in Grad. In UTM sind es höchstens
+     * wenige Grad, in polaren Systemen kann Norden überall liegen. 0, wenn das System unbekannt ist.
+     */
+    public double northAngle(double x, double y) {
+        Crs crs = reference.getCrs();
+        if (crs == null || !crs.isComputable()) {
+            return 0;
+        }
+        double[] here = toMap(x, y);
+        double[] ll = crs.toLonLat(here[0], here[1]);
+        double[] north = crs.fromLonLat(ll[0], ll[1] + 1e-4);
+        double[] up = toModel(north[0], north[1]);
+        double angle = Math.toDegrees(Math.atan2(up[0] - x, up[1] - y));
+        return Double.isFinite(angle) ? angle : 0;
     }
 
     // ------------------------------------------------------------------ Andere Raster

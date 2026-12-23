@@ -157,13 +157,17 @@ public final class Studio {
         });
         map.setFitAction(this::fitAll);
         canvas.setFitAction(this::fitAll);
-        map.setDecorator((g, size) -> decorate(g, size, map.getMetresPerPixel(), 0, 0, true));
-        canvas.setDecorator((g, size) -> decorate(g, canvas.isShowOverlay() && size.width < 800 ? new Dimension(size.width, size.height - 26) : size, canvas.getMetresPerPixel(), canvas.getViewMatrix().getYawDegrees(),
+        map.setDecorator((g, size) -> decorate(g, size, map.getMetresPerPixel(), map.getCentre(), 0, 0, true));
+        canvas.setDecorator((g, size) -> decorate(g, canvas.isShowOverlay() && size.width < 800 ? new Dimension(size.width, size.height - 26) : size, canvas.getMetresPerPixel(), canvas.getCentre(), canvas.getViewMatrix().getYawDegrees(),
                 canvas.getViewMatrix().getPitchDegrees(), mode != ViewPane.Mode.BOTH));
     }
 
-    /** Legende, Maßstab und Nordpfeil; stehen beide Ansichten nebeneinander, genügt die Legende auf der Karte. */
-    private void decorate(Graphics2D g, Dimension size, double metresPerPixel, double yaw, double pitch, boolean legend) {
+    /**
+     * Legende, Maßstab und Nordpfeil; stehen beide Ansichten nebeneinander, genügt die Legende auf der Karte.
+     *
+     * @param centre Mitte der Ansicht im Modell; dort zeigt der Pfeil nach geografisch Nord
+     */
+    private void decorate(Graphics2D g, Dimension size, double metresPerPixel, double[] centre, double yaw, double pitch, boolean legend) {
         if (stage.getFrame() == null) {
             return;
         }
@@ -172,7 +176,7 @@ public final class Studio {
             Decoration.scaleBar(g, size, metresPerPixel, metric, Look.font(12f));
         }
         if (settings.isShown(StudioSettings.Extra.NORTH) && metric) {
-            Decoration.north(g, size, yaw, pitch, Look.font(12f));
+            Decoration.north(g, size, yaw - stage.getFrame().northAngle(centre[0], centre[1]), pitch, Look.font(12f));
         }
         if (legend && settings.isShown(StudioSettings.Extra.LEGEND)) {
             Decoration.legend(g, size, stage, Look.font(12f));

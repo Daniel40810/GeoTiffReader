@@ -56,6 +56,8 @@ public final class Phase4Check extends Bench {
     private static final int CELLS = 240;
     private static final double CELL = 20;
     private static final double TILE = CELLS * CELL;
+    /** Länge und Breite eines Ortes auf Spitzbergen; im polaren System EPSG:3413 liegt Norden dort weit neben dem Kartenrand oben. */
+    private static final double[] POLAR = {15.7, 78.05};
 
     private Phase4Check() { }
 
@@ -72,6 +74,7 @@ public final class Phase4Check extends Bench {
             scene();
             System.out.println("\nWas nicht zusammenpasst");
             conflicts();
+            northArrow();
             System.out.println("\nEbenenliste und Dateien");
             layers();
             System.out.println("\nProjekt und Sitzung im laufenden Programm");
@@ -128,6 +131,13 @@ public final class Phase4Check extends Bench {
         TestTiff nowhere = new TestTiff(CELLS, CELLS, (x, y) -> x + y);
         nowhere.epsg = 0;
         nowhere.write(dir.resolve("ohne lage.tif"));
+        double[] pole = CrsRegistry.find(3413).fromLonLat(POLAR[0], POLAR[1]);
+        TestTiff polar = new TestTiff(CELLS, CELLS, (x, y) -> 300 + x + y);
+        polar.epsg = 3413;
+        polar.cellX = polar.cellY = CELL;
+        polar.west = pole[0] - TILE / 2;
+        polar.north = pole[1] + TILE / 2;
+        polar.write(dir.resolve("polar.tif"));
     }
 
     // ------------------------------------------------------------------ Projekt und Einstellungen
@@ -296,6 +306,42 @@ public final class Phase4Check extends Bench {
         }
     }
 
+    /** Setzt die Antworten der Datenbank ins Fenster „Verbindungen“ und misst, ob sie Platz haben. */
+    private static String longAnswer() throws Exception {
+        List<String> wrong = new ArrayList<>();
+        ConnectionDialog[] d = {null};
+        ui(() -> d[0] = ConnectionDialog.show(window.frame, studio, studio.oracle));
+        for (String text : new String[] {"Verbunden: Oracle Database 21c Enterprise Edition 21.3.0.0.0\nSpatial 21.3.0.0.0 · 1.234 GeoRaster lesbar",
+            "ORA-12541: Verbindung nicht möglich. Kein Listener bei Host localhost Port 1521. (CONNECTION_ID=6mN9tqVbRKyR0d6bYw3Ztw==)\n"
+                + "https://docs.oracle.com/error-help/db/ora-12541/"}) {
+            ui(() -> {
+                d[0].fail(text);
+                d[0].dialog.validate();
+            });
+            ui(() -> {
+                javax.swing.JTextArea a = d[0].status;
+                try {
+                    double end = a.modelToView2D(text.length()).getMaxY();
+                    if (end > a.getHeight()) {
+                        wrong.add("Text braucht " + end + " von " + a.getHeight() + " Bildpunkten");
+                    }
+                } catch (javax.swing.text.BadLocationException ex) {
+                    wrong.add(ex.toString());
+                }
+                java.awt.Rectangle mine = javax.swing.SwingUtilities.convertRectangle(a.getParent(), a.getBounds(), d[0].dialog);
+                List<FLabel> labels = new ArrayList<>();
+                collect(d[0].dialog, labels);
+                for (FLabel l : labels) {
+                    if (l.isShowing() && !l.getText().isBlank() && javax.swing.SwingUtilities.convertRectangle(l.getParent(), l.getBounds(), d[0].dialog).intersects(mine)) {
+                        wrong.add("überdeckt „" + l.getText() + "“");
+                    }
+                }
+            });
+        }
+        ui(() -> d[0].dialog.dispose());
+        return String.join(", ", wrong);
+    }
+
     /** Fährt im Hauptfenster und im Fenster zum Speichern als GeoRaster über jede Beschriftung und vergleicht ihr Bild vorher und nachher. */
     private static String glowing() throws Exception {
         List<FLabel> labels = new ArrayList<>();
@@ -403,6 +449,7 @@ public final class Phase4Check extends Bench {
         report("Keiner davon hat ein Fenster offen gelassen", dialogs == 0, dialogs);
         report("Die Befehlssuche zeigt in beiden Themen eine dunkle Bildlaufleiste", brightInSearch());
         report("Ebenso die Liste der GeoRaster, wenn sie länger ist als das Fenster", brightInRasterList());
+        report("„Verbindungen zu Oracle“ zeigt eine lange Antwort ganz und überdeckt nichts", longAnswer());
         report("Keine Beschriftung leuchtet auf, wenn die Maus darüberfährt", glowing());
         run("project.new");
         settled();
@@ -536,6 +583,61 @@ public final class Phase4Check extends Bench {
         settled();
         report("„Alle zeigen“ holt die vier Kacheln zurück", studio.layers.getVisible().size() == 4 && studio.canvas.getScene().getParts().size() == 4,
                 names(studio.layers.getVisible()));
+    }
+
+    /**
+     * In EPSG:3413 läuft der Meridian 45° West senkrecht, jeder andere um seinen Abstand davon gedreht: Auf 15,7° Ost zeigt
+     * Norden 60,7° nach links. In UTM 32 ist es an der Prüfstelle weniger als ein Grad.
+     */
+    private static void northArrow() throws Exception {
+        open("nw");
+        double[] c = studio.map.getCentre();
+        double[] p = studio.stage.getFrame().toMap(c[0], c[1]);
+        double[] ll = CrsRegistry.find(25832).toLonLat(p[0], p[1]);
+        double utm = -Math.toDegrees(Math.atan(Math.tan(Math.toRadians(ll[0] - 9)) * Math.sin(Math.toRadians(ll[1]))));
+        double[] seen = {arrow(studio.map), 0, 0};
+        open("polar");
+        seen[1] = arrow(studio.map);
+        ui(() -> studio.canvas.getViewMatrix().setYawDegrees(20));
+        ui(() -> studio.canvas.getViewMatrix().setPitchDegrees(0));
+        settled();
+        seen[2] = arrow(studio.canvas);
+        double polar = -(POLAR[0] + 45);
+        report(String.format(Locale.GERMANY, "Der Nordpfeil zeigt nach geografisch Nord: in UTM %.1f°, in EPSG:3413 %.1f° auf der Karte und %.1f° im Gelände, das um 20° gedreht ist",
+                seen[0], seen[1], seen[2]), Math.abs(seen[0] - utm) < 1 && Math.abs(seen[1] - polar) < 1 && Math.abs(seen[2] - (polar - 20)) < 1,
+                java.util.Arrays.toString(seen) + " statt " + utm + ", " + polar + ", " + (polar - 20));
+        double exact = studio.stage.getFrame().northAngle(studio.map.getCentre()[0], studio.map.getCentre()[1]);
+        report(String.format(Locale.GERMANY, "Der Winkel selbst stimmt auf %.4f°", Math.abs(exact - polar)), Math.abs(exact - polar) < 0.01, exact + " statt " + polar);
+        ui(() -> studio.layers.remove(layer("polar")));
+        run("layer.all");
+        settled();
+    }
+
+    /** Liest die Richtung des Nordpfeils aus der achtfach vergrößerten Ecke: Die helle Hälfte liegt links, die dunkle rechts von ihm. */
+    private static double arrow(Component view) throws Exception {
+        double[][] half = new double[2][3];
+        ui(() -> {
+            BufferedImage corner = new BufferedImage(512, 512, BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D g = corner.createGraphics();
+            g.scale(8, 8);
+            g.translate(76 - view.getWidth(), -12);
+            view.paint(g);
+            g.dispose();
+            for (int y = 0; y < 512; y++) {
+                for (int x = 0; x < 512; x++) {
+                    int v = corner.getRGB(x, y) & 0xFFFFFF;
+                    int k = v == 0xF1D58A ? 0 : v == 0xA8772A ? 1 : -1;
+                    if (k >= 0) {
+                        half[k][0] += x;
+                        half[k][1] += y;
+                        half[k][2]++;
+                    }
+                }
+            }
+        });
+        double dx = half[1][0] / half[1][2] - half[0][0] / half[0][2];
+        double dy = half[1][1] / half[1][2] - half[0][1] / half[0][2];
+        return Math.toDegrees(Math.atan2(dy, dx));
     }
 
     // ------------------------------------------------------------------ Liste

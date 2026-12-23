@@ -9,10 +9,10 @@ import java.sql.Connection;
 import java.util.List;
 
 import javax.swing.JList;
+import javax.swing.JTextArea;
 import javax.swing.text.JTextComponent;
 
 import com.dan.fbutton.FButton;
-import com.dan.flabel.FLabel;
 import com.dan.georaster.GeoRasterWriter;
 import com.dan.georaster.Profile;
 import com.dan.layer.Layer;
@@ -54,11 +54,6 @@ final class FilmE10 extends Regie {
         // ---- Verbinden
         fenster("oracle.connections");
         Window profil = dialog();
-        edt(() -> { // größer gezogen, damit die ganze Antwort der Datenbank Platz hat
-            java.awt.Point o = window.frame.getLocationOnScreen();
-            profil.setBounds(o.x + 310, o.y + 130, 916, 600);
-            profil.validate();
-        });
         ruhe(400);
         ort("profil_feld", profil);
         bild("profil");
@@ -76,12 +71,13 @@ final class FilmE10 extends Regie {
         ort("verbinden", verbinden);
         edt(((FButton) verbinden)::doClick);
         naechstes(passwort);
-        bis(() -> alle((Container) profil, FLabel.class).stream().anyMatch(l -> l.getText() != null && l.getText().startsWith("Verbunden")));
-        FLabel stand = holen(() -> alle((Container) profil, FLabel.class).stream().filter(l -> l.getText() != null && l.getText().startsWith("Verbunden")).findFirst().orElseThrow());
+        bis(() -> alle((Container) profil, JTextArea.class).stream().anyMatch(t -> t.getText().startsWith("Verbunden")));
+        JTextArea stand = holen(() -> alle((Container) profil, JTextArea.class).stream().filter(t -> t.getText().startsWith("Verbunden")).findFirst().orElseThrow());
         ort("verbunden_text", stand);
         parken();
         bild("verbunden");
-        System.out.println(holen(stand::getText));
+        String antwort = holen(() -> stand.getText());
+        System.out.println(antwort);
         schliessen();
 
         // ---- Laden

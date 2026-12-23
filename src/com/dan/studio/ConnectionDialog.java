@@ -1,6 +1,7 @@
 package com.dan.studio;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Window;
 import java.sql.Connection;
@@ -11,11 +12,11 @@ import java.util.List;
 import java.util.Objects;
 
 import javax.swing.JPanel;
+import javax.swing.JTextArea;
 
 import com.dan.fDialog.FDialog;
 import com.dan.fbutton.FButton;
 import com.dan.fcombobox.FComboBox;
-import com.dan.flabel.FLabel;
 import com.dan.ftextfield.FTextfield;
 import com.dan.georaster.Profile;
 
@@ -34,7 +35,15 @@ final class ConnectionDialog {
     private final FTextfield port = new FTextfield();
     private final FTextfield service = new FTextfield();
     private final FTextfield user = new FTextfield();
-    final FLabel status = Dialogs.label(" ", Look.quiet());
+    /** Antwort der Datenbank oder Grund, warum etwas nicht geht: bricht um und hält drei Zeilen Platz, damit sich nichts verschiebt. */
+    final JTextArea status = new JTextArea(3, 10) {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(super.getPreferredSize().width, getRowHeight() * getRows());
+        }
+    };
     private final List<Profile> profiles;
     private final List<Profile> saved;
     private final Background<String> work = new Background<>();
@@ -46,7 +55,14 @@ final class ConnectionDialog {
         this.link = link;
         saved = link.profiles();
         profiles = new ArrayList<>(saved);
-        dialog = Dialogs.window(owner, "Verbindungen zu Oracle", 680, 540, false);
+        dialog = Dialogs.window(owner, "Verbindungen zu Oracle", 720, 600, false);
+        status.setLineWrap(true);
+        status.setWrapStyleWord(true);
+        status.setEditable(false);
+        status.setFocusable(false);
+        status.setOpaque(false);
+        status.setBorder(null);
+        status.setFont(Dialogs.label("", Look.text()).getFont());
     }
 
     static ConnectionDialog show(Window owner, Studio studio, OracleLink link) {
@@ -160,8 +176,7 @@ final class ConnectionDialog {
         }
         Profile p = new Profile(n, host.getText(), number, service.getText(), user.getText());
         profiles.set(current, p);
-        status.setForeground(Look.quiet());
-        status.setText(" ");
+        say("", Look.quiet());
         if (!n.equals(choice.getItemAt(current))) {
             refill(current);
         }
@@ -223,19 +238,15 @@ final class ConnectionDialog {
             return;
         }
         Profile p = link.active();
-        status.setForeground(Look.quiet());
-        status.setText("Verbinde mit " + p.describe() + " …");
+        say("Verbinde mit " + p.describe() + " …", Look.quiet());
         work.run((cancelled, progress) -> {
             try (Connection con = link.connect(p.name())) {
                 String version = one(con, "SELECT product || ' ' || version_full FROM product_component_version WHERE product LIKE 'Oracle%'");
                 String spatial = one(con, "SELECT SDO_VERSION FROM dual");
                 String count = one(con, "SELECT COUNT(*) FROM all_sdo_geor_sysdata");
-                return "Verbunden: " + version + " · Spatial " + spatial + " · " + count + " GeoRaster lesbar";
+                return "Verbunden: " + version + "\nSpatial " + spatial + " · " + count + " GeoRaster lesbar";
             }
-        }, done -> {
-            status.setForeground(Look.text());
-            status.setText(done);
-        }, this::fail, n -> { });
+        }, done -> say(done, Look.text()), this::fail, n -> { });
     }
 
     private static String one(Connection con, String sql) {
@@ -247,8 +258,13 @@ final class ConnectionDialog {
     }
 
     void fail(String reason) {
-        status.setForeground(new java.awt.Color(0xE0, 0x6C, 0x6C));
-        status.setText(reason);
+        say(reason, new Color(0xE0, 0x6C, 0x6C));
+    }
+
+    private void say(String text, Color colour) {
+        status.setForeground(colour);
+        status.setText(text);
+        status.setToolTipText(text.isBlank() ? null : text); // ganz, auch wenn drei Zeilen nicht reichen
     }
 
     /** Für Prüfläufe: Felder setzen, als hätte der Benutzer sie getippt. */
