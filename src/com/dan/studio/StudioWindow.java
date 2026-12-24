@@ -88,6 +88,7 @@ public final class StudioWindow {
         shortcuts = new Shortcuts(frame, c -> c == studio.map || c == studio.canvas);
         Einstellungen raw = studio.settings.raw();
         Thema.zu(raw.text("thema", "")).anwenden();
+        Dialogs.useSettings(studio.settings);
         applyGdalFolder();
         frame.setLogoType(FIconType.GEO);
         frame.setIconImages(AppIcon.images());
@@ -232,7 +233,7 @@ public final class StudioWindow {
             palette.dispose();
         }
         palette = new Befehlspalette(frame, commands);
-        Look.scrollBars(palette.getContentPane());
+        Look.scrollPanes(palette.getContentPane());
         CommandRow.install(palette);
         shortcuts.use(commands);
     }
@@ -245,6 +246,10 @@ public final class StudioWindow {
         studio.canvas.setBackground(studio.canvas.getRenderer().getBackgroundColor());
         studio.map.setBackground(studio.canvas.getBackground());
         Faerber.faerbe(frame.getRootPane());
+        Look.scrollPanes(frame.getRootPane());
+        if (palette != null) {
+            Look.scrollPanes(palette.getContentPane());
+        }
         studio.canvas.markDirty();
         studio.settings.raw().setze("thema", t.schluessel());
         frame.repaint();

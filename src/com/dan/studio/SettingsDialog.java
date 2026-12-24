@@ -11,7 +11,6 @@ import javax.swing.JPanel;
 import com.dan.fDialog.FDialog;
 import com.dan.fbutton.FButton;
 import com.dan.fcombobox.FComboBox;
-import com.dan.ffilechooser.FFileChooser;
 import com.dan.flabel.FLabel;
 import com.dan.ftextfield.FTextfield;
 import com.dan.steuerhaus.thema.Thema;
@@ -42,7 +41,8 @@ final class SettingsDialog {
         gdal.setPreferredSize(new Dimension(200, 40));
         gdal.setToolTipText("Ordner mit gdal_translate; leer lassen, um GDAL und QGIS selbst zu suchen");
         FButton choose = Dialogs.button("…", () -> {
-            File f = FFileChooser.showDirectoryDialog(d, "Ordner mit gdal_translate");
+            File now = new File(gdal.getText().strip());
+            File f = Dialogs.directory(d, "Ordner mit gdal_translate", now.isDirectory() ? now : null);
             if (f != null) {
                 gdal.setText(f.getPath());
             }

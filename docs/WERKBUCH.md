@@ -464,3 +464,4 @@ Das erste Paket aus der Ideenliste ist enthalten: Zellgröße, CRS und NoData in
 | 18.12.2026 | **Phase 8:** GeoTIFF und COG schreiben, Karte als Bild mit World-Datei, Kartenblatt als PDF mit Vorschau, Höhenlinien und Messungen als GeoJSON |
 | 18.12.2026 | **Phase 9:** GeoRaster aus jeder Tabelle laden und in die eigene Tabelle speichern, mit Lage, NoData, Namen und Pyramide; Verbindungsprofile, Passwort je Programmlauf |
 | 18.12.2026 | **Phase 10, Version 1.0:** Hilfe mit Suche, Über-Fenster, Version an einer Stelle, `LICENSE`, alle Bilder der README neu, `build/` und `dist/` aus Git, Gesamtprüfung |
+| 24.12.2026 | `FStyle.jar` vom 23.12.2026: neue Dateiauswahl mit Orten, Pfadleiste und Vorschau, merkt sich Größe und Schalter; Bildlaufleisten von FStyle auch in Befehlssuche und „GeoRaster laden“, alle in den Farben des Themas |

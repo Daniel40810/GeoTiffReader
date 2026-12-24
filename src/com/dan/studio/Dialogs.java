@@ -26,7 +26,9 @@ import javax.swing.event.DocumentListener;
 import com.dan.fDialog.FDialog;
 import com.dan.fbutton.FButton;
 import com.dan.ffilechooser.FFileChooser;
+import com.dan.ffilechooser.FFileChooserMemory;
 import com.dan.ffilechooser.FFileChooserMode;
+import com.dan.ffilechooser.FFileChooserStyler;
 import com.dan.ffilechooser.FFileFilter;
 import com.dan.ficons.FIconType;
 import com.dan.flabel.FLabel;
@@ -86,6 +88,7 @@ final class Dialogs {
 
     static void show(FDialog d) {
         Faerber.faerbe(d.getComponentPane());
+        Look.scrollPanes(d.getComponentPane());
         d.setVisible(true);
     }
 
@@ -145,29 +148,60 @@ final class Dialogs {
 
     // ------------------------------------------------------------------ Dateien
 
-    /** @return die gewählte Datei oder {@code null} */
-    static File open(Window owner, String title, File folder, FFileFilter... filters) {
+    /**
+     * Gibt der Dateiauswahl aus FStyle das Aussehen des Programms und einen Speicher in den Einstellungen: Größe,
+     * Sortierung, die Schalter für Vorschau und Verstecktes und die zuletzt benutzten Ordner gelten beim nächsten Start
+     * wieder. Der Ordner zum Beginnen steht wie bisher in {@link StudioSettings#getLastFolder()}.
+     */
+    static void useSettings(StudioSettings settings) {
+        FFileChooser.setMemory(new FFileChooserMemory() {
+            @Override
+            public String get(String key) { return settings.raw().text(key, null); }
+
+            @Override
+            public void put(String key, String value) { settings.raw().setze(key, value); }
+        });
+        FFileChooser.setDefaultStyler(new FFileChooserStyler() {
+            @Override
+            public void apply(FFileChooser c) {
+                paneColor = Look.deep();
+                super.apply(c);
+                Faerber.faerbe(c.getRootPane());
+                Look.scrollPanes(c.getRootPane());
+            }
+        });
+    }
+
+    /** Der fertige, noch nicht gezeigte Dialog; der erste Filter ist gewählt, „Alle Dateien“ kommt von selbst dazu. */
+    static FFileChooser chooser(Window owner, FFileChooserMode mode, String title, File folder, FFileFilter... filters) {
         FFileChooser c = new FFileChooser(owner);
+        c.setMode(mode); // setzt auch den Titel, deshalb zuerst
         c.setTitle(title);
-        c.setMode(FFileChooserMode.OPEN_FILE);
         for (FFileFilter f : filters) {
             c.addFilter(f);
+        }
+        if (filters.length > 0) {
+            c.setFilter(filters[0]);
         }
         if (folder != null) {
             c.setCurrentDirectory(folder);
         }
-        return c.showDialog();
+        return c;
+    }
+
+    /** @return die gewählte Datei oder {@code null} */
+    static File open(Window owner, String title, File folder, FFileFilter... filters) {
+        return chooser(owner, FFileChooserMode.OPEN_FILE, title, folder, filters).showDialog();
+    }
+
+    /** @return der gewählte Ordner oder {@code null} */
+    static File directory(Window owner, String title, File folder) {
+        return chooser(owner, FFileChooserMode.SELECT_DIRECTORY, title, folder).showDialog();
     }
 
     /** Wählt einen Ort zum Speichern und ergänzt die Endung. */
     static File save(Window owner, String title, File folder, String name, FFileFilter filter) {
-        FFileChooser c = new FFileChooser(owner);
-        c.setTitle(title);
-        c.setMode(FFileChooserMode.SAVE_FILE);
-        c.addFilter(filter);
-        if (folder != null) {
-            c.setCurrentDirectory(folder);
-        }
+        FFileChooser c = chooser(owner, FFileChooserMode.SAVE_FILE, title, folder, filter);
         c.setFileName(fileName(name));
         File f = c.showDialog();
         if (f == null) {

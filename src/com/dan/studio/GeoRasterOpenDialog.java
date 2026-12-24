@@ -10,13 +10,13 @@ import java.util.List;
 
 import javax.swing.DefaultListModel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
 
 import com.dan.fDialog.FDialog;
 import com.dan.fbutton.FButton;
 import com.dan.flabel.FLabel;
 import com.dan.flistbox.FListBox;
+import com.dan.fscrollpane.FScrollPane;
 import com.dan.georaster.GeoRasterCatalog;
 
 /**
@@ -71,10 +71,7 @@ final class GeoRasterOpenDialog {
             }
         });
         list.addListSelectionListener(e -> open.setEnabled(list.getSelectedValuesList().stream().anyMatch(Item::usable)));
-        JScrollPane scroll = new JScrollPane(list);
-        scroll.setOpaque(false);
-        scroll.getViewport().setOpaque(false);
-        scroll.setBorder(null);
+        FScrollPane scroll = new FScrollPane(list);
         scroll.setPreferredSize(new Dimension(860, 330));
         JPanel head = new JPanel(new BorderLayout(10, 0));
         head.setOpaque(false);
@@ -92,7 +89,6 @@ final class GeoRasterOpenDialog {
         middle.setOpaque(false);
         middle.add(head, BorderLayout.NORTH);
         middle.add(scroll, BorderLayout.CENTER);
-        Look.scrollBars(middle);
         middle.add(status, BorderLayout.SOUTH);
         open.setText("Öffnen");
         open.setEnabled(false);

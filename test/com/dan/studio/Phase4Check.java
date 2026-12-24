@@ -26,6 +26,9 @@ import com.dan.crs.Crs;
 import com.dan.crs.CrsRegistry;
 import com.dan.f3dterrain.F3DScene;
 import com.dan.f3dterrain.TestTiff;
+import com.dan.ffilechooser.FFileChooser;
+import com.dan.ffilechooser.FFileChooserMode;
+import com.dan.ffilechooser.FFileFilter;
 import com.dan.flabel.FLabel;
 import com.dan.georaster.GeoRasterCatalog;
 import com.dan.layer.Layer;
@@ -293,13 +296,81 @@ public final class Phase4Check extends Bench {
         return String.join(", ", bright);
     }
 
+    /** Nennt die Bildlaufflächen von FStyle, deren Akzent nicht der des Themas ist. */
+    private static String foreignScrollPanes() throws Exception {
+        List<String> foreign = new ArrayList<>();
+        int[] seen = {0};
+        ui(() -> {
+            Thema before = Thema.aktuell();
+            for (Thema t : Thema.values()) {
+                t.anwenden();
+                scrollPanes(window.frame.getRootPane(), p -> {
+                    seen[0]++;
+                    if (!t.primaer.equals(p.getAccentColor())) {
+                        foreign.add(t.name + ": " + p.getAccentColor());
+                    }
+                });
+            }
+            before.anwenden();
+        });
+        return seen[0] < 2 ? "nur " + seen[0] + " gefunden" : String.join(", ", foreign);
+    }
+
+    private static void scrollPanes(Container in, java.util.function.Consumer<com.dan.ftable.FScrollPane> each) {
+        for (Component c : in.getComponents()) {
+            if (c instanceof com.dan.ftable.FScrollPane p) {
+                each.accept(p);
+            } else if (c instanceof Container inner) {
+                scrollPanes(inner, each);
+            }
+        }
+    }
+
+    /** Baut den Dialog zum Öffnen, Speichern und den für Ordner, ohne sie zu zeigen, und nennt, was nicht stimmt. */
+    private static String chooser() throws Exception {
+        List<String> wrong = new ArrayList<>();
+        ui(() -> {
+            FFileChooser open = Dialogs.chooser(window.frame, FFileChooserMode.OPEN_FILE, "Öffnen", dir.toFile(), Dialogs.RASTERS, Dialogs.PROJECTS,
+                    FFileFilter.ALL_FILES);
+            FFileChooser save = Dialogs.chooser(window.frame, FFileChooserMode.SAVE_FILE, "Speichern", dir.toFile(), Dialogs.PROJECTS);
+            FFileChooser folder = Dialogs.chooser(window.frame, FFileChooserMode.SELECT_DIRECTORY, "Ordner", null);
+            if (open.getFilter() != Dialogs.RASTERS || save.getFilter() != Dialogs.PROJECTS) {
+                wrong.add("Filter: " + open.getFilter() + ", " + save.getFilter());
+            }
+            if (!"Öffnen".equals(open.getTitle()) || !"Ordner".equals(folder.getTitle())) {
+                wrong.add("Titel: " + open.getTitle() + ", " + folder.getTitle());
+            }
+            if (!dir.toFile().equals(open.getCurrentDirectory())) {
+                wrong.add("Ordner: " + open.getCurrentDirectory());
+            }
+            if (!save.isConfirmOverwrite() || !save.isAutoExtension()) {
+                wrong.add("ohne Rückfrage oder Endung");
+            }
+            if (!Look.deep().equals(open.getComponentPaneColor())) {
+                wrong.add("Grund: " + open.getComponentPaneColor());
+            }
+            FFileChooser.getMemory().put("ffilechooser.sort", "size,desc");
+            if (!"size,desc".equals(studio.settings.raw().text("ffilechooser.sort", ""))) {
+                wrong.add("nicht gemerkt");
+            }
+            FFileChooser.getMemory().put("ffilechooser.sort", null);
+            if (studio.settings.raw().hat("ffilechooser.sort")) {
+                wrong.add("nicht vergessen");
+            }
+            for (FFileChooser c : new FFileChooser[] {open, save, folder}) {
+                c.dispose();
+            }
+        });
+        return String.join(", ", wrong);
+    }
+
     /** Malt die Leiste und meldet sie, wenn sie helle Flächen hat oder gar nicht zu sehen ist. */
     private static void bright(Thema t, JScrollBar bar, List<String> into) {
         BufferedImage image = new BufferedImage(Math.max(1, bar.getWidth()), Math.max(1, bar.getHeight()), BufferedImage.TYPE_INT_RGB);
         bar.paint(image.getGraphics());
         int light = 0;
         for (int rgb : image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth())) {
-            light += (rgb >> 16 & 255) > 170 && (rgb >> 8 & 255) > 170 ? 1 : 0;
+            light += (rgb >> 16 & 255) > 170 && (rgb >> 8 & 255) > 170 && (rgb & 255) > 170 ? 1 : 0; // Gold ist kein Hell
         }
         if (!bar.isVisible() || bar.getHeight() < 50 || light > 0) {
             into.add(t.name + " (" + light + " helle Bildpunkte, " + bar.getHeight() + " hoch)");
@@ -449,6 +520,8 @@ public final class Phase4Check extends Bench {
         report("Keiner davon hat ein Fenster offen gelassen", dialogs == 0, dialogs);
         report("Die Befehlssuche zeigt in beiden Themen eine dunkle Bildlaufleiste", brightInSearch());
         report("Ebenso die Liste der GeoRaster, wenn sie länger ist als das Fenster", brightInRasterList());
+        report("Alle Bildlaufflächen im Hauptfenster tragen die Farben des Themas, auch nach einem Wechsel", foreignScrollPanes());
+        report("Die Dateiauswahl wählt den ersten Filter, trägt den Grund des Themas und merkt sich ihre Schalter in den Einstellungen", chooser());
         report("„Verbindungen zu Oracle“ zeigt eine lange Antwort ganz und überdeckt nichts", longAnswer());
         report("Keine Beschriftung leuchtet auf, wenn die Maus darüberfährt", glowing());
         run("project.new");
